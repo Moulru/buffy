@@ -82,6 +82,16 @@ final class Followup {
  static JSONObject load(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;
   if(g==null||Thread.currentThread().isInterrupted())return null;
+  if(g.has("gearInfo")&&!p.catalogs.isEmpty()&&!norm(g.optString("location")).isEmpty()){
+   Document d=Web.doc(p.catalogs.get(0));
+   if(!norm(d.title()).startsWith(norm(topic))||!norm(d.select("h1,h2").text()).contains(norm(game))||Evidence.sequel(d.select("h1,h2").text(),game))return null;
+   for(Element img:d.select("img[alt][src]")){
+    String alt=norm(img.attr("alt")),url=img.absUrl("src");
+    if(alt.startsWith(norm(topic)+"location")&&alt.endsWith(norm(g.optString("location")))&&Visuals.usable(url))
+     return new JSONObject().put("url",d.location()).put("map",url);
+   }
+   return null;
+  }
   if(g.has("habitat")){
    for(String url:p.catalogs.subList(0,Math.min(p.catalogs.size(),2))){
     if(Thread.currentThread().isInterrupted())break;

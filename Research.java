@@ -98,6 +98,11 @@ class Research {
    for(Element active:d.select("button[class*=active],a[aria-current=page]"))
     if(norm(active.text()).endsWith(norm(game)))linked=true;
   }
+  if(Evidence.equipment(q)){
+   try{p.facts.equipmentGuide(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
   if(Evidence.discovery(q)){
    try{p.facts.discoveryGuide(d,game,topic,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null&&!p.facts.guide.has("itemArt")){p.add(topic,q,d.location());p.score=300;}
@@ -243,6 +248,12 @@ class Research {
  static Page web(String game,String q,String topic)throws Exception{
   String terms=Evidence.searchTerms(q);
   String alt=Evidence.metric(q)?(terms.equals(q)?topic+" 확률":q):q.replaceFirst(" (추천|최적|종결|선마|마스터) "," ");
+  if(Evidence.equipment(q)){
+   String cat=Evidence.category(q);
+   boolean slots=q.endsWith(" 칸 비용");
+   terms=slots?topic+" "+cat+" 비용":cat+" "+topic;
+   alt=slots?topic:topic+" "+cat+" 획득";
+  }
   if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
   if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
   if(Evidence.combo(q))alt=topic+" 진화 조건";
@@ -270,6 +281,7 @@ class Research {
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
   Set<String> verified=new HashSet<>();boolean checked=false;
+  List<String> supplemental=new ArrayList<>();
   List<String[]> checkMeta=new ArrayList<>();
   Page p=new Page(d.location());p.note="검색 결과 발췌 · 원문 확인 필요";p.score=25;
   for(Element item:d.select(".result:not(.result--ad)")){
@@ -278,6 +290,13 @@ class Research {
    if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
+   if(Evidence.equipment(q)){
+    String name=norm(a.text());
+    if(Evidence.sequel(name,game))continue;
+    if(name.startsWith(norm(topic)))supplemental.add(url);
+    if(line.contains(norm(game))&&name.contains(norm(Evidence.category(q))))checkMeta.add(new String[]{a.text(),preview,url});
+    continue;
+   }
    if(Evidence.discovery(q)){
     if(norm(a.text()).contains(norm(game))&&(line.contains(norm(topic))||line.matches(".*(목록|도감|해금|진화).*")))checkMeta.add(new String[]{a.text(),preview,url});
     continue;
@@ -316,6 +335,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.equipment(q))return name.matches(".*(공략|효과).*")?0:1;
    if(Evidence.discovery(q)){
     if(name.contains(norm(topic))||name.matches(".*(목록|도감).*"))return 0;
     String stem=topic.contains(" ")?topic.substring(0,topic.lastIndexOf(' ')):topic;
@@ -343,7 +363,7 @@ class Research {
    String link=row[2],host=Web.host(link);
    if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
    reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
-   if((Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
+   if((Evidence.equipment(q)||Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
    if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
   }
   List<Page> docs=new ArrayList<>();
@@ -354,7 +374,7 @@ class Research {
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
    // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
-   CompletionService<Page> ready=(Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
+   CompletionService<Page> ready=(Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
    for(Callable<Page> read:reads)pending.add(ready==null?readers.submit(read):ready.submit(read));
    for(Future<Page> f:pending){
     try{
@@ -375,6 +395,7 @@ class Research {
      }
      if(page.facts.guide!=null&&!page.rows.isEmpty()){
       JSONObject data=page.facts.guide;
+      if(data.has("gearInfo"))page.catalogs.addAll(supplemental);
       if(data.has("habitat")){
        for(String[] item:candidates)if(norm(item[0]).startsWith(norm(topic))&&item[0].matches(".*(도감|정보|검색|위키|아이템).*")&&!item[2].equals(page.url))page.catalogs.add(item[2]);
       }

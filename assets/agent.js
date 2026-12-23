@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/몇칸|누구한테|누구에게/,"조건"],
  [/진화.*조합|조합.*진화|해금조건|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
@@ -181,6 +182,14 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const gear=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([가-힣]{2,8}) +(몇 *칸|누구한테|누구에게)/)
+ if(title&&spoken&&!follow&&gear&&safe(gear[1])){
+  return think(planPrompt(title,last,q),16,raw=>{
+   const proposed=raw.trim()
+   const subject=safe(proposed)&&proposed.length>=2&&gear[1].endsWith(' '+proposed)&&/^(그|이|저|혹시) /.test(gear[1])?proposed:gear[1]
+   submit(subject+' '+gear[2]+(gear[3].startsWith('몇')?' 칸 비용':' 제공자'),'guide',subject)
+  })
+ }
  const evolveItem=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? +진화.{0,16}조합/)
  const unlockItem=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:해금 *조건|잠금 *해제)/)
  const item=evolveItem||unlockItem

@@ -32,6 +32,17 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.gearInfo){
+   $('tag').innerHTML=I('layers')+esc(g.category)
+   const [label,answer]=g.gearInfo[0]
+   $('title').textContent=c.subject+'　·　'+answer
+   $('desc').textContent=g.category+' '+label
+   const rows=g.gearInfo.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
+   showDetail(c)
+   return true
+  }
   if(g.combination||g.unlockText){
    const combo=g.combination
    $('tag').innerHTML=I('layers')+(combo?'진화 조합':'해금 조건')
@@ -202,6 +213,19 @@ function showDetail(c){
  if(!box||!extra||!photoURL(extra.url))return
  const g=c.facts.guide
  const source=box.querySelector('small')
+ if(g.gearInfo&&photoURL(extra.map)&&localStorage.images5!=='off'){
+  const img=new Image()
+  img.referrerPolicy='no-referrer';img.alt=g.location
+  img.onload=()=>{
+   if(!box.isConnected)return
+   box.querySelector('img')?.remove()
+   img.style.width='44%'
+   box.prepend(img)
+   source.textContent+='　·　지도　'+new URL(extra.url).hostname
+  }
+  img.src=extra.map
+  return
+ }
  if(g.habitat&&photoURL(extra.portrait)){
   const cost=Number(extra.sale)
   if(Number.isSafeInteger(cost)&&cost>0)$('desc').textContent='판매가　'+cost.toLocaleString('ko-KR')

@@ -717,7 +717,57 @@ final class Evidence {
    }
    return false;
  }
- static boolean structuredRequest(String q){return discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean equipment(String q){return q.endsWith(" 칸 비용")||q.endsWith(" 제공자");}
+ static String category(String q){
+  String[] words=q.replaceFirst(" (칸 비용|제공자)$","").split(" ");
+  return words[words.length-1];
+ }
+ static boolean sequel(String title,String game){
+  return norm(title).matches(".*"+Pattern.quote(norm(game))+"(?:[2-9]|ii|iv).*");
+ }
+ void equipmentGuide(Document d,String game,String topic,String q)throws JSONException{
+  String cat=category(q),title=norm(d.title()),desc=norm(d.select("meta[property=og:description]").attr("content"));
+  if(norm(game).isEmpty()||!title.contains(norm(cat))||sequel(title,game)||sequel(desc,game))return;
+  if(!title.contains(norm(game))&&!desc.startsWith("게임"+norm(game)+"공략"))return;
+  boolean slots=q.endsWith(" 칸 비용");
+  for(Element table:d.select("table")){
+   Element header=table.selectFirst("tr");if(header==null)continue;
+   String keys=norm(header.text());
+   int columns=header.childrenSize();
+   if(columns<3||!keys.contains(norm(cat)))continue;
+   String column=norm(header.child(columns-2).text());
+   if(!(slots?column.matches("(필요|장착|소모)?칸(수)?"):column.matches("npc|제공자")))continue;
+   for(Element row:table.select("tr")){
+    int n=row.childrenSize();if(n<3||row==header)continue;
+    Element name=row.child(n-3),value=row.child(n-2),detail=row.child(n-1);
+    if(!norm(name.text()).equals(norm(topic))&&!name.select("p").eachText().contains(topic))continue;
+    JSONArray rows=new JSONArray();String loc="",image="";
+    String v=value.text().replaceAll("\\s",""),effect="";
+    if(slots){
+     if(!v.matches("🔘{1,12}|[1-9]칸?"))continue;
+     int count=v.startsWith("🔘")?v.codePointCount(0,v.length()):Integer.parseInt(v.substring(0,1));
+     rows.put(pair("필요한 칸",count+"칸"));
+     for(String line:detail.select("p").eachText()){
+      if(line.startsWith("[획득법]"))loc=line.replaceFirst("^\\[획득법\\][^가-힣A-Za-z0-9]+","");
+      if(line.startsWith("[효과]"))effect=line.substring(4).trim();
+     }
+     if(!loc.isEmpty()&&loc.length()<44)rows.put(pair("획득처",loc));
+    }else{
+     if(!v.matches("[가-힣]{2,12}"))continue;
+     rows.put(pair("제공자",value.text()));
+     Matcher gift=Pattern.compile(Pattern.quote(cat)+"(?:은|는) NPC들에게 ([가-힣]+?)(?:을|를) 선물하면").matcher(d.text());
+     if(gift.find())rows.put(pair("받는 방법",gift.group(1)+" 선물"));
+     effect=detail.ownText();
+    }
+    if(!effect.isEmpty()&&effect.length()<=80)rows.put(pair("효과",effect));
+    Element icon=row.selectFirst("img[src]");
+    if(icon!=null&&Visuals.usable(icon.absUrl("src")))image=icon.absUrl("src");
+    guide=new JSONObject().put("gearInfo",rows).put("category",cat).put("location",loc).put("image",image);
+    return;
+   }
+  }
+ }
+ static boolean structuredRequest(String q){return equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){
