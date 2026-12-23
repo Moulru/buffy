@@ -42,6 +42,8 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
+ [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
  [/(막히면|가드|발동|발생).*프레임/,'프레임'],
  [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장)|입장레벨/,'입장 레벨'],
  [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
@@ -189,6 +191,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const site=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:어디(?:에|다|다가)? *(?:지어|지을|건설|배치)|(?:건설|배치) *조건)/)
+ const food=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(허기|포만감|체력|정신력)(?:를|을|가|이)? *(?:회복량|(?:얼마나|몇).{0,8}(?:채워|회복|차[냐지]|올려))/)
+ if(title&&spoken&&!follow&&(food||site)){
+  const phrase=(food||site)[1].trim()
+  return think(promptFor('Copy the item name without Korean particles or conversational filler. Keep the original language.',phrase),14,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['그 '+name,'혹시 '+name,name+'은',name+'는',name+'을',name+'를'].includes(phrase)?name:phrase
+   submit(subject+(food?' '+food[2]+' 음식 회복량':' 배치 조건'),'guide',subject)
+  })
+ }
  const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)
  if(title&&spoken&&!follow&&frames){
   const phrase=frames[1]+' '+frames[2].trim()

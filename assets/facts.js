@@ -56,7 +56,7 @@ function showFacts(c){
    const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
    const [label,answer]=metrics[0]
-   const prefix=g.entrance?'입장 ':g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
+   const prefix=g.foodStat?label+' ':g.entrance?'입장 ':g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
    $('title').textContent=c.subject+'　·　'+prefix+answer
    $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
@@ -237,6 +237,17 @@ function showDetail(c){
  if(!box||!extra||!photoURL(extra.url))return
  const g=c.facts.guide
  const source=box.querySelector('small')
+ if(g.foodStat&&photoURL(extra.foodImage)&&localStorage.images5!=='off'&&!box.querySelector('img')){
+  const img=new Image()
+  img.referrerPolicy='no-referrer';img.alt=c.subject
+  img.onload=()=>{
+   if(!box.isConnected||box.querySelector('img'))return
+   box.prepend(img)
+   source.textContent+='　·　이미지　'+new URL(extra.url).hostname
+  }
+  img.src=extra.foodImage
+  return
+ }
  if(g.levelRange&&extra.synced){
   $('desc').textContent='참가 레벨 '+g.levelRange+'　·　상한 초과 시 자동 조율'
   source.textContent='공략　'+c.label+'　·　레벨　'+new URL(extra.url).hostname

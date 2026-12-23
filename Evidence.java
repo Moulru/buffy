@@ -1149,7 +1149,81 @@ final class Evidence {
  void framePanel(JSONArray rows,String value,String image,String buttons)throws JSONException{
   guide=new JSONObject().put("frameRows",rows).put("buttons",buttons).put("headline",value).put("image",Visuals.usable(image)?image:"");
  }
- static boolean focusedArticle(String q){return frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean placement(String q){return q.endsWith(" 배치 조건");}
+ static boolean food(String q){return q.endsWith(" 음식 회복량");}
+ static String signed(String v){return v.matches("[1-9].*|0[.].+")?"+"+v:v;}
+ void foodGuide(Document d,String game,String topic,String q)throws JSONException{
+  Element heading=d.selectFirst("h1");
+  if(heading==null||!norm(heading.ownText()).equals(norm(topic)))return;
+  String[] tokens=q.split(" ");
+  if(tokens.length<4)return;
+  String stat=tokens[tokens.length-3];
+  if(!stat.matches("포만감|허기|정신력|체력"))return;
+  for(Element table:d.select("table")){
+   String amount=field(table,stat,"[+−-]?[0-9]{1,4}([.][0-9]{1,3})?");
+   String duration=field(table,"조리시간|요리시간","[0-9]+(초|분)");
+   if(amount.isEmpty()||duration.isEmpty())continue;
+   JSONArray rows=new JSONArray().put(pair(stat,signed(amount)));
+   List<String> other=new ArrayList<>();
+   for(String label:new String[]{"허기","정신력","체력"}){
+    String value=field(table,label,"[+−-]?[0-9]{1,4}([.][0-9]{1,3})?");
+    if(!label.equals(stat)&&!value.isEmpty())other.add(label+" "+signed(value));
+   }
+   if(!other.isEmpty())rows.put(pair("추가 효과",String.join(" · ",other)));
+   String expiry=field(table,"부패기간|유통기한","[0-9]+(일|시간)");
+   rows.put(pair(expiry.isEmpty()?"조리":"조리 · 보관",duration+(expiry.isEmpty()?"":" · "+expiry)));
+   Element header=heading.closest("header");
+   if(header!=null)for(Element b:header.select("b,strong")){
+    if(!norm(b.text()).equals("만드는법")||b.nextElementSibling()==null)continue;
+    String recipe=b.nextElementSibling().text();
+    if(recipe.length()<=42&&recipe.matches(".*[0-9].*"))rows.put(pair("조합 예시",recipe));
+    break;
+   }
+   guide=new JSONObject().put("metrics",rows).put("category","음식").put("foodStat",stat);
+   for(Element tr:table.select("tr")){
+    if(tr.childrenSize()!=2||!norm(tr.child(0).text()).equals("조건"))continue;
+    String condition=tr.child(1).text();
+    if(!condition.isEmpty()&&condition.length()<=38)guide.put("condition","조리 조건　·　"+condition);
+    break;
+   }
+   for(Element link:d.select("a[href]")){
+    if(!norm(link.text()).startsWith(norm(game)))continue;
+    Matcher alias=Pattern.compile("[A-Za-z][a-zA-Z' -]{4,44}").matcher(link.text());
+    if(alias.find()){
+     guide.put("foodAlias",alias.group().trim());
+     break;
+    }
+   }
+   return;
+  }
+ }
+ void placementGuide(Document d,String topic)throws JSONException{
+  Element heading=d.selectFirst("h1");
+  if(heading==null||!norm(heading.text()).equals(norm(topic)))return;
+  Element article=heading.closest("article");if(article==null)return;
+  Map<String,String> data=new LinkedHashMap<>();
+  for(Element label:article.select("dt")){
+   Element dd=label.nextElementSibling();
+   if(dd==null||!dd.tagName().equals("dd"))continue;
+   String key=norm(label.text()),value=dd.text();
+   if(!key.matches("배치조건|건설조건|해금기술|필요기술|완공효과|지속효과|기본생산비용"))continue;
+   if(data.containsKey(key)&&!data.get(key).equals(value))return;
+   if(value.length()<=52&&!value.isEmpty())data.put(key,value);
+  }
+  String terrain=data.containsKey("배치조건")?data.get("배치조건"):data.get("건설조건");
+  if(terrain==null||terrain.length()>32)return;
+  JSONArray rows=new JSONArray().put(pair("배치 조건",terrain));
+  for(String key:new String[]{"해금기술","필요기술","기본생산비용","완공효과","지속효과"})
+   if(data.containsKey(key))rows.put(pair(key.replace("기본생산비용","기본 비용").replace("기술"," 기술").replace("효과"," 효과"),data.get(key)));
+  if(rows.length()<2||rows.length()>5)return;
+  String image="";
+  for(Element img:article.select("header img[src][alt]"))if(norm(img.attr("alt")).endsWith(norm(topic))){image=img.absUrl("src");break;}
+  guide=new JSONObject().put("metrics",rows).put("category","건설")
+   .put("image",Visuals.usable(image)?image:"");
+  String rules=article.select("header .ruleset").text();
+  if(!rules.isEmpty()&&rules.length()<=20)guide.put("condition","배치 조건　·　"+rules);
+ }
+ static boolean focusedArticle(String q){return placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

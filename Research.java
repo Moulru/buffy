@@ -109,7 +109,9 @@ class Research {
     if(!Evidence.inventoryPage(d,game,topic))return p;
    }else if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
    try{
-    if(Evidence.entry(q))p.facts.entryGuide(d,topic);
+    if(Evidence.placement(q))p.facts.placementGuide(d,topic);
+    else if(Evidence.food(q))p.facts.foodGuide(d,game,topic,q);
+    else if(Evidence.entry(q))p.facts.entryGuide(d,topic);
     else if(Evidence.ammo(q)){
      p.facts.ammoGuide(d,topic);
      if(p.facts.guide!=null&&p.facts.guide.has("ammoSize"))
@@ -289,6 +291,7 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.placement(q)||Evidence.food(q)){terms=topic;alt=topic+(Evidence.food(q)?" 레시피":" 건설 조건");}
   if(Evidence.frames(q)){terms=topic+" 프레임";alt=Evidence.owner(topic)+" 프레임표";}
   if(Evidence.entry(q)){terms=q;alt=topic;}
   if(Evidence.draw(q)){terms=topic+" 확률";alt=topic+" "+Evidence.rankOf(q)+" 확률";}
@@ -334,6 +337,13 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.placement(q)||Evidence.food(q)){
+     String title=norm(a.text());
+     if(title.contains(norm(game))&&title.contains(norm(topic))&&!Evidence.sequel(title,game))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     else if(Evidence.food(q)&&title.startsWith(norm(topic))&&title.contains("레시피"))supplemental.add(url);
+     continue;
+    }
     if(Evidence.frames(q)){
      if(norm(a.text()).equals(norm(game)+"프레임표"))continue;
      if(norm(a.text()).contains(norm(game))&&a.text().matches(".*(프레임|기술표).*")&&!Evidence.sequel(a.text(),game))
@@ -410,6 +420,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.placement(q)||Evidence.food(q))return name.matches(".*(도감|레시피|배치).*")?0:1;
    if(Evidence.frames(q)){
     boolean exact=!Evidence.fighterIn(r[0],fighters).isEmpty();
     return (exact?0:2)+(name.contains("프레임")?0:1);
@@ -500,6 +511,7 @@ class Research {
        page.catalogs.add(entry.getValue());
        break;
       }
+      if(data.has("foodAlias"))page.catalogs.addAll(supplemental);
       if(data.has("levelRange"))page.catalogs.addAll(supplemental);
       if(data.has("gearInfo"))page.catalogs.addAll(supplemental);
       if(data.has("habitat")){

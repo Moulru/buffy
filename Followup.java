@@ -97,9 +97,21 @@ final class Followup {
   }
   return null;
  }
+ static JSONObject foodArt(Document d,String topic,JSONObject guide)throws Exception{
+  String alias=guide.optString("foodAlias"),summary=d.select("meta[property=og:description]").attr("content");
+  if(alias.isEmpty()||Evidence.sequel(summary,alias)||!norm(summary).contains(norm(alias))||!norm(summary).contains(norm(topic)))return null;
+  JSONArray primary=guide.getJSONArray("metrics").getJSONArray(0);
+  if(!Pattern.compile(Pattern.quote(primary.getString(0))+" *:? *"+Pattern.quote(primary.getString(1))+"(?![0-9.]|%)").matcher(summary).find())return null;
+  String image=d.select("meta[property=og:image]").attr("content");
+  for(Element img:d.select("img[src][alt]"))
+   if(norm(img.attr("alt")).equals(norm(topic))&&Visuals.usable(image)&&img.absUrl("src").equals(image))
+    return new JSONObject().put("url",d.location()).put("foodImage",image);
+  return null;
+ }
  static JSONObject load(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;
   if(g==null||Thread.currentThread().isInterrupted())return null;
+  if(g.has("foodAlias")&&!p.catalogs.isEmpty())return foodArt(Web.doc(p.catalogs.get(0)),topic,g);
   if(g.has("levelRange")&&!p.catalogs.isEmpty()){
    Document d=Web.doc(p.catalogs.get(0));
    if(!Research.belongs(d,game)||Evidence.sequel(d.title(),game))return null;
