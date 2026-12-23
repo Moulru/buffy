@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(강화|업그레이드).*(피해|데미지|대미지)/,'강화 피해'],
  [/수확|며칠.*자라/,'성장 기간'],
  [/(에너지|마나|기력)(얼마|몇|소모|필요|비용)/,'소모량'],
  [/몇칸|누구한테|누구에게/,"조건"],
@@ -184,6 +185,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const upgrade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,30}?) +(?:강화|업그레이드)(?:하면|했을 때| 후|시| 시)? *(?:피해|데미지|대미지)/)
+ const singleCost=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}) +(에너지|마나|기력)(?:가|이|는|은)? *(?:얼마|몇|소모|필요|비용)/)
+ if(title&&spoken&&!follow&&(upgrade||singleCost)&&safe((upgrade||singleCost)[1])){
+  return think(planPrompt(title,last,q),16,raw=>{
+   const phrase=(upgrade||singleCost)[1].trim(),name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name,name+'을',name+'를'].includes(phrase)?name:phrase
+   submit(subject+(upgrade?' 강화 피해':' '+singleCost[2]+' 소모량'),'guide',subject)
+  })
+ }
  const crop=q.trim().match(/^(.{2,24}?) *(?:심으면|심고|파종하면|키우면).{0,12}(?:수확|자라)/)
  const cost=q.trim().match(/^(.{2,22}?) +([가-힣A-Za-z0-9]{2,14}) +(에너지|마나|기력)(?:가|이|는|은)? *(?:얼마|몇|소모|필요|비용)/)
  if(title&&spoken&&!follow&&(crop||cost)&&safe((crop||cost)[1])){

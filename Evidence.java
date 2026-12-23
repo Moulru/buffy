@@ -855,7 +855,82 @@ final class Evidence {
    return;
   }
  }
- static boolean structuredRequest(String q){return harvest(q)||skillCost(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean upgrade(String q){return q.endsWith(" 강화 피해");}
+ static boolean focusedArticle(String q){return harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean exactTitle(String title,String topic){
+  return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
+ }
+ void upgradeGuide(Document d,String topic)throws JSONException{
+  if(!exactTitle(d.title(),topic)||!norm(d.select("h1").text()).equals(norm(topic)))return;
+  // Read inert structured card data only. The name and base text must match the rendered page.
+  for(Element node:d.select("[data-cf-card],[data-card]")){
+   String json=node.hasAttr("data-card")?node.attr("data-card"):node.attr("data-cf-card");
+   if(!json.startsWith("{")||json.length()>12000)continue;
+   JSONObject data;
+   try{data=new JSONObject(json);}catch(JSONException invalid){continue;}
+   JSONObject card=data.optJSONObject("card");if(card==null)card=data;
+   if(!norm(card.optString("name")).equals(norm(topic))||card.optBoolean("upgraded")||!card.optBoolean("canUpgrade"))continue;
+   String base=card.optString("definition"),after=card.optString("upgradedDefinition");
+   if(base.length()>65||after.length()>65||!norm(node.text()).contains(norm(base)))continue;
+   Pattern hit=Pattern.compile("^피해를 ([0-9]{1,4}) 줍니다[.](?: [가-힣0-9 .]+)?$");
+   Matcher before=hit.matcher(base),plus=hit.matcher(after);
+   if(!before.matches()||!plus.matches())continue;
+   String change=before.group(1)+" → "+plus.group(1);
+   JSONArray rows=new JSONArray().put(pair("강화 피해",change));
+   Pattern stack=Pattern.compile("피해를 [0-9]+ 줍니다[.] ([가-힣]{1,10})[을를] ([0-9]+) 부여합니다[.]");
+   Matcher initial=stack.matcher(base),enhanced=stack.matcher(after);
+   if(initial.matches()&&enhanced.matches()&&initial.group(1).equals(enhanced.group(1))){
+    rows.put(pair("피해",change)).put(pair(initial.group(1),initial.group(2)+" → "+enhanced.group(2)));
+   }else rows.put(pair("기본",base)).put(pair("강화 후",after));
+   String cost=card.optString("cost"),next=card.optString("upgradeCost");
+   if(cost.matches("[0-9]+"))rows.put(pair("비용",next.matches("[0-9]+")&&!next.equals(cost)?cost+" → "+next:cost));
+   String art=card.optString("art");
+   guide=new JSONObject().put("metrics",rows).put("category","카드 강화").put("image",Visuals.usable(art)?art:"");
+   return;
+  }
+ }
+ void cardCost(Document d,String topic,String q)throws JSONException{
+  if(!exactTitle(d.title(),topic)||!d.title().contains("카드"))return;
+  String[] words=q.split(" ");
+  String kind=words[words.length-2];
+  for(Element table:d.select("table")){
+   Map<String,String> fields=new HashMap<>();
+   for(Element th:table.select("th")){
+    Element value=th.nextElementSibling();
+    if(value==null||!value.tagName().equals("td"))continue;
+    String key=norm(th.text());
+    if(fields.containsKey(key)&&!fields.get(key).equals(value.text()))return;
+    fields.put(key,value.text());
+   }
+   String cost=fields.get(kind+"비용");
+   if(cost==null||!cost.matches("[0-9]{1,3}")||!fields.containsKey("종류"))continue;
+   JSONArray rows=new JSONArray().put(pair(kind+" 비용",cost));
+   String effect=cardEffect(table.parent());
+   if(!effect.isEmpty())rows.put(pair("효과",effect));
+   for(String key:new String[]{"직업제한","종류","등급"}){
+    String v=fields.get(key);
+    if(v!=null&&v.matches("[가-힣 ]{1,12}"))rows.put(pair(key,v));
+   }
+   String image="";
+   Element block=table.closest("[class*=card-detail]");
+   if(block!=null&&block.select("[data-card-code] img[src]").size()==1)
+    image=block.selectFirst("[data-card-code] img[src]").absUrl("src");
+   guide=new JSONObject().put("metrics",rows).put("category","카드").put("edition",fields.get("확장팩"))
+    .put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static String cardEffect(Element parent){
+  String effect="";
+  for(Element tr:parent.select("tr")){
+   if(tr.childrenSize()!=2||!norm(tr.child(0).text()).equals("효과"))continue;
+   String text=tr.child(1).text();
+   if(!effect.isEmpty()||!text.matches("[가-힣0-9 .,!%?]{2,48}"))return "";
+   effect=text;
+  }
+  return effect;
+ }
+ static boolean structuredRequest(String q){return focusedArticle(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){

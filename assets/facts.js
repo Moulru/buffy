@@ -36,8 +36,9 @@ function showFacts(c){
    const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
    const [label,answer]=metrics[0]
-   $('title').textContent=c.subject+'　·　'+(g.caption?label.split(' ')[0]+' ':g.schedule?label+' ':'')+answer
-   $('desc').textContent=g.caption||g.condition||g.category+' '+label
+   const prefix=g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
+   $('title').textContent=c.subject+'　·　'+prefix+answer
+   $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    const rows=metrics.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide">'+calendar+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
