@@ -122,7 +122,7 @@ function receive(n,page){
  if(n<0)return prepared(n,page)
  if(n!==seq||!current)return
  clearTimeout(deadline)
- if(!page&&/(?:천장 확률|룬 순서|진화 사탕|제작법 재료|구매 가격 탄창|레벨 해금 조건|필요 체력|관문별 골드|출현 시간 장소|필요 능력치|쿨타임|약점\s*(?:속성|원소)|(?:속성|원소)\s*약점|(?:승급|돌파|각성|진화|한계돌파|강화|승격|초월)\s*(?:재료|소재))$/.test(current.q)){
+ if(!page&&/(?:생산 비용|천장 확률|룬 순서|진화 사탕|제작법 재료|구매 가격 탄창|레벨 해금 조건|필요 체력|관문별 골드|출현 시간 장소|필요 능력치|쿨타임|약점\s*(?:속성|원소)|(?:속성|원소)\s*약점|(?:승급|돌파|각성|진화|한계돌파|강화|승격|초월)\s*(?:재료|소재))$/.test(current.q)){
   const last=stored(current.q)
   if(last?.facts?.guide?.chart||last?.facts?.guide?.supplies)return render(last,'저장된 자료')
   return render({q:current.q,view:current.view,genre:current.genre},'해당 대상과 조건이 일치하는 자료를 확인하지 못했어요.')
@@ -151,7 +151,7 @@ function receive(n,page){
  cache=cache.filter(x=>x!==hit);cache.unshift(c);persist()
  render(c,'웹에서 가져온 자료 · 항목을 눌러 원문 열기');list();summarize(c)
 }
-function settings(){modal('설정',choice('history','최근 검색과 저장 자료','library()')+choice('globe','웹 이미지 표시','toggleImages()',localStorage.images5==='off'?'':'check')+choice('sparkles',installed?'로컬 AI 사용법':'AI 모델 설치','setup()')+choice('layers','장르 · '+genres[profile(game)][0],'chooseGenre()')+choice('moon','3분 뒤 화면 어둡게','toggleDim()',dim?'check':'')+choice('book-open','사용법과 개인정보','help()')+choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+choice('scroll-text','오픈소스 라이선스','license()')+'<p>Buffy 0.20.0 · 한국어 음성 인식</p>')}
+function settings(){modal('설정',choice('history','최근 검색과 저장 자료','library()')+choice('globe','웹 이미지 표시','toggleImages()',localStorage.images5==='off'?'':'check')+choice('sparkles',installed?'로컬 AI 사용법':'AI 모델 설치','setup()')+choice('layers','장르 · '+genres[profile(game)][0],'chooseGenre()')+choice('moon','3분 뒤 화면 어둡게','toggleDim()',dim?'check':'')+choice('book-open','사용법과 개인정보','help()')+choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+choice('scroll-text','오픈소스 라이선스','license()')+'<p>Buffy 0.21.0 · 한국어 음성 인식</p>')}
 function confirmErase(){modal('모든 게임의 기록 삭제','<p>저장한 웹 자료와 검색 기록이 함께 지워져요.</p><button class="primary" onclick="erase()">모두 삭제</button>')}
 function erase(){cache=[];localStorage.removeItem("cache2");persist();switchGame(game)}
 function help(){modal('자율 어시스턴트','<p>마이크를 켜고 게임명을 말하세요. 새 게임도 이름을 말한 뒤 질문하면 검색해요. 장르가 다르면 설정에서 바꿀 수 있어요.</p><p>“화면 고정”, “고정 해제”, “아까 다시 보여줘”, “아래로”, “새로고침”, “마이크 꺼”를 지원해요.</p><p>로컬 AI가 질문에 맞는 자료를 골라 한국어로 정리해요. 번역에 오류가 있을 수 있어요. 이미지와 요약은 공개 자료가 있을 때 표시해요. 일반 검색이 실패하면 검색어를 바꿔 재시도해요. 소스에 따라 검색이나 자동 해석이 실패할 수 있어요.</p><p>녹음은 저장하지 않아요. 관련 주제는 질문 전에 미리 조회할 수 있어요. 게임명과 검색어를 DuckDuckGo, Steam, 게임 DB와 위키에 전송해요. 최근 자료 45개와 저장한 자료 50개가 기기에 남아요. 검색 결과는 30분간 재사용해요.</p>')}

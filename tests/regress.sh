@@ -16,6 +16,7 @@ runhost Extraction17
 runhost Extraction18
 runhost Extraction19
 runhost Extraction20
+runhost Extraction21
 for suite in test.py test_images.py test_brief.py
 do
  python "$suite"

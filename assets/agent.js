@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
  [/룬순서|룬넣는순서|진화.*사탕/,"조건"],
  [/탄창|장탄수/,"구매 가격 탄창"],
@@ -179,6 +180,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const unit=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
+ if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){
+  return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',q),12,raw=>{
+   const name=raw.trim()
+   const grounded=safe(name)&&name.length>=2&&unit[1].split(' ').some((_,i,words)=>words.slice(i).join(' ')===name)
+   if(!grounded&&!/(광물|미네랄).*가스/.test(z))return classify()
+   const subject=grounded?name:unit[1]
+   submit(subject+' 생산 비용','guide',subject)
+  })
+ }
  const banner=q.trim().match(/^(?:이번 *)?(?:한정|픽업) *(무기|캐릭터|장비|동료|카드) *(?:배너 *)?(?:천장|확정)(?:은|이|까지)? *(?:몇|얼마|알려|어떻게)/)
  if(title&&spoken&&!follow&&/(한정|픽업)/.test(z)&&/천장|확정몇/.test(z)&&!/상시|말고|아니라|복각.*신규/.test(z)){
   const kinds=z.match(/무기|캐릭터|장비|동료|카드/g)||[]

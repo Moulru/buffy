@@ -164,3 +164,10 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .lifeMeter{font-style:normal;letter-spacing:.32vw;font-size:clamp(15px,2vw,32px);color:#ff8091;overflow-wrap:anywhere}
 .fieldGuide.catalog img{width:27%;max-height:27vh}.catalog .fieldList>div{padding:1.4vh 1.6vw}
 .fieldList.pity>div{padding:1.5vh 1.6vw}.fieldList.pity b{font-variant-numeric:tabular-nums}.fieldList.pity>div:first-child b{font-size:1.25em;color:var(--mint)}
+.unitCost .resources{display:flex;gap:1vw;margin:0 0 1.2vh}
+.unitCost .resources>div{display:flex;align-items:center;justify-content:space-between;flex:1;background:#152431;border-radius:14px;padding:1.2vh 1.6vw;border-top:3px solid currentColor;color:#83ceff;font-size:2.45vh}
+.unitCost .resources>div:nth-child(2){color:#83efb8}
+.unitCost .resources>div:nth-child(3){color:#c3abff}
+.unitCost .resources b{font-size:4vh;line-height:1.25;font-variant-numeric:tabular-nums}
+.unitCost .fieldList>div{padding:.85vh 1.6vw;font-size:2.35vh}
+.unitCost small{display:block;color:#99aec2;margin-top:1.3vh}

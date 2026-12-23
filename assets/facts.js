@@ -32,6 +32,15 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.production){
+   $('tag').innerHTML=I('layers')+'생산 비용'
+   $('title').textContent=c.subject
+   $('desc').textContent=g.note
+   const metric=([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>'
+   const costs=g.production.filter(([,v])=>/^\d+$/.test(v))
+   el.innerHTML='<section class="unitCost"><div class="resources">'+costs.map(metric).join('')+'</div><div class="fieldList">'+g.production.filter(row=>!costs.includes(row)).map(metric).join('')+'</div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
+   return true
+  }
   if(g.pity){
    $('tag').innerHTML=I('layers')+'픽업 천장'
    $('title').textContent='한정 '+c.subject+' · 최대 '+g.worst+'회'

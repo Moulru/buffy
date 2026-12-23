@@ -98,6 +98,11 @@ class Research {
    for(Element active:d.select("button[class*=active],a[aria-current=page]"))
     if(norm(active.text()).endsWith(norm(game)))linked=true;
   }
+  if(Evidence.production(q)){
+   try{p.facts.productionGuide(d,game,topic);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
   if(Evidence.pity(q)){
    try{p.facts.pityGuide(d,game,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
@@ -235,6 +240,7 @@ class Research {
   String alt=Evidence.metric(q)?(terms.equals(q)?topic+" 확률":q):q.replaceFirst(" (추천|최적|종결|선마|마스터) "," ");
   if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
   if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
+  if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
@@ -265,6 +271,10 @@ class Research {
    if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
+   if(Evidence.production(q)){
+    if(Web.host(url).contains("wiki")||norm(a.text()).contains(norm(topic)))checkMeta.add(new String[]{a.text(),preview,url});
+    continue;
+   }
    if(Evidence.pity(q)){
     if(!norm(a.text()).contains(norm(game))||!norm(a.text()).contains("천장"))continue;
    }else if(Evidence.cooldown(q)){
@@ -295,6 +305,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.production(q))return Web.host(r[2]).contains("wiki")?0:1;
    if(Evidence.pity(q))return name.contains("픽업")?0:1;
    if(Evidence.processQuery(q)||Evidence.unlock(q))return name.contains(norm(game))&&name.contains(norm(topic))?(name.contains("표")?0:1):2;
    if(Evidence.gates(q))return norm(r[0].split(" [-|] ")[0]).endsWith(norm(topic))?0:1;
@@ -316,6 +327,7 @@ class Research {
    String link=row[2],host=Web.host(link);
    if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
    reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
+   if(Evidence.production(q)&&reads.size()>=3)break;
    if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
   }
   List<Page> docs=new ArrayList<>();
@@ -325,7 +337,7 @@ class Research {
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
    // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
-   CompletionService<Page> ready=(Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
+   CompletionService<Page> ready=(Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
    for(Callable<Page> read:reads)pending.add(ready==null?readers.submit(read):ready.submit(read));
    for(Future<Page> f:pending){
     try{

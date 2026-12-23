@@ -576,7 +576,88 @@ final class Evidence {
   if(limit==0)return;
   guide=new JSONObject().put("pity",limit).put("rate",rate).put("worst",total).put("tip",tip);
  }
- static boolean structuredRequest(String q){return pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static String editionName(Element heading){
+  return norm(heading.text().replaceFirst("^[0-9. ]+","").replace("[편집]",""));
+ }
+ static boolean production(String q){return q.endsWith(" 생산 비용");}
+ // Image labels may carry an edition prefix and a faction suffix. Learn the resource
+ // vocabulary from linked captions on the same page, never from the order of cells.
+ static String resource(String label){
+  String s=label.toLowerCase(Locale.ROOT);
+  if(s.matches(".*(광물|미네랄|\\bminerals?\\b).*"))return "광물";
+  if(s.matches(".*(가스|\\bgas\\b).*"))return "가스";
+  if(s.matches(".*(인구수|보급품|\\bsupply\\b).*"))return "인구수";
+  return "";
+ }
+ static String iconTerm(Element img){
+  String[] words=img.attr("alt").toLowerCase(Locale.ROOT).split(" +");
+  return words.length>1&&words[1].matches("[a-z]{3,20}")?words[1]:"";
+ }
+ void productionGuide(Document d,String game,String topic)throws JSONException{
+  String base=norm(game),key=norm(topic);
+  boolean named=norm(d.title().split(" [-|] ")[0]).equals(key);
+  for(Element r:d.select("tr")){
+   if(named)break;
+   if(r.childrenSize()==2&&r.child(0).text().length()<10&&r.child(0).text().matches("음역|별칭|영문명|원명")&&norm(r.child(1).text()).equals(key))named=true;
+  }
+  if(!named)return;
+  Map<String,String> labels=new HashMap<>();
+  for(Element img:d.select("a[title] img[alt]")){
+   String kind=resource(img.closest("a[title]").attr("title")),term=iconTerm(img);
+   if(!kind.isEmpty()&&!term.isEmpty()){
+    if(labels.containsKey(term)&&!labels.get(term).equals(kind))return;
+    labels.put(term,kind);
+   }
+  }
+  boolean original=false,active=false;
+  boolean hasExact=false;
+  for(Element heading:d.select("h2"))if(editionName(heading).equals(base))hasExact=true;
+  for(Element el:d.select("h2,table")){
+   if(el.tagName().equals("h2")){
+    String section=editionName(el);
+    original=!hasExact&&!section.isEmpty()&&base.equals(section+"리마스터");
+    active=section.equals(base)||original;
+    continue;
+   }
+   if(!active||!el.text().startsWith("기본 정보")||el.text().length()>1600)continue;
+   Map<String,String> cost=new LinkedHashMap<>();
+   String building="",requires="",hotkey="",timing="";
+   for(Element tr:el.select("tr")){
+    for(int i=0;i+1<tr.childrenSize();i+=2){
+     String k=tr.child(i).text();Element cell=tr.child(i+1);
+     if(k.matches("(생산 )?비용")){
+      for(Element img:cell.select("img[alt]")){
+       String kind=resource(img.attr("alt"));
+       if(kind.isEmpty())kind=labels.getOrDefault(iconTerm(img),"");
+       Element group=img.closest("div");if(group==null||!cell.getAllElements().contains(group))continue;
+       if(kind.isEmpty()){
+        if(iconTerm(img).equals("time")&&group.ownText().matches("[0-9]{1,4} [(]아주 빠름 [0-9]{1,4}[)]")){
+         String speed=group.ownText();
+         if(!timing.isEmpty()&&!timing.equals(speed))return;
+         timing=speed;
+        }
+        continue;
+       }
+       String v=group.ownText().trim();if(!v.matches("[0-9]{1,5}"))continue;
+       if(cost.containsKey(kind)&&!cost.get(kind).equals(v))return;
+       cost.put(kind,v);
+      }
+     }else if(k.matches("(생산|소환|훈련) 건물"))building=cell.text();
+     else if(k.matches("필요 건물|요구사항"))requires=cell.text();
+     else if(k.endsWith("단축키"))hotkey=cell.text();
+    }
+   }
+   if(!cost.containsKey("광물")||!cost.containsKey("가스")||building.isEmpty()||building.length()>28)continue;
+   JSONArray rows=new JSONArray().put(pair("광물",cost.get("광물"))).put(pair("가스",cost.get("가스")));
+   if(cost.containsKey("인구수"))rows.put(pair("인구수",cost.get("인구수")));
+   rows.put(pair("생산 건물",building+(hotkey.matches("[A-Z]")?"　·　"+hotkey:"")));
+   if(!requires.isEmpty()&&requires.length()<30)rows.put(pair("선행 조건",requires));
+   if(!timing.isEmpty())rows.put(pair("생산 시간 · 초",timing));
+   guide=new JSONObject().put("production",rows).put("note",original?"원작 자료 기준 · 리마스터 별도 검증 필요":"유닛 1기 기준");
+   return;
+  }
+ }
+ static boolean structuredRequest(String q){return production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){
