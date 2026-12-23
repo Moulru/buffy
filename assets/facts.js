@@ -216,6 +216,15 @@ function showDetail(c){
  if(!box||!extra||!photoURL(extra.url))return
  const g=c.facts.guide
  const source=box.querySelector('small')
+ if(g.ammoSize&&extra.capacity){
+  if(box.querySelector('.capacity'))return
+  const row=document.createElement('div')
+  row.className='capacity'
+  row.innerHTML='<span>일반 → 대용량</span><b>'+esc(extra.capacity)+'</b>'
+  source.before(row)
+  source.textContent+='　·　장탄수　'+new URL(extra.url).hostname
+  return
+ }
  if(g.gearInfo&&photoURL(extra.map)&&localStorage.images5!=='off'){
   const img=new Image()
   img.referrerPolicy='no-referrer';img.alt=g.location

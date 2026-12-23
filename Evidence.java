@@ -856,7 +856,75 @@ final class Evidence {
   }
  }
  static boolean upgrade(String q){return q.endsWith(" 강화 피해");}
- static boolean focusedArticle(String q){return harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean ammo(String q){return q.endsWith(" 사용 탄약");}
+ static String shortTitle(String game){
+  String tail=game.substring(game.lastIndexOf(' ')+1);
+  return tail.length()>=4&&tail.matches("[가-힣]+")?tail:game;
+ }
+ static boolean itemName(String heading,String topic){
+  return Pattern.compile("(?i)(?<![a-z0-9-])"+Pattern.quote(topic)+"(?![a-z0-9-])").matcher(heading).find();
+ }
+ static boolean inventoryPage(Document d,String game,String topic){
+  if(!itemName(d.title(),topic)||sequel(d.title(),shortTitle(game)))return false;
+  if(Research.belongs(d,game))return true;
+  // Require the localized game name to be linked to the title's original spelling.
+  if(exactTitle(d.title(),topic)){
+   for(Element link:d.select("a[title]")){
+    String original=norm(link.attr("title"));
+    if(original.length()>=4&&norm(d.title()).contains(original)&&!sequel(d.title(),original)
+      &&norm(link.text()).endsWith(norm(game)))return true;
+   }
+  }
+  String shortName=shortTitle(game);
+  return !shortName.equals(game)&&d.title().endsWith("| "+shortName)
+   &&d.selectFirst("[data-item-size]")!=null&&itemName(d.select("h1").text(),topic);
+ }
+ static final Pattern roundSize=Pattern.compile("(?i)(?<![0-9.])([0-9]{1,2}(?:[.][0-9]{1,2})?(?:[x×][0-9]{1,3})?mm)(?![a-z0-9])");
+ void ammoGuide(Document d,String topic)throws JSONException{
+  if(exactTitle(d.title(),topic))for(Element row:d.select("tr")){
+   if(row.childrenSize()!=2||!norm(row.child(0).text()).matches("(장탄수)?(사용)?탄약"))continue;
+   Matcher size=roundSize.matcher(row.child(1).text());
+   if(!size.find())continue;
+   String value=size.group(1);if(size.find())continue;
+   Element table=row.closest("table");if(table==null)continue;
+   JSONArray rows=new JSONArray().put(pair("사용 탄약",value));
+   String modes=field(table,"발사모드","[가-힣0-9/·,]{2,24}");
+   if(!modes.isEmpty())rows.put(pair("발사 모드",modes.replace("/"," · ")));
+   String image="";
+   Element first=table.selectFirst("tr");
+   if(first!=null&&first.select("img[src]").size()==1)image=first.selectFirst("img[src]").absUrl("src");
+   guide=new JSONObject().put("metrics",rows).put("category","탄약").put("ammoSize",value).put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+  Element h=d.selectFirst("h1");
+  if(h==null||!itemName(h.text(),topic))return;
+  Element section=h.closest("section");
+  if(section==null&&h.nextElementSibling()!=null)section=h.nextElementSibling().selectFirst("section");
+  if(section==null)return;
+  for(Element description:section.select("p")){
+   if(!itemName(description.text(),topic))continue;
+   Matcher size=roundSize.matcher(description.text());
+   if(!size.find())continue;
+   String ammo=size.group(1);
+   if(size.find()||!Pattern.compile("(?<![0-9.])"+Pattern.quote(ammo.substring(0,ammo.length()-2))+"(?![0-9.])").matcher(h.text()).find())continue;
+   JSONArray rows=new JSONArray().put(pair("사용 탄약",ammo.replace("x","×")));
+   Element slot=section.selectFirst("[data-item-size]");
+   if(slot!=null&&slot.attr("data-item-size").matches("[1-9]x[1-9]"))
+    rows.put(pair("가방 공간",slot.attr("data-item-size").replace("x"," × ")+"칸"));
+   for(Element quest:section.parent().select("a[href*=/quest/]")){
+    Element goal=quest.nextElementSibling();
+    if(goal==null||!goal.text().matches("퀘스트를 완료하는 데 필요합니다 *x[0-9]{1,2}"))continue;
+    String name=quest.text().replaceFirst("^탐구 +","");
+    if(name.length()<=28)rows.put(pair("퀘스트 필요",name+" · "+goal.text().split("x")[1]+"개"));
+    break;
+   }
+   String image="";
+   for(Element img:section.select("img[alt][src]"))if(img.attr("alt").equals(h.text()))image=img.absUrl("src");
+   guide=new JSONObject().put("metrics",rows).put("category","탄약").put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

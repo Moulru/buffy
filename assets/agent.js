@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
  [/(강화|업그레이드).*(피해|데미지|대미지)/,'강화 피해'],
  [/수확|며칠.*자라/,'성장 기간'],
  [/(에너지|마나|기력)(얼마|몇|소모|필요|비용)/,'소모량'],
@@ -185,6 +186,14 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const ammo=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:무슨|어떤|뭔) *탄(?:약|환)?|탄약 *종류|사용 *탄약)(?= |[?]|$|써|들어|이|은)/)
+ if(title&&spoken&&!follow&&ammo&&safe(ammo[1])){
+  return think(planPrompt(title,last,q),14,raw=>{
+   const phrase=ammo[1].trim(),name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&[name+'은',name+'는','그 '+name,'혹시 '+name].includes(phrase)?name:phrase
+   submit(subject+' 사용 탄약','guide',subject)
+  })
+ }
  const upgrade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,30}?) +(?:강화|업그레이드)(?:하면|했을 때| 후|시| 시)? *(?:피해|데미지|대미지)/)
  const singleCost=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}) +(에너지|마나|기력)(?:가|이|는|은)? *(?:얼마|몇|소모|필요|비용)/)
  if(title&&spoken&&!follow&&(upgrade||singleCost)&&safe((upgrade||singleCost)[1])){

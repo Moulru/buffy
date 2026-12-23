@@ -79,9 +79,28 @@ final class Followup {
   }
   return null;
  }
+ static JSONObject capacity(Document d,String game,JSONObject g)throws Exception{
+  String name=g.optString("catalogName");
+  if(name.isEmpty()||!Research.belongs(d,game)||Evidence.sequel(d.title(),game)||!Evidence.exactTitle(d.title(),name))return null;
+  for(Element table:d.select("table")){
+   Map<String,String> fields=new HashMap<>();
+   for(Element th:table.select("th")){
+    Element cell=th.nextElementSibling();
+    if(cell==null||!cell.tagName().equals("td"))continue;
+    String key=norm(th.text());
+    if(fields.put(key,cell.text())!=null)return null;
+   }
+   if(!name.equalsIgnoreCase(fields.get("이름"))||!g.getString("ammoSize").equalsIgnoreCase(fields.get("탄약"))||!fields.containsKey("장탄수"))continue;
+   Matcher capacity=Pattern.compile("일반 *:? *([1-9][0-9]{0,2}) *대용량 *:? *([1-9][0-9]{0,2})").matcher(fields.get("장탄수"));
+   if(capacity.matches()&&Integer.parseInt(capacity.group(1))<Integer.parseInt(capacity.group(2)))
+    return new JSONObject().put("url",d.location()).put("capacity",capacity.group(1)+"발 → "+capacity.group(2)+"발");
+  }
+  return null;
+ }
  static JSONObject load(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;
   if(g==null||Thread.currentThread().isInterrupted())return null;
+  if(g.has("ammoSize")&&!p.catalogs.isEmpty())return capacity(Web.doc(p.catalogs.get(0)),game,g);
   if(g.has("gearInfo")&&!p.catalogs.isEmpty()&&!norm(g.optString("location")).isEmpty()){
    Document d=Web.doc(p.catalogs.get(0));
    if(!norm(d.title()).startsWith(norm(topic))||!norm(d.select("h1,h2").text()).contains(norm(game))||Evidence.sequel(d.select("h1,h2").text(),game))return null;

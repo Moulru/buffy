@@ -40,6 +40,7 @@ class Research {
  static class Page {
   String label,url,context="",note="";
   String weaponIndex="";
+  String itemDescription="";
   List<String> catalogs=new ArrayList<>();
   List<String> materialPages=new ArrayList<>();
   List<String[]> rows=new ArrayList<>();
@@ -99,9 +100,16 @@ class Research {
     if(norm(active.text()).endsWith(norm(game)))linked=true;
   }
   if(Evidence.focusedArticle(q)){
-   if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
+   if(Evidence.ammo(q)){
+    if(!Evidence.inventoryPage(d,game,topic))return p;
+   }else if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
    try{
-    if(Evidence.harvest(q))p.facts.harvestGuide(d,topic);
+    if(Evidence.ammo(q)){
+     p.facts.ammoGuide(d,topic);
+     if(p.facts.guide!=null&&p.facts.guide.has("ammoSize"))
+      p.itemDescription=d.select("meta[property=og:description]").attr("content");
+    }
+    else if(Evidence.harvest(q))p.facts.harvestGuide(d,topic);
     else if(Evidence.upgrade(q))p.facts.upgradeGuide(d,topic);
     else{
      p.facts.cardCost(d,topic,q);
@@ -275,6 +283,7 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
   if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
@@ -297,6 +306,7 @@ class Research {
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
   Set<String> verified=new HashSet<>();boolean checked=false;
+  Map<String,String> itemIndexes=new LinkedHashMap<>();
   List<String> supplemental=new ArrayList<>();
   List<String[]> checkMeta=new ArrayList<>();
   Page p=new Page(d.location());p.note="검색 결과 발췌 · 원문 확인 필요";p.score=25;
@@ -308,6 +318,14 @@ class Research {
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
     String name=norm(a.text()),target=Evidence.skillCost(q)&&!Evidence.actor(topic).isEmpty()?Evidence.actor(topic):topic;
+    if(Evidence.ammo(q)){
+     String label=a.text().split(" [-–] ",2)[0].trim();
+     if(label.matches("[A-Za-z][A-Za-z0-9 -]{3,26}")&&name.contains(norm(game))&&name.matches(".*(아이템|무기)(db|도감).*")&&!Evidence.sequel(name,game))
+      itemIndexes.put(label,url);
+     if(Evidence.itemName(a.text(),topic)&&!Evidence.sequel(name,Evidence.shortTitle(game))
+       &&(Evidence.exactTitle(a.text(),topic)||name.contains(norm(Evidence.shortTitle(game)))))checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(name.contains(norm(game))&&name.contains(norm(target))&&!Evidence.sequel(name,game))
      checkMeta.add(new String[]{a.text(),preview,url});
     continue;
@@ -357,6 +375,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.ammo(q))return Evidence.exactTitle(r[0],topic)||r[0].contains("|")?0:1;
    if(Evidence.harvest(q))return name.matches(".*(수확|재배|성장).*")?0:1;
    if(Evidence.upgrade(q))return Evidence.exactTitle(r[0],topic)?0:2;
    if(Evidence.skillCost(q)){
@@ -423,6 +442,12 @@ class Research {
      }
      if(page.facts.guide!=null&&!page.rows.isEmpty()){
       JSONObject data=page.facts.guide;
+      if(data.has("ammoSize"))for(Map.Entry<String,String> entry:itemIndexes.entrySet()){
+       if(!Evidence.itemName(page.itemDescription,entry.getKey()))continue;
+       data.put("catalogName",entry.getKey());
+       page.catalogs.add(entry.getValue());
+       break;
+      }
       if(data.has("gearInfo"))page.catalogs.addAll(supplemental);
       if(data.has("habitat")){
        for(String[] item:candidates)if(norm(item[0]).startsWith(norm(topic))&&item[0].matches(".*(도감|정보|검색|위키|아이템).*")&&!item[2].equals(page.url))page.catalogs.add(item[2]);
