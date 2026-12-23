@@ -100,6 +100,17 @@ final class Followup {
  static JSONObject load(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;
   if(g==null||Thread.currentThread().isInterrupted())return null;
+  if(g.has("levelRange")&&!p.catalogs.isEmpty()){
+   Document d=Web.doc(p.catalogs.get(0));
+   if(!Research.belongs(d,game)||Evidence.sequel(d.title(),game))return null;
+   for(Element title:d.select("h1,h2")){
+    if(!norm(title.text()).equals(norm(topic)))continue;
+    String text=d.text();
+    if(text.contains("참가 조건")&&text.contains("레벨 "+g.getString("levelRange")+" ※ 레벨 상한을 초과할 경우 자동으로 레벨이 조율"))
+     return new JSONObject().put("url",d.location()).put("synced",true);
+   }
+   return null;
+  }
   if(g.has("ammoSize")&&!p.catalogs.isEmpty())return capacity(Web.doc(p.catalogs.get(0)),game,g);
   if(g.has("gearInfo")&&!p.catalogs.isEmpty()&&!norm(g.optString("location")).isEmpty()){
    Document d=Web.doc(p.catalogs.get(0));

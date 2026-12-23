@@ -994,7 +994,79 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean entry(String q){return q.endsWith(" 입장 레벨");}
+ static boolean entryTitle(String title,String topic){
+  String first=title.split(" [-–—|] ",2)[0];
+  String name=norm(topic);
+  return norm(first).equals(name)||norm(title).contains(name+"공략");
+ }
+ static String mapAfter(Element heading,String topic){
+  for(Element el=heading.nextElementSibling();el!=null;el=el.nextElementSibling()){
+   if(el.tagName().matches("h[1-6]"))break;
+   if(!el.tagName().equals("figure"))continue;
+   Element img=el.selectFirst("img[src]");
+   if(img==null)continue;
+   String caption=el.select("figcaption").text();
+   for(Element n=el.nextElementSibling();caption.isEmpty()&&n!=null&&n.tagName().equals("p");n=n.nextElementSibling())caption=n.text().trim();
+   if(norm(caption).matches(Pattern.quote(norm(topic))+"(?:입구|입장|던전|인던)?(?:위치|지도)"))return img.absUrl("src");
+   break;
+  }
+  return "";
+ }
+ void entryGuide(Document d,String topic)throws JSONException{
+  if(!entryTitle(d.title(),topic))return;
+  JSONArray rows=new JSONArray();
+  String image="",range="";
+  for(Element h:d.select("h1,h2,h3")){
+   Matcher level=Pattern.compile("^(.+?) *[(]입장 가능한 (?:최저|최소) 레벨 *: *([1-9][0-9]{0,2}) *레벨[)]$").matcher(h.text());
+   if(!level.matches()||!norm(level.group(1)).equals(norm(topic)))continue;
+   rows.put(pair("최소 입장",level.group(2)+"레벨"));
+   Matcher band=Pattern.compile("공략 *[(]([0-9]{1,3})[~-]([0-9]{1,3})[)]").matcher(d.title());
+   if(band.find()&&Integer.parseInt(level.group(2))<=Integer.parseInt(band.group(1))&&Integer.parseInt(band.group(1))<=Integer.parseInt(band.group(2)))rows.put(pair("공략 구간",band.group(1)+"~"+band.group(2)+"레벨"));
+   Element next=h.nextElementSibling();
+   if(next!=null&&next.tagName().equals("p")){
+    Matcher feature=Pattern.compile("^[-–] *([가-힣 ]{2,15}) 사용 가능 레벨 *: *([0-9]{1,3})[-~]([0-9]{1,3})$").matcher(next.text());
+    if(feature.matches())rows.put(pair(feature.group(1),feature.group(2)+"~"+feature.group(3)+"레벨"));
+   }
+   for(Element p:h.parent().select("p")){
+    Matcher where=Pattern.compile("^(.+?)[은는] (.{2,43}?)를 통해 입장").matcher(p.text());
+    if(where.find()&&norm(where.group(1)).equals(norm(topic))){
+     rows.put(pair("입구",where.group(2).replace("에 위치한 "," · ")));break;
+    }
+   }
+   image=mapAfter(h,topic);
+   break;
+  }
+  if(rows.length()==0)for(Element table:d.select("table")){
+   String levels=field(table,"레벨","[1-9][0-9]{0,2}~[1-9][0-9]{0,2}");
+   if(levels.isEmpty()||!norm(table.text()).contains(norm(topic)))continue;
+   String min=levels.split("~")[0];
+   if(Integer.parseInt(min)>Integer.parseInt(levels.split("~")[1]))continue;
+   Element unlock=d.selectFirst("h3:matchesOwn(^개방 조건$)");
+   if(unlock==null||unlock.nextElementSibling()==null)continue;
+   String quest=unlock.nextElementSibling().text();
+   if(!quest.matches("\\["+min+"\\] *.{2,35}"))continue;
+   rows.put(pair("최소 입장",min+"레벨")).put(pair("개방 퀘스트",quest.substring(quest.indexOf(']')+1).trim()));
+   range=levels;
+   for(Element b:d.select("b,strong")){
+    if(!norm(b.text()).equals("적정레벨"))continue;
+    Element box=b.parent();
+    String stats=box.text();
+    if(stats.length()>160||!stats.contains(levels))continue;
+    Matcher summary=Pattern.compile("제한 시간: *([0-9]+분) 유형: *([0-9]+인) 던전 위치: *(.{1,32})$").matcher(stats);
+    if(!summary.find())continue;
+    rows.put(pair("파티 · 시간",summary.group(2)+" · "+summary.group(1))).put(pair("입구",summary.group(3)));
+    Element map=box.selectFirst("figure img[src]");
+    if(map!=null)image=map.absUrl("src");
+    break;
+   }
+   break;
+  }
+  if(rows.length()==0)return;
+  guide=new JSONObject().put("metrics",rows).put("category","던전 입장").put("entrance",true).put("image",Visuals.usable(image)?image:"");
+  if(!range.isEmpty())guide.put("levelRange",range);
+ }
+ static boolean focusedArticle(String q){return entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

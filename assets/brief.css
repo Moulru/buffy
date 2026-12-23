@@ -188,3 +188,4 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .rateBars span,.rateBars i{display:block;border-radius:1em;background:#263845;height:.54em}
 .rateBars i{background:#7791ae}
 .rateBars>div:first-child i{background:#68edd3}
+.fieldGuide.entrance img{width:43%;max-height:34vh}

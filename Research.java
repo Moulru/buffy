@@ -109,7 +109,8 @@ class Research {
     if(!Evidence.inventoryPage(d,game,topic))return p;
    }else if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
    try{
-    if(Evidence.ammo(q)){
+    if(Evidence.entry(q))p.facts.entryGuide(d,topic);
+    else if(Evidence.ammo(q)){
      p.facts.ammoGuide(d,topic);
      if(p.facts.guide!=null&&p.facts.guide.has("ammoSize"))
       p.itemDescription=d.select("meta[property=og:description]").attr("content");
@@ -288,6 +289,7 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.entry(q)){terms=q;alt=topic;}
   if(Evidence.draw(q)){terms=topic+" 확률";alt=topic+" "+Evidence.rankOf(q)+" 확률";}
   if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
   if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
@@ -323,6 +325,13 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.entry(q)){
+     String title=norm(a.text());
+     if(!title.contains(norm(game))||Evidence.sequel(title,game))continue;
+     if(title.contains("공식가이드")&&line.contains(norm(topic)))supplemental.add(url);
+     if(Evidence.entryTitle(a.text(),topic))checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.draw(q)){
      if(line.contains(norm(game))&&(line.contains(norm(topic))||line.contains("확률"))&&!Evidence.sequel(a.text(),game))
       checkMeta.add(new String[]{a.text(),preview,url});
@@ -386,6 +395,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.entry(q))return name.matches(".*(최저레벨|최소레벨|던전|임무).*")?0:1;
    if(Evidence.draw(q)){
     if(name.startsWith(norm(game+topic)))return 0;
     return name.contains("확률")&&name.contains(norm(Evidence.rankOf(q)))?1:2;
@@ -463,6 +473,7 @@ class Research {
        page.catalogs.add(entry.getValue());
        break;
       }
+      if(data.has("levelRange"))page.catalogs.addAll(supplemental);
       if(data.has("gearInfo"))page.catalogs.addAll(supplemental);
       if(data.has("habitat")){
        for(String[] item:candidates)if(norm(item[0]).startsWith(norm(topic))&&item[0].matches(".*(도감|정보|검색|위키|아이템).*")&&!item[2].equals(page.url))page.catalogs.add(item[2]);

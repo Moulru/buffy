@@ -46,12 +46,13 @@ function showFacts(c){
    const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
    const [label,answer]=metrics[0]
-   const prefix=g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
+   const prefix=g.entrance?'입장 ':g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
    $('title').textContent=c.subject+'　·　'+prefix+answer
    $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    const rows=metrics.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide">'+calendar+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   if(g.entrance)el.querySelector('.fieldGuide').classList.add('entrance')
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    showDetail(c)
    return true
@@ -226,6 +227,11 @@ function showDetail(c){
  if(!box||!extra||!photoURL(extra.url))return
  const g=c.facts.guide
  const source=box.querySelector('small')
+ if(g.levelRange&&extra.synced){
+  $('desc').textContent='참가 레벨 '+g.levelRange+'　·　상한 초과 시 자동 조율'
+  source.textContent='공략　'+c.label+'　·　레벨　'+new URL(extra.url).hostname
+  return
+ }
  if(g.ammoSize&&extra.capacity){
   if(box.querySelector('.capacity'))return
   const row=document.createElement('div')

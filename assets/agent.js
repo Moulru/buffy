@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장)|입장레벨/,'입장 레벨'],
  [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
  [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
  [/(강화|업그레이드).*(피해|데미지|대미지)/,'강화 피해'],
@@ -187,6 +188,14 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const entry=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:들어|입장)|입장 *레벨)/)
+ if(title&&spoken&&!follow&&entry&&safe(entry[1])){
+  return think(promptFor('Extract only the dungeon name and any stated difficulty. Remove only conversational fillers or a trailing topic particle.',entry[1]),16,raw=>{
+   const name=raw.trim(),phrase=entry[1].trim()
+   const subject=safe(name)&&name.length>=2&&[name+'은',name+'는','혹시 '+name,'그 '+name].includes(phrase)?name:phrase
+   submit(subject+' 입장 레벨','guide',subject)
+  })
+ }
  const odds=q.trim().match(/^([가-힣A-Za-z0-9 ]{2,22}?) +([1-9] *성|[a-z]{1,5}) *(?:기본 *)?확률(?:이|은|좀|[ ?]|$)/i)
  if(title&&spoken&&!follow&&odds&&safe(odds[1])){
   return think(promptFor('Copy only the recruitment banner name from the Korean question. Keep its original wording. Omit the rarity and probability. No explanation.',q),16,raw=>{
