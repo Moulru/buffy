@@ -31,3 +31,9 @@ bash build.sh
 테스트는 /tmp/sdk, /tmp/ai를 가정합니다. SDK 폴더에 org.json:json의 json.jar를 두고 Playwright Python과 /usr/bin/chromium을 설치합니다. `python3 -m http.server 8868 --bind 127.0.0.1 -d assets` 실행 중 별도 셸에서 `bash tests/regress.sh`를 실행합니다.
 
 실제 검색 테스트는 tests/host.sh의 프록시를 환경에 맞게 설정하고 /tmp/ai/host/brain을 같은 폴더의 sidekick-cli로 연결합니다. README의 GGUF 파일을 /tmp/ai/q.gguf로 저장하고 캡처 폴더 /workspace/shared를 준비한 후 `bash tests/live.sh local '앞 대화' '질문'`을 실행합니다. 모의 음성 입력의 일부가 외부 웹 검색으로 전송되므로 개인정보를 사용하지 마세요.
+
+## 공식 배포
+
+검증한 소스를 main에 올리고 `bash release.sh`를 실행합니다. GitHub CLI, jq, Python 3와 공식 서명이 필요합니다. 새 버전의 초안에 APK를 올리고 GitHub가 계산한 SHA-256과 로컬 파일의 해시가 같은지 확인한 다음 공개합니다. 새 릴리스가 최신으로 조회된 뒤에만 이전 정식 버전의 릴리스를 정리합니다. 소스 태그는 유지합니다.
+
+일반 업로드가 실패하고 초안이 비어 있으면 `stage-release.sh`가 공개용으로 서명된 APK와 체크섬을 임시 브랜치로 전달합니다. GitHub Actions가 이를 초안에 업로드하면 브랜치를 삭제합니다. main에는 APK를 커밋하지 않습니다. 임시 브랜치를 삭제해도 Git 객체가 즉시 제거되지는 않으므로 비공개 자료는 이 경로로 전달하면 안 됩니다.

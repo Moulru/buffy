@@ -32,17 +32,22 @@ ${RELEASE_NOTES:-게임 공략 검색과 한 화면 표시 개선}
 [설치 안내](https://github.com/$repo#readme) · [모델](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)
 
 SHA-256 \`$sum\`"
-gh release create "$tag" "$apk" -R "$repo" --target "$commit" --title "Buffy $tag" --notes "$notes" --latest
-data=$(gh api "repos/$repo/releases/latest")
+id=$(gh api "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$commit" -f name="Buffy $tag" -f body="$notes" -F draft=true --jq .id)
+if ! gh release upload "$tag" "$apk" -R "$repo"; then
+  test "$(gh api "repos/$repo/releases/$id" --jq '.assets|length')" = 0
+  bash stage-release.sh "$id" "$tag"
+fi
+data=$(gh api "repos/$repo/releases/$id")
+test "$(jq -r .target_commitish <<<"$data")" = "$commit"
 test "$(jq -r .tag_name <<<"$data")" = "$tag"
 test "$(jq -r '.assets[]|select(.name=="Buffy.apk" and .state=="uploaded")|.size' <<<"$data")" = "$(stat -c%s "$apk")"
 digest=$(jq -r '.assets[]|select(.name=="Buffy.apk")|.digest // ""' <<<"$data")
-if [[ -z $digest ]]; then
- downloaded=$(gh release download "$tag" -R "$repo" -p Buffy.apk -O - | sha256sum | cut -d' ' -f1)
- test "$downloaded" = "$sum"
-else
- test "$digest" = "sha256:$sum"
-fi
+test "$digest" = "sha256:$sum"
+test "$(gh api repos/$repo/commits/main --jq .sha)" = "$commit"
+gh api -X PATCH "repos/$repo/releases/$id" -F draft=false -f make_latest=true --jq .html_url
+latest=$(gh api "repos/$repo/releases/latest")
+test "$(jq -r .id <<<"$latest")" = "$id"
+test "$(jq -r '.assets[]|select(.name=="Buffy.apk")|.digest' <<<"$latest")" = "$digest"
 # Keep commits, tags, drafts and unrelated releases. Only prune older versioned releases.
 while IFS=$'\t' read -r id prior; do
  [[ $prior =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $prior != "$tag" ]] || continue
