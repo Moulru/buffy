@@ -1,0 +1,31 @@
+.evidence{display:flex;align-items:center;gap:.55em;color:var(--mint);padding:.6em 0;font-size:.86em}
+.evidence small{margin-left:auto}
+#results .entry em{font-style:normal;font-weight:bold;color:var(--mint);font-size:.85em;min-width:1.7em}
+#results .entry>div{flex:1}
+#results .entry>div span{line-height:1.55}
+#results[data-mode=matrix] .entry>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:1em;align-items:center}
+#results[data-mode=matrix] .entry:nth-child(odd){background:#ffffff04}
+#results[data-mode=steps] .entry em,#results[data-mode=route] .entry em{background:#143032;min-width:2.3em;height:2.3em;border-radius:50%;display:grid;place-items:center}
+#results[data-mode=route] .entry{border-left:2px solid #305752;padding-left:.7em}
+#results[data-mode=blocks] .entry{display:inline-flex;vertical-align:top;margin:.28em 1% .25em 0;width:49%;padding:1em;background:#1c2530;border-radius:1em;align-items:start;gap:.35em}
+#results[data-mode=blocks] .entry em{display:none}
+#results .entry:active{background:#2a3945}
+@media(max-width:800px){#results[data-mode=blocks] .entry{width:100%}}
+#hero{isolation:isolate;overflow:hidden}
+#hero.illustrated{background:#0e1824}
+#hero .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;z-index:-2;opacity:0}
+#hero.illustrated .art{opacity:.93}
+#hero.illustrated:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#091626e6,transparent 90%),linear-gradient(0deg,#081220c9,transparent 65%)}
+#hero.portrait .art{left:auto;right:7%;width:42%;object-fit:contain}
+#hero.portrait:before{background:linear-gradient(90deg,#091626,transparent 70%)}
+.photoBadge{position:absolute;right:1.4em;bottom:1em;background:#09131fe6;color:#e1f8ff;border:1px solid #93aaba60;font-size:.78em}
+.lightbox{width:100%;height:48vh;object-fit:contain;background:#090f14;border-radius:1em}
+#modal:has(.lightbox){width:min(60em,90vw)}
+#before,#after{font-size:1.55em;padding:.25em .55em}
+#hero.illustrated #desc{max-width:76%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hero.illustrated h1{max-width:74%}
+#results .fact{display:flex;align-items:center;gap:.58em;flex-wrap:wrap;padding:.75em 0}
+.fact b{border-radius:.65em;padding:.52em .72em;font-size:.91em;background:#20313b;color:#bdede6}
+.fact i{font-size:.85em;font-weight:400;color:#a2b0c1;font-style:normal;margin-right:.55em}
+#hero.compact.illustrated{background-color:#0e1824}
+#hero.compact.illustrated.portrait .art{object-position:50% 48%;transform:scale(1.24);right:9%}

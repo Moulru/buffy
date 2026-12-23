@@ -1,0 +1,731 @@
+package app.sidekick.guide;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.regex.*;
+import java.net.URLDecoder;
+import org.json.*;
+import org.jsoup.nodes.*;
+import static app.sidekick.guide.Visuals.norm;
+
+/** Accept only page-backed coordinates, map data and drop rates. Never execute remote code. */
+final class Evidence {
+ String x="",y="",gameAlias="",alias="",localURL="",pointSource="",rateSource="",genre="";
+ final Map<String,String> translations=new LinkedHashMap<>();
+ final Map<String,String> icons=new HashMap<>();
+ final JSONArray rates=new JSONArray();
+ JSONObject terrain;
+ static final Pattern XY=Pattern.compile("(?<![.\\d])([−+-]?\\d{1,5})\\s*[,，]\\s*([−+-]?\\d{1,5})(?![.\\d%])");
+ static boolean loot(String q){return q.toLowerCase(Locale.ROOT).matches(".*(드랍|드롭|보상|전리품|drop|loot).*");}
+ static String name(String block,String local){
+  if(local.matches("[a-zA-Z0-9 ':-]+"))return local;
+  Matcher m=Pattern.compile(Pattern.quote(local)+"\\s*[(（]([A-Za-z][A-Za-z0-9' -]{1,44})[,，)）]").matcher(block);
+  return m.find()?m.group(1).trim():"";
+ }
+ static String key(String v){return norm(v.replaceAll("(?i)\\s*\\((?:unidentified|variant \\d+)\\)|\\s+\\d+ \\d+$",""));}
+ void inspect(Document d,String game,String topic,String q){
+  String body=d.body().text();
+  if(!norm(d.title()+" "+d.select("h1").text()).contains(norm(topic)))return;
+  gameAlias=name(body,game);alias=name(body,topic);
+  if(Research.place(q)){
+   Map<String,Integer> counts=new LinkedHashMap<>();
+   for(Element el:d.select("main p,article p,.entry-content p,.contents_style p,article tr,main tr")){
+    String line=el.text().replace('−','-');
+    if(!line.matches("(?i).*(좌표|위치|서식|출현|spawn|location|coordinates?).*"))continue;
+    Matcher m=XY.matcher(line);
+    while(m.find()){
+     String k=m.group(1)+","+m.group(2);
+     counts.put(k,counts.getOrDefault(k,0)+(norm(line).contains(norm(topic))?2:1));
+    }
+   }
+   int high=0;
+   for(Map.Entry<String,Integer> e:counts.entrySet())if(e.getValue()>high){
+    high=e.getValue();String[] xy=e.getKey().split(",");x=xy[0];y=xy[1];
+   }
+   if(!x.isEmpty())pointSource=d.location();
+  }
+  if(!loot(q))return;
+  Element h=d.selectFirst("h1");
+  if(h!=null&&norm(h.text()).contains(norm(topic))&&h.nextElementSibling()!=null){
+   String other=h.nextElementSibling().text().split("[,，(]")[0].trim();
+   if(other.matches("[A-Z][a-zA-Z' -]{2,35}")&&alias.isEmpty())alias=other;
+  }
+  for(Element row:d.select("main li,main tr,article li,article tr")){
+   Element parent=row.closest("section,table");
+   if(parent==null||!parent.select("h2,h3,caption,thead").text().matches("(?i).*(드랍|드롭|보상|drops|loot).*"))continue;
+   if(row.text().length()>160||row.select("li").size()>1)continue;
+   String ko="",en="";
+   for(Element col:row.select("span,td,a")){
+    String t=col.text();
+    if(t.length()>65||t.length()<2)continue;
+    if(ko.isEmpty()&&t.matches("[가-힣0-9 ·'-]+"))ko=t;
+    if(en.isEmpty()&&t.matches("[A-Z][A-Za-z0-9 :’'()_-]+"))en=t;
+   }
+   if(!ko.isEmpty()&&!en.isEmpty()){
+    translations.put(key(en),ko);
+    Element img=row.selectFirst("img[src]");
+    if(img!=null&&Visuals.usable(img.absUrl("src")))icons.put(key(en),img.absUrl("src"));
+   }
+  }
+  if(!translations.isEmpty())localURL=d.location();
+  readRates(d,topic);
+ }
+ void readRates(Document d,String subject){
+  if(!norm(d.title()+" "+d.select("h1").text()).contains(norm(subject)))return;
+  if(!d.text().matches("(?i).*(drop|loot|드랍|드롭|전리품).*"))return;
+  String heading="";
+  for(Element el:d.select("h2,h3,table")){
+   if(!el.tagName().equals("table")){heading=el.text();continue;}
+   Element first=el.selectFirst("tr");if(first==null)continue;
+   int a=-1,b=-1;
+   for(int i=0;i<first.childrenSize();i++){
+    String col=norm(first.child(i).text());
+    if(col.matches(".*(item|reward|아이템|품목|보상|물품).*"))a=i;
+    if(col.matches(".*(chance|droprate|probability|확률|드랍률|드롭률).*"))b=i;
+   }
+   if(a<0||b<0||a==b)continue;
+   int group=heading.matches("(?i).*(guaranteed|확정|보장).*")?1:heading.matches("(?i).*(additional|extra|추가).*")?2:0;
+   for(Element row:el.select("tr")){
+    if(row.childrenSize()<=Math.max(a,b))continue;
+    String item=row.child(a).text(),rate=row.child(b).text().trim();
+    if(item.isEmpty()||item.length()>85||!rate.matches("(?:100|[0-9]{1,2})(?:\\.\\d+)?%")||Double.parseDouble(rate.replace("%",""))>100)continue;
+    if(rates.length()<60)rates.put(new JSONArray(Arrays.asList(item,rate,group)));
+   }
+  }
+  if(rates.length()>0)rateSource=d.location();
+ }
+ static JSONObject object(String text,String key)throws Exception{
+  int i=text.indexOf("\""+key+"\":{");
+  if(i<0)return null;
+  int start=i+key.length()+3;
+  return new JSONObject(new JSONTokener(text.substring(start,Math.min(start+60000,text.length()))));
+ }
+ void readMap(Document d,String subject)throws Exception{
+  if(!norm(d.title()+" "+d.select("h1").text()).contains(norm(subject)))return;
+  Matcher pairs=XY.matcher(d.body().text());boolean same=false;
+  while(pairs.find())if(x.equals(pairs.group(1))&&y.equals(pairs.group(2)))same=true;
+  if(!same)return;
+  for(Element script:d.select("script")){
+   String s=script.data().replace("\\\"","\"");
+   if(!s.contains("\"worldMin\"")||!s.contains("\"markers\""))continue;
+   JSONObject map=object(s,"map");if(map==null||!map.has("markers")||!map.has("config"))continue;
+   JSONArray markers=map.getJSONArray("markers");
+   if(markers.length()!=1)continue;
+   JSONObject pin=markers.getJSONObject(0).getJSONObject("world");
+   JSONObject config=map.getJSONObject("config"),meta=config.getJSONObject("meta");
+   JSONObject min=meta.getJSONObject("worldMin"),max=meta.getJSONObject("worldMax");
+   // A north/east world coordinate frame is mapped to column/right, row/down.
+   double u=(pin.getDouble("y")-min.getDouble("y"))/(max.getDouble("y")-min.getDouble("y"));
+   double v=(max.getDouble("x")-pin.getDouble("x"))/(max.getDouble("x")-min.getDouble("x"));
+   String base=config.getString("tilesBase");
+   int zoom=Math.min(meta.getInt("tileMaxZoom"),7);
+   if(!Web.safe(base)||zoom<1||!(u>0&&v>0&&u<1&&v<1))continue;
+   boolean layout=false;
+   for(Element tile:d.select("img[src]"))if(tile.absUrl("src").startsWith(base+"/")&&tile.absUrl("src").matches(".*/[0-9]+/[0-9]+_[0-9]+\\.webp.*")){layout=true;break;}
+   if(!layout)continue;
+   terrain=new JSONObject().put("u",u).put("v",v).put("base",base).put("zoom",zoom).put("url",d.location());
+   return;
+  }
+ }
+ JSONArray ingredients=new JSONArray(),conditions=new JSONArray();
+ void fields(Element root,String q){
+  if(q.matches("(?i).*(제작|재료|조합|레시피|craft|recipe).*")){
+   String heading="";
+   Pattern amount=Pattern.compile("^(.{1,32}?)\\s*(?:[×xX*]\\s*(\\d{1,5})\\s*개?|(\\d{1,5})\\s*개)$");
+   for(Element block:root.select("h2,h3,h4,ul,ol")){
+    if(block.tagName().startsWith("h")){heading=block.text();continue;}
+    if(!heading.matches("(?i).*(재료|조합법|레시피|ingredients|recipe).*")||block.childrenSize()>6)continue;
+    JSONArray items=new JSONArray();
+    for(Element item:block.children()){
+     Matcher m=amount.matcher(item.text());
+     if(!m.matches())break;
+     items.put(new JSONArray(Arrays.asList(m.group(1).trim(),m.group(2)==null?m.group(3):m.group(2))));
+    }
+    if(items.length()>=2&&items.length()==block.childrenSize()){ingredients=items;return;}
+   }
+  }
+  if(!Research.place(q))return;
+  for(Element table:root.select("table")){
+   JSONArray fields=new JSONArray();boolean where=false,when=false;
+   for(Element row:table.select("tr")){
+    if(row.childrenSize()!=2||!row.select("table").isEmpty())continue;
+    String k=norm(row.child(0).text());
+    if(!k.matches("위치|장소|서식지|출현장소|시간대?|계절|날씨|출현시간|시즌|조건|선행조건|그림자|전제조건|필요조건|크기"))continue;
+    Element cell=row.child(1).clone();cell.select("p").before(" │ ");cell.select("br").before(" ");
+    String v=cell.text().replaceFirst("^│ *","");
+    if(v.isEmpty()||v.length()>95)continue;
+    where|=k.matches("위치|장소|서식지|출현장소");when|=k.contains("시간")||k.equals("계절");
+    fields.put(new JSONArray(Arrays.asList(k,v)));
+   }
+   if(where&&when&&fields.length()>=3&&fields.length()<=5){conditions=fields;return;}
+  }
+ }
+ static final Pattern transition=Pattern.compile("(\\d{1,3})(성|강|단계|레벨)\\s+(\\d{1,3})\\2\\s+성공 확률$");
+ static final Pattern damage=Pattern.compile("(머리|몸통|다리) 피해량$");
+ static boolean metric(String q){return transition.matcher(q).find()||damage.matcher(q).find();}
+ static String searchTerms(String q){
+  return damage.matcher(q).replaceFirst("피해량");
+ }
+ static int column(List<String> labels,String name){
+  int i=labels.indexOf(name);
+  return i==labels.lastIndexOf(name)?i:-1;
+ }
+ void metrics(Document d,String q,String topic)throws Exception{
+  Matcher change=transition.matcher(q),hit=damage.matcher(q);
+  boolean upgrade=change.find();
+  if(!upgrade&&!hit.find())return;
+  String title=norm(d.title());
+  if(!title.contains(norm(topic)))return;
+  for(Element table:d.select("table")){
+   Element head=table.selectFirst("tr");if(head==null||head.childrenSize()<4)continue;
+   List<String> labels=new ArrayList<>();
+   for(Element cell:head.children())labels.add(norm(cell.text()).replaceFirst("확률$",""));
+   String[] names=upgrade?new String[]{"성공","유지","파괴"}:new String[]{"머리","몸통","다리"};
+   if(!labels.get(0).matches(upgrade?"강화구간|강화단계|단계|구간":"거리|사거리|거리구간|거리m|사거리m"))continue;
+   int[] at={column(labels,names[0]),column(labels,names[1]),column(labels,names[2])};
+   if(Math.min(at[0],Math.min(at[1],at[2]))<1)continue;
+   JSONArray rows=new JSONArray();
+   String range=upgrade?Pattern.quote(change.group(1))+change.group(2)+"?(?:→|->|⇒)"+Pattern.quote(change.group(3))+change.group(2):"(?i)\\d+(?:[.]\\d+)?m?(?:~|–|-|〜)\\d+(?:[.]\\d+)?m";
+   boolean invalid=false;
+   for(Element row:table.select("tr")){
+    if(row==head||row.childrenSize()==0)continue;
+    String interval=row.child(0).text().replaceAll("\\s+","");
+    if(!upgrade&&labels.get(0).endsWith("m")&&!interval.endsWith("m"))interval+="m";
+    if(!upgrade)interval=interval.replaceAll("[–〜-]","~");
+    if(!interval.matches(range)){if(!upgrade)invalid=true;continue;}
+    if(row.childrenSize()!=labels.size()){invalid=true;break;}
+    JSONArray cells=new JSONArray().put(upgrade?row.child(0).text():interval);double sum=0;
+    for(int index:at){
+     Element valueCell=row.child(index).clone();
+     if(!upgrade)for(Element sub:valueCell.select("small"))if(sub.text().matches("^[0-9]+발.*ms$"))sub.remove();
+     String value=valueCell.text().replace(" ","");
+     if(!value.matches(upgrade?"\\d{1,3}(?:[.]\\d+)?%":"\\d{1,5}(?:[.]\\d+)?")){invalid=true;break;}
+     sum+=Double.parseDouble(value.replace("%",""));cells.put(value);
+    }
+    if(invalid||upgrade&&Math.abs(sum-100)>.02){invalid=true;break;}
+    rows.put(cells);
+   }
+   if(invalid||rows.length()<1||rows.length()>(upgrade?1:4))continue;
+   String image="",context="",note="";
+   if(upgrade){
+    for(Element r:d.select("tr"))if(r.childrenSize()==2&&norm(r.child(0).text()).matches("계산대상|적용대상|적용기준")&&r.child(1).text().length()<55){context=r.child(1).text();break;}
+    for(Element p:d.select("p")){
+     String line=p.text().split("(?<=다[.]) ")[0];
+     if(line.length()<=75&&line.matches(".*(방지|보호).*성공 확률.*")){note=line;break;}
+    }
+   }else{
+    Matcher patch=Pattern.compile("패치\\s*\\d+(?:\\.\\d+)+").matcher(d.title());
+    if(patch.find())context=patch.group();
+    else for(Element option:d.select("select[name*=patch] option[selected]")){
+     Matcher v=Pattern.compile("\\d+[.]\\d+").matcher(option.text());
+     if(v.find()){context="패치 "+v.group();break;}
+    }
+    Element h=d.selectFirst("h1");
+    if(h==null||!norm(h.text()).startsWith(norm(topic)))continue;
+    for(Element img:d.select("main img[alt][width]")){
+     String url=img.absUrl("src");
+     if(!img.attr("width").matches("[4-9]\\d\\d|1\\d{3}")||!Visuals.usable(url))continue;
+     String slug=d.location().replaceAll("/+$","").replaceAll(".*/","");
+     if(norm(img.attr("alt")).startsWith(norm(topic))||slug.matches("[a-zA-Z-]{3,40}")&&norm(img.attr("alt")).startsWith(norm(slug))){image=url;break;}
+    }
+   }
+   guide=new JSONObject().put("metrics",rows).put("labels",new JSONArray(Arrays.asList(names)))
+    .put("target",upgrade?0:Arrays.asList(names).indexOf(hit.group(1))).put("upgrade",upgrade)
+    .put("context",context).put("note",note).put("image",image);
+   return;
+  }
+ }
+ static final Pattern materialType=Pattern.compile("(승급|돌파|각성|진화|한계돌파|강화|승격|초월)\\s*(?:재료|소재)$");
+ static boolean affinity(String q){return norm(q).matches(".*(약점속성|속성약점|약점원소|원소약점)$");}
+ static boolean needsStats(String q){return q.endsWith("필요 능력치");}
+ static boolean cooldown(String q){return q.endsWith("쿨타임");}
+ static String owner(String subject){return subject.split(" ",2)[0];}
+ static String ability(String subject){return subject.substring(owner(subject).length()).trim();}
+ static boolean skillPage(Document d,String game,String subject){
+  String skill=ability(subject),title=norm(d.title());
+  if(skill.isEmpty()||!title.startsWith(norm(owner(subject))))return false;
+  if(title.contains(norm(game)))return true;
+  String family=norm(game).replaceFirst("[0-9]+$","");
+  if(family.length()<2||!title.contains(family)||family.equals(norm(game)))return false;
+  // A series page must identify the requested edition inside this ability's section.
+  boolean here=false;
+  for(Element part:d.select("h2,h3,h4,h5,li")){
+   if(part.tagName().startsWith("h"))here=norm(part.text()).contains(norm(skill));
+   else if(here&&norm(part.text()).contains(norm(game)))return true;
+  }
+  return false;
+ }
+ void skill(Document d,String game,String subject)throws Exception{
+  String skill=ability(subject);
+  if(!skillPage(d,game,subject))return;
+  boolean here=false;
+  for(Element block:d.select("h2,h3,h4,h5,table")){
+   if(!block.tagName().equals("table")){
+    String text=block.text().replaceFirst("[(（].*$","").trim();
+    here=norm(text).endsWith(norm(skill))&&!text.matches(".*(패치|변경|과거|역사|삭제).*");
+    continue;
+   }
+   if(!here||block.selectFirst("td table")!=null)continue;
+   String seconds="",duration="",cast="";
+   for(Element field:block.select("strong,b")){
+    String label=norm(field.text());
+    if(!(field.nextSibling() instanceof TextNode))continue;
+    String value=((TextNode)field.nextSibling()).text().replaceFirst("^\\s*[:：]\\s*","").trim();
+    if(label.matches("재사용대기시간|쿨타임")&&value.matches("[0-9]{1,3}(?:[.][0-9]+)?\\s*초"))seconds=value;
+    if(label.matches("지속시간|시전시간")&&value.contains("초")&&value.length()<75&&!value.matches(".*(증가|감소|변경).*")){
+     if(label.equals("지속시간"))duration=value;else cast=value;
+    }
+   }
+   if(seconds.isEmpty())continue;
+   String image="",desc="";
+   Element icon=block.selectFirst("img[src]"),first=block.selectFirst("tr");
+   if(icon!=null&&Visuals.usable(icon.absUrl("src")))image=icon.absUrl("src");
+   if(first!=null&&first.text().length()<66&&first.text().matches(".*[가-힣].*")&&!first.text().contains("대기"))desc=first.text();
+   guide=new JSONObject().put("seconds",seconds).put("cast",cast).put("duration",duration).put("description",desc).put("image",image);
+   return;
+  }
+ }
+ void requirements(Document d,String subject)throws Exception{
+  String key=norm(subject),location="",context="",recent="";
+  for(Element e:d.select("p,h2,h3,h4,table")){
+   if(!e.tagName().equals("table")){
+    String line=e.text();
+    if(line.length()<100&&line.matches(".*(요구|필요|착용).*(스탯|능력치).*")){context=line;recent="";}
+    else if(line.length()<85&&line.contains("기준"))recent=line;
+    else if(e.tagName().startsWith("h")){context="";recent="";}
+    continue;
+   }
+   Element header=e.selectFirst("tr");if(header==null)continue;
+   for(Element row:e.select("tr")){
+    if(row.childrenSize()==2&&norm(row.child(0).text()).matches(Pattern.quote(key)+"(위치|입수처|획득처|획득방법)")&&row.child(1).text().length()<65)
+     location=row.child(1).text();
+   }
+   if(context.isEmpty()||header.childrenSize()<3||header.childrenSize()>7||!norm(header.child(0).text()).matches("무기명?|이름|장비명?|아이템명?"))continue;
+   for(Element row:e.select("tbody tr")){
+    if(row.childrenSize()!=header.childrenSize()||!norm(row.child(0).text()).equals(key))continue;
+    JSONArray stats=new JSONArray();boolean valid=true;
+    for(int i=1;i<header.childrenSize();i++){
+     String label=header.child(i).text(),v=row.child(i).text();
+     if(v.matches("요구 없음|없음|[-—]"))continue;
+     if(!v.matches("\\d{1,3}")||!label.matches("[가-힣]{1,6}")||label.matches("공격력|방어력|가격|무게|등급")){valid=false;break;}
+     stats.put(new JSONArray(Arrays.asList(label,v)));
+    }
+    if(valid&&stats.length()>=2){
+     guide=new JSONObject().put("requirements",stats).put("location",location).put("condition",recent);
+     return;
+    }
+   }
+  }
+ }
+ static final Pattern gateIntent=Pattern.compile(" (노말|노멀|하드|싱글|일반|어려움|헬|익스트림) 관문별 골드$");
+ static boolean gates(String q){return gateIntent.matcher(q).find();}
+ static boolean habitat(String q){return q.endsWith("출현 시간 장소");}
+ static boolean raidPage(Document d,String game,String topic){
+  String title=d.title().split(" [-|] ")[0],key=norm(topic);
+  if(!norm(title.substring(title.lastIndexOf('/')+1)).equals(key)&&!norm(title).equals(norm(game)+key))return false;
+  if(Research.belongs(d,game))return true;
+  for(Element a:d.select("li a[href]")){
+   String[] path=a.text().split("/");
+   if(path.length>1&&norm(path[0]).equals(norm(game))&&norm(title).startsWith(norm(path[1])))return true;
+  }
+  return false;
+ }
+ void gates(Document d,String q)throws Exception{
+  Matcher mode=gateIntent.matcher(q);if(!mode.find())return;
+  String difficulty=mode.group(1);
+  Pattern gold=Pattern.compile("^([\\d,]+)\\s*(귀속\\s*)?골드(?:\\s*,.*)?$");
+  Pattern fee=Pattern.compile("^[-−]?\\s*([\\d,]+)\\s*골드$");
+  Pattern sum=Pattern.compile("^1[-~–](\\d)관(?:문)?(?:\\((\\d+주)\\))?$");
+  for(Element t:d.select("table")){
+   Element first=t.selectFirst("tr");
+   if(first==null||!norm(first.text()).matches(Pattern.quote(difficulty)+"(?:난이도)?보상"))continue;
+   JSONArray rows=new JSONArray(),totals=new JSONArray();
+   int paid=0,cost=0;boolean header=false,ok=true,complete=false;
+   String currency="";
+   for(Element r:t.select("tr")){
+    if(r==first)continue;
+    List<String> cols=r.children().eachText();
+    if(cols.size()<3)continue;
+    if(!header){header=norm(r.text()).matches("(구분|관문)보상더보기(소모|비용)?골드");if(!header)break;continue;}
+    int n=cols.size();
+    String label=cols.get(n-3).replaceAll("\\s+","");
+    Matcher range=sum.matcher(label);
+    boolean subtotal=range.matches();
+    if(!subtotal&&!label.matches("[1-9]관문?")){ok=false;break;}
+    Matcher reward=gold.matcher(cols.get(n-2)),extra=fee.matcher(cols.get(n-1));
+    if(!reward.matches()||!extra.matches()){ok=false;break;}
+    String unit=reward.group(2)==null?"골드":"귀속 골드";
+    if(!currency.isEmpty()&&!currency.equals(unit)){ok=false;break;}
+    currency=unit;
+    int gross=Integer.parseInt(reward.group(1).replace(",","")),spend=Integer.parseInt(extra.group(1).replace(",",""));
+    if(spend>gross||gross>10000000){ok=false;break;}
+    if(!subtotal){
+     if(totals.length()>0||rows.length()>=5||label.charAt(0)-'0'!=rows.length()+1){ok=false;break;}
+     rows.put(new JSONArray().put(label).put(gross).put(spend));paid+=gross;cost+=spend;
+    }else{
+     int count=Integer.parseInt(range.group(1)),a=0,b=0;
+     if(count>rows.length()||totals.length()>=2){ok=false;break;}
+     for(int i=0;i<count;i++){JSONArray line=rows.getJSONArray(i);a+=line.getInt(1);b+=line.getInt(2);}
+     if(a!=gross||b!=spend){ok=false;break;}
+     if(count==rows.length()&&paid==a&&cost==b)complete=true;
+     totals.put(new JSONArray().put(label).put(a).put(b));
+    }
+   }
+   if(ok&&complete&&rows.length()>=2){
+    guide=new JSONObject().put("gates",rows).put("totals",totals).put("mode",difficulty).put("currency",currency);
+    return;
+   }
+  }
+ }
+ void catalog(Document d,String game,String alias,String topic,boolean weapon)throws JSONException{
+  String key=norm(topic);
+  JSONArray rows=new JSONArray();
+  String photo="",note="";
+  if(weapon){
+   for(Element tag:d.select("script[type=application/ld+json]")){
+    if(tag.data().length()>48000)continue;
+    JSONObject product;
+    try{product=new JSONObject(tag.data());}catch(JSONException ignored){continue;}
+    if(!"Product".equals(product.optString("@type"))||!key.equals(norm(product.optString("name"))))continue;
+    JSONArray props=product.optJSONArray("additionalProperty");if(props==null)continue;
+    Map<String,String> data=new HashMap<>();
+    for(int i=0;i<props.length();i++){
+     JSONObject prop=props.optJSONObject(i);if(prop==null)continue;
+     String field=norm(prop.optString("name")),value=prop.optString("value");
+     if(data.containsKey(field)&&!value.equals(data.get(field)))return;
+     data.put(field,value);
+    }
+    String actual=norm(data.getOrDefault("game",""));
+    if(actual.isEmpty()||(!actual.equals(norm(game))&&!actual.equals(alias)))continue;
+    String price=data.getOrDefault("ingameprice",""),mag=data.getOrDefault("magazine","");
+    if(!price.matches("[$][0-9]{1,5}(,[0-9]{3})?")||!mag.matches("[0-9]{1,3} */ *[0-9]{1,4}"))continue;
+    String[] ammo=mag.split(" */ *");
+    rows.put(pair("구매 가격",price)).put(pair("탄창",ammo[0]+"발")).put(pair("예비 탄약",ammo[1]+"발"));
+    String reward=data.getOrDefault("killaward","");
+    if(reward.matches("[$][0-9,]{1,7}"))rows.put(pair("처치 보상",reward));
+    photo=product.optString("image");note=data.get("game")+" · 게임 내 구매";break;
+   }
+  }else{
+   Element box=d.selectFirst("section.recipe-contents");
+   Element output=box==null?null:box.selectFirst("header a.recipe-part");
+   if(output==null||!norm(output.text().replaceFirst("× *[0-9]+$","")).equals(key))return;
+   String owner=norm(d.title().replaceFirst("^.*?\\|","").replaceFirst("(?i) Database$",""));
+   if(owner.isEmpty()||(!owner.equals(norm(game))&&!owner.equals(alias)))return;
+   Element list=box.selectFirst("ul.recipe-ingredients");if(list==null||list.childrenSize()>5)return;
+   List<String> names=new ArrayList<>(),amounts=new ArrayList<>();
+   for(Element li:list.children()){
+    Matcher m=Pattern.compile("^(.{1,25}?)\\s*×\\s*([1-9][0-9]{0,3})$").matcher(li.text());
+    if(!m.matches())return;
+    names.add(m.group(1).trim());amounts.add(m.group(2));
+   }
+   if(names.size()<2)return;
+   for(Element alt:box.select("nav a[aria-label]")){
+    String[] parts=alt.attr("aria-label").replaceFirst("^대체 재료 [0-9]+, *","").split(" *[+] *");
+    List<String> other=new ArrayList<>(Arrays.asList(parts));if(other.size()!=names.size())continue;
+    int missing=-1;
+    for(int i=0;i<names.size();i++)if(!other.remove(names.get(i)))missing=i;
+    if(other.size()==1&&missing>=0&&other.get(0).length()<22&&amounts.get(missing).equals("1")){
+     names.set(missing,names.get(missing)+" 또는 "+other.get(0));break;
+    }
+   }
+   for(int i=0;i<names.size();i++)rows.put(pair(names.get(i),amounts.get(i)+"개"));
+   String station=box.select(".recipe-requirements a").text();
+   if(station.isEmpty()||station.length()>35)return;
+   note="제작대　"+station;
+   Element img=box.selectFirst("header img[src]");if(img!=null)photo=img.absUrl("src");
+  }
+  if(rows.length()>0)guide=new JSONObject().put("catalog",rows).put("weapon",weapon).put("note",note).put("image",Web.safe(photo)?photo:"");
+ }
+ static JSONArray pair(String label,String value){return new JSONArray().put(label).put(value);}
+ static final Pattern milestone=Pattern.compile(" ([1-9][0-9]?)레벨 해금 조건$");
+ static boolean unlock(String q){return milestone.matcher(q).find()||q.endsWith(" 필요 체력");}
+
+ // Accept ordered ranges only when every rank maps to exactly one stage.
+ void unlockInfo(Document d,String game,String topic,String q)throws Exception{
+  String title=norm(d.title()),base=norm(game);
+  if(!title.contains(base)||!title.contains(norm(topic))||title.matches(".*"+Pattern.quote(base)+"[0-9].*"))return;
+  Matcher level=milestone.matcher(q);
+  JSONArray rows=new JSONArray();
+  if(level.find()){
+   int wanted=Integer.parseInt(level.group(1));
+   Pattern range=Pattern.compile("(\\d{1,2})\\s*[~～]\\s*(\\d{1,2})(랭크|레벨|단계)[^,.]{0,45}?(LV\\s*\\d{1,2})[은는]\\s*((?:Normal|Hard|노말|일반|하드)?)\\s*(\\d+-\\d+(?:\\s*[·,]\\s*\\d+-\\d+)+)",Pattern.CASE_INSENSITIVE);
+   for(Element p:d.select("p,li")){
+    String text=p.text();
+    if(text.length()>550||!norm(text).contains(norm(topic))||!text.contains("클리어")||!text.contains("보상"))continue;
+    Matcher m=range.matcher(text);
+    String mode="";int previous=0;
+    while(m.find()){
+     int lo=Integer.parseInt(m.group(1)),hi=Integer.parseInt(m.group(2));
+     String[] stages=m.group(6).split("\\s*[·,]\\s*");
+     if(!m.group(5).isEmpty())mode=m.group(5);
+     else if(previous+1!=lo)mode="";
+     previous=hi;
+     if(wanted<lo||wanted>hi||hi-lo+1!=stages.length||mode.isEmpty())continue;
+     Matcher branch=Pattern.compile("(\\d+호점)").matcher(text);
+     String scope=branch.find()?branch.group(1):"";
+     String reward=m.group(4);
+     Matcher name=Pattern.compile(Pattern.quote(topic)+"\\s+([가-힣 ]{2,15})\\s+LV").matcher(text);
+     if(name.find())reward=name.group(1)+" "+reward;
+     rows.put(new JSONArray().put("필요 단계").put(mode+" "+stages[wanted-lo]));
+     rows.put(new JSONArray().put(text.contains("최초 클리어")?"최초 클리어 보상":"클리어 보상").put(reward));
+     Matcher path=Pattern.compile("([가-힣]{2,10}\\s*→\\s*[가-힣 ]{2,12}?)(?:을|를) ").matcher(text);
+     if(path.find())rows.put(new JSONArray().put("메뉴").put(path.group(1)));
+     if(wanted<hi)rows.put(new JSONArray().put("다음 · "+(wanted+1)+m.group(3)).put(mode+" "+stages[wanted-lo+1]));
+     guide=new JSONObject().put("unlock",rows).put("scope",scope+" "+wanted+m.group(3));return;
+    }
+   }
+  }else if(q.endsWith(" 필요 체력")){
+   Pattern needed=Pattern.compile("(?:체력|하트)[을를이가 ]{0,3}([1-9]\\d?)(칸|개).{0,14}(?:해야|만들어야|필요|이상)");
+   String count="",unit="",exception="",full="";
+   for(Element p:d.select("p")){
+    String s=p.text();if(s.length()>320)continue;
+    for(String line:s.split("[.!?] +")){
+     Matcher m=needed.matcher(line);
+     if(norm(line).contains(norm(topic))&&line.matches(".*(뽑|얻|획득|사용|장착).*")&&m.find()){
+      if(!count.isEmpty()&&!count.equals(m.group(1)))return;
+      count=m.group(1);unit=m.group(2);
+     }
+     if(line.length()<75&&line.matches(".*(하트|체력).*(통하지 않|포함되지 않|인정되지 않).*"))exception=line.replaceFirst("^(여담으로|참고로) ","");
+     if(!count.isEmpty()&&line.matches(".*(?<![0-9])"+count+"칸의 (하트|체력).*(꽉|가득) 채워야.*"))full="가득 채운 상태";
+    }
+   }
+   if(count.isEmpty())return;
+   rows.put(new JSONArray().put("필요 체력").put(count+unit));
+   if(!full.isEmpty())rows.put(new JSONArray().put("시도 전").put(full));
+   if(!exception.isEmpty())rows.put(new JSONArray().put("예외").put(exception));
+   guide=new JSONObject().put("unlock",rows).put("scope","획득 조건");
+  }
+ }
+ static boolean processQuery(String q){return q.endsWith(" 룬 순서")||q.endsWith(" 진화 사탕");}
+ void processGuide(Document d,String game,String topic,String q)throws JSONException{
+  String title=norm(d.title());
+  if(!title.contains(norm(game))||!title.contains(norm(topic))||title.matches(".*"+Pattern.quote(norm(game))+"[0-9].*"))return;
+  JSONArray rows=new JSONArray();
+  String note,label;
+  if(q.endsWith(" 룬 순서")){
+   String order="",base="";int sockets=0;
+   Pattern parts=Pattern.compile("([①-⑨])\\s*([가-힣]{1,10}룬)");
+   for(Element p:d.select("p,li")){
+    String s=p.text();if(s.length()>350)continue;
+    if(s.contains("①")&&s.contains("룬")){
+     Matcher m=parts.matcher(s);List<String> steps=new ArrayList<>();
+     while(m.find()){
+      if(m.group(1).charAt(0)-'①'!=steps.size())return;
+      steps.add(m.group(2));
+     }
+     if(steps.size()<2||steps.size()>6||s.split("[①-⑨]",-1).length!=steps.size()+1||!order.isEmpty())return;
+     order=String.join(" → ",steps);sockets=steps.size();
+    }
+    Matcher equip=Pattern.compile("([가-힣]+(?:[(][가-힣]+[)])? (?:또는|혹은) [가-힣]+)에 만들").matcher(s);
+    if(equip.find())base=equip.group(1);
+   }
+   if(order.isEmpty())return;
+   label="룬 조합";note="왼쪽부터 차례대로";
+   rows.put(pair("삽입 순서",order));
+   if(!base.isEmpty())rows.put(pair("장비 예시",base));
+   if(d.text().matches(".*(?:홈의 (?:갯수|개수)는 "+sockets+"개|"+sockets+"소켓).*"))rows.put(pair("필요한 홈",sockets+"개"));
+  }else{
+   Pattern evolution=Pattern.compile("([가-힣]{2,14})의 사탕 ([0-9]{1,5})개를 (?:사용해|써서) "+Pattern.quote(topic)+"(?:으)?로 진화");
+   String origin="",quantity="";
+   for(Element p:d.select("p")){
+    Matcher match=evolution.matcher(p.text());if(!match.find())continue;
+    if(!origin.isEmpty()&&(!origin.equals(match.group(1))||!quantity.equals(match.group(2))))return;
+    origin=match.group(1);quantity=match.group(2);
+   }
+   if(origin.isEmpty())return;
+   label="진화 조건";note=origin+" → "+topic;
+   rows.put(pair(origin+"의 사탕",quantity+"개"));
+   for(Element table:d.select("table")){
+    if(!norm(table.text()).contains(norm(origin+"의 사탕 "+quantity+"개")))continue;
+    for(Element tr:table.select("tr")){
+     if(tr.childrenSize()<2||rows.length()>=4)continue;
+     String name=tr.child(0).text(),value=tr.child(1).text();
+     if(name.matches("(진화 아이템|파트너 진화 과제|리서치)")&&value.length()<37)rows.put(pair(name,value));
+    }
+    break;
+   }
+  }
+  guide=new JSONObject().put("catalog",rows).put("label",label).put("note",note);
+ }
+ static boolean structuredRequest(String q){return processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static String portrait(Document d,String topic){
+  String key=norm(topic);
+  for(Element img:d.select("img[alt][src]")){
+   if(!norm(img.attr("alt")).equals(key)||!Visuals.usable(img.absUrl("src")))continue;
+   if(img.attr("width").matches("[1-9]\\d{2,3}"))return img.absUrl("src");
+  }
+  Element og=d.selectFirst("meta[property=og:image]");
+  if(og!=null&&norm(d.title()).startsWith(key)&&norm(d.select("h1").text()).contains(key)
+    &&Visuals.usable(og.absUrl("content")))return og.absUrl("content");
+  return "";
+ }
+ void details(Document d,String q,String topic)throws Exception{
+  String key=norm(topic);
+  if(key.length()<2||!norm(d.title()).contains(key))return;
+  if(affinity(q)){
+   for(Element t:d.select("table")){
+    String cap=norm(t.select("caption").text());
+    if(!affinity(cap)||!cap.startsWith(key))continue;
+    if(!cap.substring(key.length()).matches("의?(약점속성|속성약점|약점원소|원소약점)"))continue;
+    Element head=t.selectFirst("thead tr"),data=t.selectFirst("tbody tr");
+    if(head==null||data==null||t.select("tbody tr").size()!=1||head.childrenSize()!=data.childrenSize()||head.childrenSize()<2||head.childrenSize()>7)continue;
+    Set<String> seen=new HashSet<>();JSONArray chart=new JSONArray(),best=new JSONArray();int max=0;
+    for(int i=0;i<head.childrenSize();i++){
+     String name=head.child(i).text(),stars=data.child(i).text().replace(" ","");
+     if(!name.matches("[가-힣]{1,6}")||!seen.add(name)||!stars.matches("★{1,5}|[—–-]"))break;
+     int n=stars.contains("★")?stars.length():0;
+     if(n>max){max=n;best=new JSONArray();}
+     if(n==max&&n>0)best.put(name);
+     chart.put(new JSONArray(Arrays.asList(name,stars)));
+    }
+    if(chart.length()!=head.childrenSize()||max==0)continue;
+    guide=new JSONObject().put("chart",chart).put("best",best).put("image",portrait(d,topic));
+    return;
+   }
+   return;
+  }
+  Matcher type=materialType.matcher(q);if(!type.find())return;
+  String label=type.group(1);
+  if(!norm(d.select("h1").text()).contains(key))return;
+  Pattern pair=Pattern.compile("^([가-힣A-Za-z0-9 ·'()-]{1,30}?)\\s*[×xX*]\\s*([1-9]\\d{0,2}(?:,\\d{3})+|[1-9]\\d{0,8})\\s*개?$");
+  for(Element p:d.select("p,li")){
+   Element mark=p.selectFirst("strong,b");
+   if(mark==null||!norm(mark.text()).matches("(?:캐릭터)?"+label+"(?:재료|소재)"))continue;
+   Element section=p.closest("section");
+   Element h=section==null?null:section.selectFirst("h2,h3,h4");
+   if(h!=null&&norm(h.text()).contains(label)&&!norm(h.text()).startsWith(label)&&!norm(h.text()).contains(key))continue;
+   String text=p.text().replace('\u00a0',' ');if(!text.startsWith(mark.text()))continue;
+   String[] parts=text.substring(mark.text().length()).replaceFirst("^[\\s:：]+","").split("\\s*(?:,(?!\\d{3}(?:\\D|$))|[;·])\\s*",-1);
+   if(parts.length<2||parts.length>6)continue;
+   Set<String> seen=new HashSet<>();JSONArray list=new JSONArray();
+   for(String part:parts){
+    Matcher m=pair.matcher(part.trim());
+    if(!m.matches()||!seen.add(norm(m.group(1))))break;
+    list.put(new JSONArray(Arrays.asList(m.group(1).trim(),m.group(2))));
+   }
+   if(list.length()!=parts.length)continue;
+   guide=new JSONObject().put("supplies",list).put("category",label).put("image",portrait(d,topic));
+   return;
+  }
+ }
+ JSONObject guide;
+ void guide(Document d,String q,String topic)throws Exception{
+  if(habitat(q)){
+   if(conditions.length()>0)guide=new JSONObject().put("habitat",conditions);
+   return;
+  }
+  if(structuredRequest(q)){details(d,q,topic);return;}
+  if(metric(q)){metrics(d,q,topic);return;}
+  if(Research.sequence(q)){
+   for(Element table:d.select("table")){
+    if(!norm(table.select("thead,caption").text()).matches(".*(스킬빌드|스킬순서|skillorder|스킬트리).*"))continue;
+    Element cell=table.selectFirst("tbody tr td");if(cell==null)continue;
+    JSONArray steps=new JSONArray(),levels=new JSONArray();Set<String> keys=new HashSet<>();
+    for(Element strong:cell.select("strong")){
+     String k=strong.text();
+     if(!k.matches("[A-Z]"))continue;
+     Element icon=strong.previousElementSibling();
+     if(icon!=null&&icon.tagName().equals("img")&&!icon.attr("alt").isEmpty()){
+      if(!keys.add(k)){steps=new JSONArray();break;}
+      String url=icon.absUrl("src");
+      steps.put(new JSONArray(Arrays.asList(k,icon.attr("alt"),Visuals.usable(url)?url:"")));
+     }else levels.put(k);
+    }
+    if(steps.length()<2||steps.length()>5)continue;
+    if(levels.length()>18)levels=new JSONArray();
+    guide=new JSONObject().put("steps",steps).put("levels",levels).put("title",d.title().split("[:|]")[0]);
+    return;
+   }
+  }
+  String field=norm(q).replaceFirst("^"+Pattern.quote(norm(topic)),"").replaceFirst("^(추천|종결|최적)","");
+  if(!Research.gear(q)||field.length()<2)return;
+  for(Element h:d.select("h2,h3,h4,h5")){
+   String heading=norm(h.text());
+   if(!heading.contains(field)||!heading.matches(".*(추천|종결|최적).*"))continue;
+   String caption="",image="";
+   Element el=h;
+   for(int i=0;i<8&&(el=el.nextElementSibling())!=null;i++){
+    if(el.tagName().matches("h[1-6]"))break;
+    if(el.tagName().equals("figure")){
+     if(!caption.isEmpty())break;
+     caption=el.select("figcaption").text();
+     Element pic=el.selectFirst("img");
+     if(pic!=null&&Visuals.usable(pic.absUrl("src")))image=pic.absUrl("src");
+     continue;
+    }
+    if(el.text().isEmpty())continue;
+    Matcher m=Pattern.compile("^(.{2,24}?)\\s+([2-9])\\s*세트$").matcher(el.text());
+    if(!m.matches()||caption.length()>36||!norm(caption).startsWith(norm(m.group(1))))break;
+    guide=new JSONObject().put("name",caption).put("count",m.group(2)).put("field",field).put("image",image);
+    return;
+   }
+  }
+ }
+ JSONObject json()throws Exception{
+  JSONArray localized=new JSONArray();Set<String> used=new HashSet<>();
+  for(int i=0;i<rates.length();i++){
+   JSONArray r=rates.getJSONArray(i);String k=key(r.getString(0));
+   used.add(k);localized.put(new JSONArray(Arrays.asList(translations.getOrDefault(k,r.getString(0)),r.getString(1),r.getInt(2),r.getString(0),icons.getOrDefault(k,""))));
+  }
+  for(String k:translations.keySet())if(!used.contains(k)&&localized.length()<60)
+   localized.put(new JSONArray(Arrays.asList(translations.get(k),"미확인",3,"",icons.getOrDefault(k,""))));
+  return new JSONObject().put("guide",guide).put("ingredients",ingredients).put("conditions",conditions).put("point",x.isEmpty()?"":x+", "+y).put("terrain",terrain)
+    .put("coordUrl",pointSource).put("rateUrl",rateSource).put("localUrl",localURL).put("rates",localized).put("genre",genre);
+ }
+ static String genre(String title){
+  try{
+   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(title+(title.matches(".*[가-힣].*")?" 장르":" game genre")));
+   int simulation=0,survival=0,rpg=0;
+   Set<String> seen=new HashSet<>();
+   for(Element row:d.select(".result:not(.result--ad)")){
+    String domain=row.select(".result__url").text().split("/")[0];
+    if(!domain.isEmpty()&&!seen.add(domain))continue;
+    String line=row.text().toLowerCase(Locale.ROOT);
+    if(line.matches(".*(농장|농사|시뮬레이션|farming|simulation).*"))simulation++;
+    if(line.matches(".*(생존|서바이벌|survival).*"))survival+=line.matches(".*(크래프팅|crafting|제작|포획).*")?2:1;
+    if(line.matches(".*(role.playing|rpg|롤플레잉).*"))rpg++;
+   }
+   if(survival>=2&&survival>=rpg)return "Survival";
+   if(simulation>=2&&simulation>=rpg)return "Strategy";
+   if(rpg>=2)return "RPG";
+  }catch(Exception ignored){}
+  return "";
+ }
+ void supplement(String game,String topic,String q){
+  boolean map=Research.place(q);
+  if(alias.isEmpty()||gameAlias.isEmpty()||(map?x.isEmpty():!loot(q)||rates.length()>0))return;
+  String search=gameAlias+" "+alias+(map?" location map":" drop rates");
+  try{
+   Document index=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(search));
+   List<Callable<Evidence>> jobs=new ArrayList<>();
+   Set<String> seen=new HashSet<>();
+   for(Element a:index.select("a.result__a")){
+    String s=a.absUrl("href");
+    if(s.contains("uddg="))s=URLDecoder.decode(s.split("uddg=")[1].split("&")[0],"UTF-8");
+    final String link=s;String host=Web.host(link);
+    if(!Web.safe(link)||!norm(a.text()).contains(norm(alias))||!seen.add(host)||host.endsWith("youtube.com"))continue;
+    if(!norm(a.text()+host+link).contains(norm(gameAlias)))continue;
+    jobs.add(()->{
+     Evidence e=new Evidence();
+     Document d=Web.doc(link);
+     if(map){e.x=x;e.y=y;e.readMap(d,alias);}
+     else e.readRates(d,alias);
+     return e;
+    });
+    if(jobs.size()>=9)break;
+   }
+   for(Future<Evidence> future:Research.readers.invokeAll(jobs,8,TimeUnit.SECONDS)){
+    try{
+     Evidence e=future.get();
+     if(map&&e.terrain!=null){terrain=e.terrain;return;}
+     if(!map&&e.rates.length()>0){
+      int matches=0;
+      for(int i=0;i<e.rates.length();i++)if(translations.containsKey(key(e.rates.getJSONArray(i).getString(0))))matches++;
+      if(!translations.isEmpty()&&matches<Math.min(2,e.rates.length()))continue;
+      for(int i=0;i<e.rates.length();i++)rates.put(e.rates.getJSONArray(i));
+      rateSource=e.rateSource;return;
+     }
+    }catch(Exception ignored){}
+   }
+  }catch(Exception ignored){}
+ }
+}

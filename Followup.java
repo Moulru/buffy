@@ -1,0 +1,139 @@
+package app.sidekick.guide;
+import java.util.*;
+import java.util.regex.*;
+import org.json.*;
+import org.jsoup.nodes.*;
+import static app.sidekick.guide.Visuals.norm;
+
+// Follow only links observed during the primary lookup. Never send the conversation.
+final class Followup {
+ static String weaponIndex(Document d){
+  for(Element a:d.select("a[href]")){
+   if(!norm(a.text()).matches("무기(목록|정보|일람|도감)?"))continue;
+   String url=a.absUrl("href");
+   if(Web.safe(url)&&Web.host(url).equals(Web.host(d.location())))return url;
+  }
+  return "";
+ }
+ static JSONObject weapon(Document d,String element)throws Exception{
+  String type=d.select("a[aria-selected=true]").first()==null?"":d.selectFirst("a[aria-selected=true]").text();
+  if(type.isEmpty())type=d.select("h1").text().replaceFirst("\\s*(목록|일람)$","");
+  if(type.length()>12||type.isEmpty())return null;
+  Pattern value=Pattern.compile("^"+Pattern.quote(element)+"\\s*([1-9]\\d{0,4})$");
+  JSONObject best=null;int power=0,attack=-1;
+  for(Element t:d.select("table")){
+   Element h=t.selectFirst("thead tr");if(h==null)continue;
+   List<String> cols=new ArrayList<>();
+   for(Element e:h.children())cols.add(norm(e.text()).replace("무기이름","무기명").replace("공격력","공격"));
+   int n=cols.indexOf("무기명"),a=cols.indexOf("공격"),v=cols.indexOf("속성");
+   if(n<0||a<0||v<0)continue;
+   for(Element r:t.select("tbody tr")){
+    if(r.childrenSize()!=cols.size())continue;
+    Matcher m=value.matcher(r.child(v).text());String raw=r.child(a).text();
+    if(!m.matches()||!raw.matches("[0-9]{1,5}"))continue;
+    Element link=r.child(n).selectFirst("a");
+    String name=(link==null?r.child(n):link).text();
+    if(name.isEmpty()||name.length()>24)continue;
+    int el=Integer.parseInt(m.group(1)),atk=Integer.parseInt(raw);
+    if(el<power||el==power&&atk<=attack)continue;
+    power=el;attack=atk;
+    best=new JSONObject().put("type",type).put("name",name).put("power",power).put("attack",attack).put("url",d.location());
+   }
+  }
+  return best;
+ }
+ static JSONObject farms(Document d,JSONArray required,String topic)throws Exception{
+  if(!norm(d.title()).contains(norm(topic)))return null;
+  Map<String,String> names=new HashMap<>();
+  for(int i=0;i<required.length();i++){
+   String name=required.getJSONArray(i).getString(0);names.put(norm(name),name);
+  }
+  for(Element t:d.select("table")){
+   Element h=t.selectFirst("tr");if(h==null||h.childrenSize()>10)continue;
+   int item=-1,source=-1,width=h.childrenSize();
+   for(int i=0;i<width;i++){
+    String label=norm(h.child(i).text());
+    if(label.matches("재료|소재|아이템명?|재료명|이름"))item=i;
+    if(label.matches("획득처|수급처|드[롭랍]처|파밍장소|획득방법|입수처"))source=i;
+   }
+   if(item<0||source<0)continue;
+   JSONObject out=new JSONObject();int carry=0;String origin="";
+   for(Element row:t.select("tr")){
+    if(row==h)continue;
+    boolean merged=carry>0;
+    if(row.childrenSize()!=width-(merged?1:0)){carry=0;continue;}
+    if(merged)carry--;
+    else{
+     Element cell=row.child(source).clone();String span=cell.attr("rowspan");
+     if(span.matches("[1-9]\\d?"))carry=Integer.parseInt(span)-1;
+     cell.select("br").before(" | ");
+     String[] parts=cell.text().split("\\s*\\|\\s*");
+     origin=parts[0];
+     if(parts.length>1&&origin.length()+parts[1].length()<=19)origin+=" · "+parts[1];
+    }
+    String name=names.get(norm(row.child(item-(merged&&source<item?1:0)).text()));
+    if(name!=null&&origin.length()<=26&&origin.matches(".*[가-힣].*")&&!out.has(name))out.put(name,origin);
+   }
+   // Distinct exact material matches protect against similarly named characters.
+   if(out.length()>=Math.max(2,(required.length()+1)/2))return new JSONObject().put("farms",out).put("url",d.location());
+  }
+  return null;
+ }
+ static JSONObject load(Research.Page p,String game,String topic)throws Exception{
+  JSONObject g=p.facts.guide;
+  if(g==null||Thread.currentThread().isInterrupted())return null;
+  if(g.has("habitat")){
+   for(String url:p.catalogs.subList(0,Math.min(p.catalogs.size(),2))){
+    if(Thread.currentThread().isInterrupted())break;
+    try{
+     Document d=Web.doc(url);
+     if(!Research.belongs(d,game)||!norm(d.title()).startsWith(norm(topic)))continue;
+     for(Element img:d.select("img[alt][src]")){
+      String image=img.absUrl("src");
+      if(!norm(img.attr("alt")).equals(norm(topic))||!Visuals.usable(image))continue;
+      JSONObject info=new JSONObject().put("url",d.location()).put("portrait",image);
+      for(Element price:d.select("span:matchesOwn(^ *판매가)")){
+       String v=price.text().replace("판매가","").trim();
+       if(v.matches("[0-9,]{1,10}")){info.put("sale",v);break;}
+      }
+      return info;
+     }
+    }catch(Exception ignored){}
+   }
+  }
+  if(g.has("supplies")){
+   int count=0;
+   for(String url:p.materialPages){
+    if(Thread.currentThread().isInterrupted()||count>=2)break;
+    if(url.equals(p.url)||!Web.safe(url))continue;
+    count++;
+    try{
+     Document d=Web.doc(url);
+     JSONObject found=farms(d,g.getJSONArray("supplies"),topic);
+     if(found!=null)return found;
+    }catch(Exception ignored){}
+   }
+  }
+  if(!g.has("chart")||p.weaponIndex.isEmpty()||g.getJSONArray("best").length()!=1)return null;
+  String element=g.getJSONArray("best").getString(0);
+  Document index=Web.doc(p.weaponIndex);
+  if(!p.label.equals(Web.host(index.location()))||!Research.belongs(index,game))return null;
+  JSONArray choices=new JSONArray();Set<String> types=new HashSet<>();
+  JSONObject first=weapon(index,element);
+  if(first!=null){choices.put(first);types.add(first.getString("type"));}
+  int reads=0;
+  for(Element a:index.select("a[aria-selected=false][href]")){
+   if(Thread.currentThread().isInterrupted()||reads>=2||choices.length()>=3)break;
+   String url=a.absUrl("href");
+   if(!Web.safe(url)||!p.label.equals(Web.host(url))||!url.split("[?]")[0].equals(index.location().split("[?]")[0]))continue;
+   reads++;
+   try{
+    Document doc=Web.doc(url);
+    if(!Research.belongs(doc,game)||!p.label.equals(Web.host(doc.location())))continue;
+    JSONObject w=weapon(doc,element);
+    if(w!=null&&types.add(w.getString("type")))choices.put(w);
+   }catch(Exception ignored){}
+  }
+  return choices.length()==0?null:new JSONObject().put("weapons",choices).put("element",element).put("url",index.location());
+ }
+}

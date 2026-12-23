@@ -1,0 +1,204 @@
+function terrainMap(c,panel,main){
+ const f=c.facts,m=f.terrain
+ if(!photoURL(m.base)||!(m.u>0&&m.v>0&&m.u<1&&m.v<1))return
+ main.classList.add('visual')
+ panel.innerHTML='<strong>'+I('map-pin')+'출현 위치 <span>'+esc(f.point)+'</span></strong><div class="atlas"><div class="plane"></div><div class="compass">▲<br>N</div><div class="pin"><b></b><span>'+esc(c.subject)+'</span></div></div><small>지도 · '+esc(new URL(m.url).hostname)+'　/　좌표 · '+esc(c.label)+'</small>'
+ const plane=panel.querySelector('.plane')
+ const load=z=>{
+  if(!plane.isConnected)return
+  plane.replaceChildren()
+  const size=2**z,u=m.u*size,v=m.v*size
+  let failed=false,loaded=0
+  for(let x=Math.round(u)-1;x<=Math.round(u);x++)for(let y=Math.round(v)-1;y<=Math.round(v);y++){
+   const img=new Image()
+   img.referrerPolicy='no-referrer'
+   img.style.left=(50+100*(x-u))+'%';img.style.top=(50+100*(y-v))+'%'
+   img.onload=()=>{if(++loaded===4&&!failed)plane.parentNode?.classList.add('mapped')}
+   img.onerror=()=>{
+    if(failed||!img.isConnected)return
+    failed=true
+    if(z>m.zoom-1)load(z-1)
+    else {panel.innerHTML='<strong>지도 로딩 실패</strong><p>출현 좌표　'+esc(f.point)+'</p>'}
+   }
+   plane.appendChild(img)
+   img.src=m.base+'/'+z+'/'+x+'_'+y+'.webp'
+  }
+ }
+ load(m.zoom)
+}
+function showFacts(c){
+ const f=c.facts,el=$('results')
+ if(!f)return false
+ if(f.guide){
+  const g=f.guide
+  const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.catalog){
+   $('tag').innerHTML=I('layers')+(g.label||(g.weapon?'무기 정보':'제작 재료'))
+   $('title').textContent=c.subject
+   $('desc').textContent=g.note
+   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+g.catalog.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const img=el.querySelector('img')
+   if(img){img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()}
+   return true
+  }
+  if(g.unlock){
+   $('tag').innerHTML=I('layers')+'진행 조건'
+   $('title').textContent=c.subject+'　'+g.scope
+   const hearts=g.unlock[0][0]==='필요 체력'?parseInt(g.unlock[0][1],10):0
+   $('desc').textContent='공략 기준 · 최신 패치 미확인'
+   const meter=hearts>0&&hearts<=24?'<i class="lifeMeter" aria-hidden="true">'+'♥'.repeat(hearts)+'</i>':''
+   el.innerHTML='<section class="fieldList unlock">'+g.unlock.map(([k,v],i)=>'<div><span>'+esc(k)+'</span>'+(i?'':meter)+'<b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></section>'
+   return true
+  }
+  if(g.gates){
+   $('tag').innerHTML=I('layers')+'관문별 보상'
+   $('title').textContent=c.subject+'　'+g.mode
+   $('desc').textContent=g.currency+' 기준 · 더보기 비용 별도'
+   const fmt=x=>Number(x).toLocaleString('ko-KR')
+   const line=([k,v,fee],sum)=>'<div class="'+(sum?'subtotal':'')+'"><span>'+esc(k)+'</span><b>'+fmt(v)+'</b><span>−'+fmt(fee)+'</span><b>'+fmt(v-fee)+'</b></div>'
+   el.innerHTML='<section class="payout"><div><span>구간</span><span>'+esc(g.currency)+'</span><span>더보기 비용</span><span>더보기 후</span></div>'+g.gates.map(r=>line(r,false)).join('')+g.totals.map(r=>line(r,true)).join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
+   return true
+  }
+  if(g.habitat){
+   $('tag').innerHTML=I('map-pin')+'출현 조건'
+   $('title').textContent=c.subject
+   $('desc').textContent='장소와 시간 · 포획 조건'
+   el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
+   showDetail(c)
+   return true
+  }
+  if(g.requirements||g.seconds){
+   const skill=!!g.seconds
+   $('tag').innerHTML=I(skill?'swords':'layers')+(skill?'스킬 정보':'착용 조건')
+   $('title').textContent=c.subject
+   $('desc').textContent=skill?g.description:g.condition
+   const row=(k,v)=>v?'<div class="extraLine"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>':''
+   const content=skill?
+    '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast):
+    '<div class="needed">'+g.requirements.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'+row('획득처',g.location)
+   el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준')+'</small></section>'
+   const img=el.querySelector('img')
+   if(img)img.onerror=()=>img.remove()
+   return true
+  }
+  if(g.chart||g.supplies){
+   const data=g.chart||g.supplies,weak=!!g.chart
+   const label=weak?'약점 속성':g.category+' 재료'
+   $('tag').innerHTML=I(weak?'swords':'layers')+label
+   $('title').textContent=c.subject
+   $('desc').textContent=weak?'가장 효과적인 속성　'+g.best.join(' · '):label+'　'+data.length+'종'
+   const feature=weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
+   el.innerHTML='<section class="fieldGuide '+(weak?'affinity':'supplies')+'">'+picture(g.image)+'<div>'+feature+
+    '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
+    '<small>출처　'+esc(c.label)+(weak?'　·　원문 별점 기준':'　·　'+esc(label)+' 기준')+'</small></div></section>'
+   const img=el.querySelector('img')
+   if(img)img.onerror=()=>img.remove()
+   showDetail(c)
+   return true
+  }
+  if(g.metrics){
+   const first=g.metrics[0],focus=g.target
+   $('tag').innerHTML=I('layers')+(g.upgrade?'강화 확률':'거리별 피해량')
+   $('title').textContent=c.subject+'　'+(g.upgrade?first[0]:g.labels[focus]+' 피해량')
+   $('desc').textContent=g.context||'출처 표 기준'
+   const label=g.upgrade?'구간':'거리'
+   const row=(items,tag)=>'<div>'+items.map((v,i)=>'<'+tag+(i===focus+1?' class="focus"':'')+'>'+esc(v)+'</'+tag+'>').join('')+'</div>'
+   el.innerHTML='<section class="readings">'+
+    '<div class="readout"><div>'+esc(g.labels[focus])+(g.upgrade?' 확률':' 피해량')+'<b>'+esc([...new Set(g.metrics.map(r=>r[focus+1]))].join(' / '))+'</b></div>'+picture(g.image)+'</div>'+
+    '<div class="metricGrid">'+row([label,...g.labels],'span')+g.metrics.map(r=>row(r,'b')).join('')+'</div>'+
+    (g.note?'<div class="metricNote">'+esc(g.note)+'</div>':'')+
+    '<small>출처　'+esc(c.label)+(g.second?'　·　'+esc(g.second)+(g.secondPatch?.startsWith('패치')?' ('+esc(g.secondPatch)+')':'')+(g.agrees?' 수치 일치':' 표가 다름 · 첫 출처 기준'):'　·　공개 공략 자료')+'</small></section>'
+   el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove()})
+   return true
+  }
+  const credit='<small>출처　'+esc(c.label)+'　·　'+(g.steps?'첫 번째 빌드 기준':'공략 작성자 추천')+'</small>'
+  $('tag').innerHTML=I('layers')+(g.steps?'스킬 성장 순서':'장비 세팅')
+  $('desc').textContent=g.steps?g.title:'추천 '+g.field
+  el.innerHTML='<section class="priority">'+(g.steps?
+   '<div class="eyebrow">먼저 마스터할 순서</div><div class="keyline">'+g.steps.map(([k,name,img])=>'<div>'+picture(img)+'<b>'+esc(k)+'</b>'+esc(name)+'</div>').join(' → ')+'</div>'+
+   (g.levels.length?'<div class="eyebrow">레벨별 스킬</div><div class="ranks">'+g.levels.map((k,i)=>'<div><small>'+(i+1)+'</small>'+esc(k)+'</div>').join('')+'</div>':''):
+   '<div class="setPiece">'+picture(g.image)+'<div><b>'+esc(g.name)+'</b><strong>'+esc(g.count)+'세트</strong></div></div>')+credit+'</section>'
+  el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove()})
+  return true
+ }
+ const recipe=f.ingredients?.length
+ const fields=recipe?f.ingredients:f.conditions
+ if(fields?.length&&!f.point){
+  const title=recipe?'제작 재료':'출현 조건'
+  $('desc').textContent=title+' · '+fields.length+(recipe?'종':'개 항목')
+  const time=v=>v.replace(/\b(1[0-2]|[1-9])\s*(am|pm)\b/gi,(_,h,ap)=>String(+h%12+(ap.toLowerCase()==='pm'?12:0)).padStart(2,'0')+':00')
+  el.innerHTML='<div class="fieldList">'+fields.map(([name,v])=>'<div><span>'+esc(name)+'</span><b>'+esc(recipe?v+'개':time(v)).replaceAll(' │ ','<br>')+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div>'
+  return true
+ }
+ if(c.view==='map'&&f.point){
+  const b=briefInput(c),raw=b?.first.part
+  if(!c.brief&&raw&&/[가-힣]/.test(raw)&&raw.length<145){c.brief=raw;c.nativeText=true}
+  $('desc').textContent=f.terrain?'공략과 지도 좌표 일치':'웹 공략 기준'
+  const copy=c.brief||'출처에서 좌표를 확인했어요.'
+  el.innerHTML='<div class="where"><div class="eyebrow">'+I('map-pin')+'출현 좌표</div><div class="point">'+f.point.split(', ').map((n,i)=>'<b><em>'+('XY'[i])+'</em>'+esc(n)+'</b>').join('')+'</div><p>'+esc(copy)+'</p><small>위치 정보 · '+esc(c.label)+'</small></div>'
+  return true
+ }
+ if(c.view!=='loot'||!f.rates?.length)return false
+ const list=f.rates,official=list.filter(row=>row[2]===1),unknown=list.filter(row=>row[2]===3)
+ const additional=list.filter(row=>row[2]===2||row[2]===0)
+ const count=list.length-unknown.length
+ const domain=url=>url?new URL(url).hostname:''
+ $('desc').textContent='아이템 '+list.length+'종 · 확률 확인 '+count+'종'
+ const section=(text,rows)=>!rows.length?'':'<section class="drops"><div>'+text+'<span>확률</span></div>'+rows.map(([name,percent,group,original,icon])=>'<div class="'+(group===3?'missing':'')+'">'+(localStorage.images5!=='off'&&photoURL(icon)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(icon)+'">':I('gem'))+'<span>'+esc(name)+'</span><b>'+esc(percent)+'</b></div>').join('')+'</section>'
+ const split=Math.ceil(list.length/2)
+ const left=official.length?section('고유 아이템 · 1종 확정',official)+section('확률 자료 없음',unknown):section('드롭 아이템',list.slice(0,split))
+ const right=official.length?section('추가 드롭',additional):section('드롭 아이템',list.slice(split))
+ const basis=f.rateUrl?'확률 · '+domain(f.rateUrl)+' 기준　/　비공식 자료로 패치에 따라 달라질 수 있어요.':'확률을 확인할 수 없어요.'
+ el.innerHTML='<div class="loot"><div class="panes"><div>'+left+'</div><div>'+right+'</div></div><small>'+esc(basis)+(f.localUrl?'　목록 · '+esc(domain(f.localUrl)):'')+'</small></div>'
+ el.querySelectorAll('img').forEach(img=>img.onerror=()=>{img.style.visibility='hidden'})
+ const fit=()=>{
+  if(current!==c||!el.firstChild)return
+  const box=el.firstChild
+  box.style.zoom=1
+  for(let z=.98;z>.55&&el.scrollHeight>el.clientHeight+2;z-=.025)box.style.zoom=z
+ }
+ window.onresize=fit;requestAnimationFrame(fit)
+ return true
+}
+
+// A second result is valid only for the primary answer still on screen.
+function addDetail(n,extra){
+ if(n+1!==seq||!extra||!current?.facts?.guide||current.busy||current.g!==game)return
+ current.detail=extra
+ persist()
+ showDetail(current)
+}
+function showDetail(c){
+ const extra=c.detail,box=$('results').querySelector('.fieldGuide')
+ if(!box||!extra||!photoURL(extra.url))return
+ const g=c.facts.guide
+ const source=box.querySelector('small')
+ if(g.habitat&&photoURL(extra.portrait)){
+  const cost=Number(extra.sale)
+  if(Number.isSafeInteger(cost)&&cost>0)$('desc').textContent='판매가　'+cost.toLocaleString('ko-KR')
+  source.textContent='조건　'+c.label+'　·　도감　'+new URL(extra.url).hostname
+  if(localStorage.images5!=='off'&&!box.querySelector('img')){
+   const img=new Image()
+   img.referrerPolicy='no-referrer';img.alt=c.subject;img.onerror=()=>img.remove()
+   img.src=extra.portrait;box.prepend(img)
+  }
+ }
+ if(extra.farms&&g.supplies){
+  box.classList.add('hasFarms')
+  box.querySelectorAll('.guideData>div').forEach((row,i)=>{
+   let cell=row.querySelector('em')
+   if(!cell){cell=document.createElement('em');row.insertBefore(cell,row.lastElementChild)}
+   cell.textContent=extra.farms[g.supplies[i][0]]||'획득처 미확인'
+  })
+  $('desc').textContent=g.category+' 재료 '+g.supplies.length+'종　·　주요 획득처'
+  source.textContent='수량　'+c.label+'　·　획득처　'+new URL(extra.url).hostname
+ }
+ if(extra.weapons?.length&&g.best?.includes(extra.element)){
+  box.classList.add('hasWeapons')
+  box.querySelector('.gearNext')?.remove()
+  const section=document.createElement('div')
+  section.className='gearNext'
+  section.innerHTML='<strong>'+esc(extra.element)+' 무기 후보　<small>무기종별 속성치 우선</small></strong>'+extra.weapons.map(w=>'<div><span>'+esc(w.type)+'</span><b>'+esc(w.name)+'</b><span>공격 '+esc(String(w.attack))+'</span><em>'+esc(extra.element)+' '+esc(String(w.power))+'</em></div>').join('')
+  source.before(section)
+ }
+}

@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source tests/host.sh
+mkdir -p /tmp/classes
+compile Web.java Research.java Followup.java Visuals.java Evidence.java tests/Extraction*.java
+runhost Extraction9
+runhost Extraction10
+runhost Extraction11
+runhost Extraction12
+runhost Extraction13
+runhost Extraction14
+runhost Extraction15
+runhost Extraction16
+runhost Extraction17
+runhost Extraction18
+runhost Extraction19
+for suite in test.py test_images.py test_brief.py
+do
+ python "$suite"
+done

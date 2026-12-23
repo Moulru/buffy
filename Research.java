@@ -1,0 +1,488 @@
+package app.sidekick.guide;
+
+import org.jsoup.nodes.*;
+import org.json.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.net.URLDecoder;
+import static app.sidekick.guide.Visuals.norm;
+
+class Research {
+ static final ExecutorService network=Executors.newFixedThreadPool(4);
+ static final ExecutorService readers=Executors.newFixedThreadPool(3);
+ static final Map<String,Store> stores=new ConcurrentHashMap<>();
+ static class Store {
+  String id="",title="",description="",image="",url="";
+ }
+ static Store store(String game,String id){
+  String k=norm(game)+"#"+id;
+  if(stores.containsKey(k))return stores.get(k);
+  Store s=new Store();
+  try{
+   if(id.matches("[0-9]{1,10}"))s.id=id;
+   else {
+    JSONArray items=new JSONObject(Web.json("https://store.steampowered.com/api/storesearch/?l=koreana&cc=KR&term="+Web.enc(game))).getJSONArray("items");
+    for(int i=0;i<items.length();i++){
+     JSONObject item=items.getJSONObject(i);
+     if(!norm(item.optString("name")).equals(norm(game)))continue;
+     s.id=String.valueOf(item.getLong("id"));s.title=item.optString("name");s.image=item.optString("tiny_image");break;
+    }
+   }
+   if(s.id.isEmpty())return s;
+   s.url="https://store.steampowered.com/app/"+s.id+"/";
+   JSONObject data=new JSONObject(Web.json("https://store.steampowered.com/api/appdetails?appids="+s.id+"&l=english")).getJSONObject(s.id).getJSONObject("data");
+   s.description=org.jsoup.Jsoup.parse(data.optString("short_description")).text();
+   s.title=data.optString("name",s.title);s.image=data.optString("header_image",s.image);
+  }catch(Exception ignored){}
+  if(!s.id.isEmpty()&&stores.size()<60)stores.put(k,s);
+  return s;
+ }
+ static class Page {
+  String label,url,context="",note="";
+  String weaponIndex="";
+  List<String> catalogs=new ArrayList<>();
+  List<String> materialPages=new ArrayList<>();
+  List<String[]> rows=new ArrayList<>();
+  List<Visuals.Picture> photos=new ArrayList<>();
+  final Evidence facts=new Evidence();
+  int score;
+  JSONArray table=new JSONArray();
+  Page(String u){url=u;label=Web.host(u);}
+  void add(String name,String value,String link){
+   name=name.trim();value=value.trim();
+   if(name.isEmpty()||value.isEmpty()||rows.size()>=18||!Web.safe(link))return;
+   String v=value.length()>410?value.substring(0,407)+"…":value;
+   for(String[] r:rows)if(r[1].equals(v))return;
+   rows.add(new String[]{name.substring(0,Math.min(100,name.length())),v,link});
+  }
+  void photo(Visuals.Picture pic){
+   if(!Visuals.usable(pic.url)||!Web.safe(pic.source))return;
+   for(Visuals.Picture old:photos)if(old.url.equals(pic.url)&&old.relevance>=pic.relevance)return;
+   photos.removeIf(old->old.url.equals(pic.url));
+   photos.add(pic);photos.sort((a,b)->b.relevance-a.relevance);
+   if(photos.size()>10)photos.remove(10);
+  }
+  JSONObject result()throws Exception{
+   JSONArray rs=new JSONArray(),ps=new JSONArray();
+   for(String[] row:rows)rs.put(new JSONArray(Arrays.asList(row)));
+   for(Visuals.Picture ph:photos)ps.put(new JSONArray(Arrays.asList(ph.data())));
+   Set<String> sources=new HashSet<>();
+   for(String[] r:rows)sources.add(Web.host(r[2]));
+   return new JSONObject().put("rows",rs).put("photos",ps).put("label",label).put("url",url)
+     .put("note",note).put("domains",sources.size()).put("context",context).put("table",table).put("facts",facts.json());
+  }
+ }
+ static boolean belongs(Document d,String game){
+  String slug=norm(game);
+  if(slug.length()<2)return false;
+  return norm(d.title()).contains(slug)||norm(d.select("meta[property=og:site_name]").attr("content")).contains(slug)
+    ||Arrays.stream(Web.host(d.location()).split("\\.")).anyMatch(x->norm(x).equals(slug));
+ }
+ static boolean place(String q){return norm(q).matches(".*(위치|어디|서식|지도|장소|채집|출현|location|habitat|spawn|map).*");}
+ static boolean sequence(String q){return norm(q).matches(".*(스킬|특성|능력).*(순서|선마|우선순위).*");}
+ static boolean gear(String q){return norm(q).matches(".*(장비|세팅|빌드|편성|무기|추천[가-힣]{2,8}$|gear|equipment|build|loadout).*");}
+ static int relevance(String text,String q){
+  int count=0;String line=norm(text);
+  if(place(q)&&line.matches(".*(location|found|habitat|spawn|where|appears|위치|서식|출현|분포).*"))count+=5;
+  if(gear(q)&&line.matches(".*(build|loadout|equip|weapon|armor|gear|장비|세팅|편성|무기).*"))count+=5;
+  if(q.matches(".*(제작|재료|만들).*")&&line.matches(".*(craft|recipe|ingredient|material).*"))count+=5;
+  if(q.matches(".*(드롭|드랍|보상).*")&&line.matches(".*(drop|loot|reward|%).*"))count+=5;
+  for(String w:q.split("\\s+"))if(norm(w).length()>1&&line.contains(norm(w)))count++;
+  return count;
+ }
+ static Page article(Document d,String game,String topic,String q,boolean linked){
+  Page p=new Page(d.location());String key=norm(topic);
+  if((sequence(q)||Evidence.metric(q))&&!linked){
+   String desc=norm(d.select("meta[name=description]").attr("content"));
+   linked=desc.startsWith(norm(game)+key);
+   for(Element active:d.select("button[class*=active],a[aria-current=page]"))
+    if(norm(active.text()).endsWith(norm(game)))linked=true;
+  }
+  if(Evidence.processQuery(q)){
+   try{p.facts.processGuide(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
+  if(Evidence.unlock(q)){
+   try{p.facts.unlockInfo(d,game,topic,q);}catch(Exception ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
+  if(Evidence.gates(q)){
+   if(!Evidence.raidPage(d,game,topic))return p;
+   try{p.facts.gates(d,q);}catch(Exception ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
+  if(Evidence.cooldown(q)){
+   if(!Evidence.skillPage(d,game,topic))return p;
+   try{p.facts.skill(d,game,topic);}catch(Exception ignored){}
+   if(p.facts.guide!=null){p.add(topic,p.facts.guide.optString("seconds"),d.location());p.score=300;}
+   return p;
+  }
+  if(key.length()<2||(!linked&&!belongs(d,game))||!d.select(".noarticletext,.mw-search-results").isEmpty())return p;
+  String title=d.select("h1").text();if(title.isEmpty())title=d.title();
+  boolean exact=norm(title).equals(key)||norm(d.title().split(" [-|–] ")[0]).equals(key);
+  boolean focused=exact||norm(title).contains(key)||norm(d.title()).contains(key);
+  if(!exact&&!norm(d.title()+" "+title+" "+d.body().text()).contains(key))return p;
+  for(Element tabs:d.select(".tabber")){
+   Element keep=null;
+   for(Element panel:tabs.select(".tabber__panel")){
+    if(norm(panel.id().replaceFirst("-[0-9]+$","")).equals(norm(game))){keep=panel;break;}
+   }
+   if(keep!=null)for(Element panel:tabs.select(".tabber__panel"))if(panel!=keep&&panel.parent()==keep.parent())panel.remove();
+  }
+  if(place(q)||Evidence.loot(q))try{p.facts.inspect(d,game,topic,q);}catch(Exception ignored){}
+  if(focused&&Evidence.affinity(q))p.weaponIndex=Followup.weaponIndex(d);
+  d.select("script,style,noscript,nav,footer,form,.navbox,.reference,.references,.mw-editsection,.mw-references-wrap,.hoverbox__display,.toc,.ad,sup.reference").remove();
+  Visuals.extract(p,d,topic,q,exact);
+  Element root=d.selectFirst(".mw-parser-output,article,main,.guideTop,.guide_content,[itemprop=articleBody]");
+  if(root==null)root=d.body();
+  if(focused){
+   p.facts.fields(root,q);
+   try{if(Evidence.needsStats(q))p.facts.requirements(d,topic);else p.facts.guide(d,q,topic);}catch(Exception ignored){}
+  }
+  if(gear(q)&&focused){
+   for(Element t:root.select("table")){
+    Element first=t.selectFirst("tr");if(first==null)continue;
+    List<String> head=first.children().eachText();
+    if(head.size()<2||head.size()>5||!norm(head.get(0)).matches(".*(부위|슬롯|slot|position|장비종류|部位).*"))continue;
+    JSONArray grid=new JSONArray();grid.put(new JSONArray(head));
+    for(Element row:t.select("tr")){
+     if(row==first||grid.length()>=8)continue;
+     List<String> cells=row.children().eachText();
+     if(cells.size()==head.size()&&row.text().length()<115)grid.put(new JSONArray(cells));
+    }
+    if(grid.length()>p.table.length()&&grid.length()>2)p.table=grid;
+   }
+  }
+  String heading=title;
+  List<String[]> candidates=new ArrayList<>();
+  for(Element e:root.select("p,h2,h3,tr,.druid-row,.subSectionDesc,.pi-data,article li")){
+   String tag=e.tagName();
+   if(tag.matches("h[23]")){heading=e.text();continue;}
+   String name=heading,value=e.text();
+   if(tag.equals("tr")){
+    if(e.childrenSize()<2||e.select("td").isEmpty()||!e.select("table").isEmpty())continue;
+    List<String> cells=new ArrayList<>();
+    for(Element col:e.children()){
+     String text=col.text();
+     if(text.isEmpty())text=col.select("img[alt]").eachAttr("alt").stream().findFirst().orElse("").replaceFirst("(?i)( icon)?\\.(webp|jpg|png)$","");
+     if(!text.isEmpty())cells.add(text);
+    }
+    if(cells.size()<2)continue;
+    name=cells.remove(0);value=String.join(" · ",cells);
+   }else if(e.hasClass("druid-row")||e.hasClass("pi-data")){
+    Element field=e.selectFirst(".druid-label,.pi-data-label"),data=e.selectFirst(".druid-data,.pi-data-value");
+    if(field==null||data==null)continue;
+    name=field.text();value=data.text();
+    if(value.isEmpty())value=String.join(" / ",data.select("img[alt]").eachAttr("alt")).replaceAll("(?i)( icon)?\\.(png|webp|jpg)","");
+   }else if(value.length()<22)continue;
+   if(value.length()<1||value.length()>2000||name.length()>150)continue;
+   boolean direct=norm(name+" "+value).contains(key);
+   if(!direct&&!(focused&&(exact||relevance(heading+" "+name+" "+value,q)>=5)))continue;
+   int rank=4*relevance(name+" "+value,q)+(relevance(heading,q)>=5?12:0)+(direct?5:0)+(tag.equals("tr")?1:0);
+   if(value.matches(".*(알아보겠|살펴보겠|소개하겠|이번 글|참고하시|바로가기|in this guide|read more).*"))continue;
+   if(gear(q)&&value.matches(".*(추천합니다|추천하며|착용|장착|세트|equip|recommended).*"))rank+=12;
+   candidates.add(new String[]{name,value,String.valueOf(rank)});
+   if(candidates.size()>=160)break;
+  }
+  candidates.sort((a,b)->Integer.parseInt(b[2])-Integer.parseInt(a[2]));
+  for(String[] r:candidates)p.add(r[0],r[1],d.location());
+  if(p.rows.isEmpty()&&p.facts.translations.size()>1)p.add(title,"드롭 목록 · "+p.facts.translations.size()+"개",d.location());
+  if(p.rows.isEmpty()&&p.facts.rates.length()>0)p.add(title,"확률표",d.location());
+  boolean structured=p.facts.guide!=null||p.facts.conditions.length()+p.facts.ingredients.length()>0;
+  if(structured&&p.rows.isEmpty())p.add(title,"세부 정보",d.location());
+  p.score=(structured?220:0)+(!p.facts.x.isEmpty()?135:0)+(p.facts.translations.size()>1||p.facts.rates.length()>0?175:0)+(p.table.length()>0?95:0)+(p.table.optJSONArray(0)!=null&&p.table.optJSONArray(0).toString().matches(".*(추천|종결|recommended|best).*")?55:0)+(exact?100:65)+(!candidates.isEmpty()&&Integer.parseInt(candidates.get(0)[2])>=12?40:0);p.note="원문 발췌 · 패치와 서버에 따라 달라질 수 있어요.";
+  return p;
+ }
+ static Page wiki(String game,String topic,String q,String family)throws Exception{
+  String slug=norm(game);
+  if(!slug.matches("[a-z0-9]{2,50}")||topic.length()<2)return null;
+  String host=slug+"."+family;
+  Document d=Web.doc("https://"+host+"/wiki/Special:Search?"+(family.equals("wiki.gg")?"search":"query")+"="+Web.enc(topic.toLowerCase(Locale.ROOT)));
+  if(!host.equals(Web.host(d.location()))&&!belongs(d,game))return null;
+  for(Element a:d.select(".mw-search-result-heading a,.unified-search__result__title")){
+   String link=a.absUrl("href");
+   if(Web.host(link).equals(Web.host(d.location()))&&norm(a.text()).contains(norm(topic))){
+    d=Web.doc(link);break;
+   }
+  }
+  return article(d,game,topic,q,false);
+ }
+ static String destination(Element a)throws Exception{
+  String url=a.absUrl("href");
+  return url.contains("uddg=")?URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8"):url;
+ }
+ static boolean wikiMatch(String game,String host){
+  try{
+   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" wiki"));
+   Set<String> matches=new HashSet<>();
+   for(Element a:d.select(".result:not(.result--ad) a.result__a")){
+    String u=destination(a);
+    if(host.equals(Web.host(u)))matches.add(u);
+   }
+   return matches.size()>=2;
+  }catch(Exception ignored){return false;}
+ }
+ static Page web(String game,String q,String topic)throws Exception{
+  String terms=Evidence.searchTerms(q);
+  String alt=Evidence.metric(q)?(terms.equals(q)?topic+" 확률":q):q.replaceFirst(" (추천|최적|종결|선마|마스터) "," ");
+  if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
+  if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
+  if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
+  if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
+  if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
+  if(Evidence.affinity(q)){terms=topic+" 약점";alt=topic+" 약점 속성";}
+  if(Evidence.materialType.matcher(q).find())alt=q.replaceFirst("재료$","소재");
+  Page first=null;
+  try{first=webResults(game,q,topic,terms);}
+  catch(java.io.IOException failure){if(alt.equals(terms))throw failure;}
+  if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
+   try{
+    Page retry=webResults(game,q,topic,alt);
+    if(first==null||retry.facts.guide!=null||retry.score>first.score||first.rows.isEmpty())return retry;
+   }catch(java.io.IOException ignored){}
+  }
+  return first;
+ }
+ static Page webResults(String game,String q,String topic,String terms)throws Exception{
+  Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
+  Set<String> verified=new HashSet<>();boolean checked=false;
+  List<String[]> checkMeta=new ArrayList<>();
+  Page p=new Page(d.location());p.note="검색 결과 발췌 · 원문 확인 필요";p.score=25;
+  for(Element item:d.select(".result:not(.result--ad)")){
+   Element a=item.selectFirst("a.result__a");if(a==null)continue;
+   String url=a.absUrl("href");
+   if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
+   String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
+   if(!Web.safe(url))continue;
+   if(Evidence.cooldown(q)){
+    if(!line.contains(norm(game))||!norm(a.text()).startsWith(norm(Evidence.owner(topic)))||!line.contains(norm(Evidence.ability(topic))))continue;
+   }else if(!line.contains(norm(topic)))continue;
+   String domain=Web.host(url);
+   if(!line.contains(norm(game))&&!norm(domain).contains(norm(game))&&!(sequence(q)&&norm(a.text()).startsWith(norm(topic))&&a.text().contains("스킬"))){
+    // A missing title in a snippet is acceptable only after the document confirms the game.
+    if(Evidence.gates(q)&&norm(a.text().split(" [-|] ")[0]).endsWith(norm(topic))){
+     checkMeta.add(new String[]{a.text(),preview,url});continue;
+    }
+    if(Evidence.structuredRequest(q)&&norm(a.text()).startsWith(norm(topic))){
+     checkMeta.add(new String[]{a.text(),preview,url});continue;
+    }
+    if(Evidence.transition.matcher(q).find()&&norm(a.text()).startsWith(norm(topic))&&a.text().matches(".*(확률|강화).*")){
+     checkMeta.add(new String[]{a.text(),preview,url});continue;
+    }
+    if(checked||!domain.contains("wiki")||!norm(a.text()).startsWith(norm(topic)))continue;
+    checked=true;
+    if(!wikiMatch(game,domain))continue;
+    verified.add(domain);
+   }
+   p.add(a.text(),preview,url);
+  }
+  List<Callable<Page>> reads=new ArrayList<>();
+  Set<String> seen=new HashSet<>();
+  List<String[]> candidates=new ArrayList<>(p.rows);
+  candidates.addAll(checkMeta);
+  if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
+   String name=norm(r[0]);
+   if(Evidence.processQuery(q)||Evidence.unlock(q))return name.contains(norm(game))&&name.contains(norm(topic))?(name.contains("표")?0:1):2;
+   if(Evidence.gates(q))return norm(r[0].split(" [-|] ")[0]).endsWith(norm(topic))?0:1;
+   if(Evidence.habitat(q))return name.contains(norm(topic))&&name.matches(".*(날씨|위치|시간|장소).*")?0:1;
+   if(Evidence.needsStats(q))return name.contains(norm(topic))&&name.matches(".*(요구|능력치|스탯).*")?0:1;
+   if(!name.startsWith(norm(topic)))return 2;
+   return name.matches(".*(약점|재료|소재).*")?0:1;
+  }));
+  if(Evidence.metric(q))candidates.sort(Comparator.comparingInt(r->{
+   String title=norm(r[0]);
+   if(!title.contains(norm(topic)))return 3;
+   if(title.contains(norm(game)))return 0;
+   if(title.contains("확률")&&title.contains("성공"))return 1;
+   return 2;
+  }));
+  for(String[] row:candidates){
+   // These guides require a matching title. Skip unrelated results before opening the page.
+   if((Evidence.processQuery(q)||Evidence.unlock(q))&&(!norm(row[0]).contains(norm(game))||!norm(row[0]).contains(norm(topic))))continue;
+   String link=row[2],host=Web.host(link);
+   if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
+   reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
+   if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
+  }
+  List<Page> docs=new ArrayList<>();
+  // Respect result order, but stop waiting for the remaining pages on a complete match.
+  Page metricPage=null;
+  List<Future<Page>> pending=new ArrayList<>();
+  long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
+  try{
+   // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
+   CompletionService<Page> ready=(Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
+   for(Callable<Page> read:reads)pending.add(ready==null?readers.submit(read):ready.submit(read));
+   for(Future<Page> f:pending){
+    try{
+     long remaining=Math.max(0,end-System.nanoTime());
+     if(ready!=null){f=ready.poll(remaining,TimeUnit.NANOSECONDS);if(f==null)break;}
+     Page page=f.get(remaining,TimeUnit.NANOSECONDS);
+     if(page==null)continue;
+     if(page.facts.guide!=null&&!page.rows.isEmpty()){
+      JSONObject data=page.facts.guide;
+      if(data.has("habitat")){
+       for(String[] item:candidates)if(norm(item[0]).startsWith(norm(topic))&&item[0].matches(".*(도감|정보|검색|위키|아이템).*")&&!item[2].equals(page.url))page.catalogs.add(item[2]);
+      }
+      if(data.has("supplies")){
+       List<String[]> references=new ArrayList<>(candidates);
+       String section=data.optString("category","");
+       references.sort(Comparator.comparingInt(entry->{
+        String title=norm(entry[0]),summary=norm(entry[1]);
+        if(summary.matches(".*(수급처|획득처|드롭처|파밍장소).*"))return 0;
+        if(title.contains(section)&&summary.contains(section+"재료"))return 1;
+        return title.contains(section)?2:3;
+       }));
+       for(String[] option:references)if(norm(option[0]).contains(norm(topic))&&option[0].matches(".*(재료|육성|승급|소재).*"))page.materialPages.add(option[2]);
+      }
+      if(!data.has("metrics"))return page;
+      if(metricPage==null){
+       metricPage=page;
+       end=Math.min(end,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(1200));
+      }else if(!page.label.equals(metricPage.label)){
+       JSONObject prior=metricPage.facts.guide;
+       String lhs=prior.getJSONArray("metrics").toString();
+       String rhs=data.getJSONArray("metrics").toString();
+       prior.put("second",page.label).put("secondURL",page.url).put("secondPatch",data.optString("context","")).put("agrees",lhs.equals(rhs));
+       return metricPage;
+      }
+     }
+     docs.add(page);
+    }catch(ExecutionException|CancellationException|TimeoutException ignored){}
+   }
+  }finally{for(Future<Page> f:pending)f.cancel(true);}
+  if(metricPage!=null)return metricPage;
+  Page best=p;
+  for(Page page:docs)if(!page.rows.isEmpty()&&page.score>best.score)best=page;
+  if(best.facts.guide!=null)return best;
+  for(Page page:docs)if(page!=best){
+   for(Visuals.Picture ph:page.photos)best.photo(ph);
+   if(best.rows.size()<4)for(String[] row:page.rows)best.add(row[0],row[1],row[2]);
+  }
+  return best;
+ }
+ static Page community(Store s,String q,String topic)throws Exception{
+  if(s.id.isEmpty())return null;
+  Document d=Web.doc("https://steamcommunity.com/app/"+s.id+"/guides/?l=koreana&searchText="+Web.enc(topic));
+  Page p=new Page(d.location());p.note="커뮤니티 가이드 · 작성자 의견 포함";p.score=35;
+  for(Element a:d.select("a.workshopItemCollection")){
+   String url=a.absUrl("href");
+   if(!s.id.equals(a.attr("data-appid"))||!norm(a.text()).contains(norm(topic))||!Web.host(url).equals("steamcommunity.com"))continue;
+   String title=a.select(".workshopItemTitle").text();
+   p.add(title,a.select(".workshopItemShortDesc").text(),url);
+   if(p.rows.size()==1){
+    try{
+     Page full=article(Web.doc(url),s.title,topic,q,true);
+     if(!full.rows.isEmpty())return full;
+    }catch(Exception ignored){}
+   }
+  }
+  return p;
+ }
+ // Resolve a translated store title only if an independent result uses the same title.
+ static String catalogName(Document results,String game)throws Exception{
+  String digits=game.replaceAll("[^0-9]","");
+  Set<String> independent=new HashSet<>(),storeNames=new HashSet<>();
+  for(Element link:results.select(".result:not(.result--ad) a.result__a")){
+   String host=Web.host(destination(link)),title=link.text().trim();
+   if(host.equals("store.steampowered.com")){
+    String name=title.replaceFirst("^Steam의 +","").replaceFirst("(?i)^Save [0-9]+% on ","").replaceFirst("(?i) on Steam$","");
+    if(name.matches("[A-Za-z][A-Za-z0-9 :'-]{1,60}")&&digits.equals(name.replaceAll("[^0-9]","")))storeNames.add(norm(name));
+   }else if(!host.isEmpty()&&!host.endsWith("steampowered.com"))independent.add(norm(title));
+  }
+  storeNames.retainAll(independent);
+  return storeNames.size()==1?storeNames.iterator().next():"";
+ }
+ static Page catalogGuide(String game,String topic,boolean weapon)throws Exception{
+  String engine="https://html.duckduckgo.com/html/?q=";
+  Future<String> name=network.submit(()->catalogName(Web.doc(engine+Web.enc(game)),game));
+  String alias=null;
+  Set<String> seen=new HashSet<>();
+  try{
+   for(String suffix:weapon?new String[]{" 무기 스탯"," 가격 탄창"}:new String[]{" 제작 재료"," 제작법"}){
+    if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+    Document results;
+    try{results=Web.doc(engine+Web.enc(game+" "+topic+suffix));}catch(java.io.IOException ex){continue;}
+    if(alias==null)try{alias=name.get(5,TimeUnit.SECONDS);}catch(ExecutionException|TimeoutException ignored){alias="";}
+    for(Element link:results.select(".result:not(.result--ad) a.result__a")){
+     String title=norm(link.text()),key=norm(topic),url=destination(link);
+     if(!title.startsWith(key)||!Web.safe(url)||!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
+     if(!seen.add(url))continue;
+     if(seen.size()>4)return null;
+     try{
+      Document d=Web.doc(url);
+      Page p=new Page(d.location());
+      p.facts.catalog(d,game,alias,topic,weapon);
+      if(p.facts.guide!=null){p.add(topic,d.title(),p.url);p.score=300;return p;}
+     }catch(java.io.IOException|JSONException ignored){}
+    }
+   }
+   return null;
+  }finally{name.cancel(true);}
+ }
+ static Page query(String game,String q,String topic,String id)throws Exception{
+  if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);
+  if(q.endsWith(" 제작법 재료")){
+   Page recipe=catalogGuide(game,topic,false);
+   if(recipe!=null)return recipe;
+   Page fallback=query(game,topic+" 제작 재료",topic,id);
+   return fallback!=null&&fallback.facts.ingredients.length()>0?fallback:null;
+  }
+  CompletionService<Page> jobs=new ExecutorCompletionService<>(network);
+  List<Future<Page>> tasks=new ArrayList<>();
+  boolean focusedGuide=Evidence.structuredRequest(q);
+  Future<String> classification=network.submit(()->focusedGuide?"":Evidence.genre(game));
+  Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
+  tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
+  tasks.add(jobs.submit(()->web(game,q,topic)));
+  if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){
+   String extra=topic+(place(q)?" location map":" best equipment build");
+   tasks.add(jobs.submit(()->web(game,extra,topic)));
+  }
+  tasks.add(jobs.submit(()->wiki(game,topic,q,"fandom.com")));
+  tasks.add(jobs.submit(()->community(catalog.get(),q,topic)));
+  tasks.add(jobs.submit(()->{
+   Store s=catalog.get();
+   return !s.title.isEmpty()&&!norm(s.title).equals(norm(game))?wiki(s.title,topic,q,"wiki.gg"):null;
+  }));
+  long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+  List<Page> found=new ArrayList<>();
+  try{
+   for(int i=0;i<tasks.size();i++){
+    Future<Page> done=jobs.poll(Math.max(0,until-System.nanoTime()),TimeUnit.NANOSECONDS);if(done==null)break;
+    try{
+     Page p=done.get();if(p==null||p.rows.isEmpty())continue;
+     if(p.facts.guide!=null)return p;
+     found.add(p);
+     if(p.score>=135)until=Math.min(until,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(2100));
+    }catch(ExecutionException ignored){}
+   }
+   if(focusedGuide||Evidence.metric(q)||found.isEmpty())return null;
+   found.sort((a,b)->b.score-a.score);
+   Page best=found.get(0);
+   for(Page more:found){
+    if(best.facts.guide!=null||more==best||more.score<45||more.url.equals(best.url))continue;
+    int i=0;for(String[] row:more.rows){if(++i>3)break;best.add(row[0],row[1],row[2]);}
+    for(Visuals.Picture ph:more.photos)best.photo(ph);
+   }
+   best.rows.sort((a,b)->Integer.compare(relevance(b[0]+" "+b[1],q),relevance(a[0]+" "+a[1],q)));
+   try{
+    Store s=catalog.get(1400,TimeUnit.MILLISECONDS);
+    best.context=s.description.substring(0,Math.min(360,s.description.length()));
+    if(best.facts.guide==null&&!s.id.isEmpty()&&(norm(s.title).equals(norm(game))||id.equals(s.id)))best.photo(new Visuals.Picture(s.image,s.title+" · 게임 대표 이미지",s.url,"게임 대표 이미지",1));
+   }catch(TimeoutException|ExecutionException ignored){}
+   if((place(q)&&best.facts.conditions.length()==0)||Evidence.loot(q))best.facts.supplement(game,topic,q);
+   try{best.facts.genre=classification.get(1,TimeUnit.SECONDS);}catch(Exception ignored){}
+   return best;
+  }finally{
+   for(Future<Page> job:tasks)job.cancel(true);
+   classification.cancel(true);catalog.cancel(true);
+  }
+ }
+}

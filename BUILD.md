@@ -1,0 +1,33 @@
+# Buffy 빌드
+
+Linux x86_64에서 Bash, JDK 17, Python 3, CMake, zip, unzip, curl을 사용합니다. Gradle 없이 Android 도구를 호출합니다. 서명 키와 모델은 Git에서 제외합니다.
+
+## 빌드 입력
+
+- `SDK` 기본값은 `/tmp/sdk`입니다. Android SDK 플랫폼 35의 android.jar를 `$SDK/android-35/`에, Build Tools 35의 aapt, d8, zipalign, apksigner 및 라이브러리를 `$SDK/android-15/`에 둡니다. 디렉터리 이름은 build.sh 기준입니다.
+- Maven Central의 org.eclipse.jdt:ecj:3.38.0은 `ecj-3.38.0.jar`, org.jsoup:jsoup:1.18.3은 `jsoup.jar`, com.squareup.okhttp3:okhttp:3.14.9는 `okhttp.jar`, com.squareup.okio:okio:1.17.5는 `okio.jar`로 SDK 폴더에 저장합니다.
+- com.alphacephei:vosk-android:0.3.70 및 net.java.dev.jna:jna:5.17.0의 AAR을 각각 SDK 폴더의 vosk, jna 하위 폴더에 풉니다. classes.jar와 jni/arm64-v8a가 필요합니다.
+- `AI` 기본값은 `/tmp/ai`입니다. [Android NDK r27c](https://developer.android.com/ndk/downloads/older_releases)와 [llama.cpp b6000](https://github.com/ggml-org/llama.cpp/releases/tag/b6000)을 각각 AI 폴더의 android-ndk-r27c, llama.cpp-b6000에 풉니다.
+
+## 실행
+
+저장소 루트에서 실행합니다. 본인 소유의 키를 사용하세요. 공식 APK와 서명이 다른 빌드는 공식 앱을 덮어쓸 수 없습니다.
+
+```bash
+export SDK=/tmp/sdk AI=/tmp/ai
+curl -fL https://alphacephei.com/vosk/models/vosk-model-small-ko-0.22.zip -o assets/ko.zip
+bash engine/build.sh
+# 최초 1회만 실행합니다. pass는 줄 하나로 작성하고 키와 같은 암호를 사용합니다.
+umask 077
+test -e "$SDK/pass" || openssl rand -hex 24 > "$SDK/pass"
+test -e "$SDK/side.jks" || keytool -genkeypair -keystore "$SDK/side.jks" -alias buffy -keyalg RSA -keysize 3072 -validity 10000 -storepass:file "$SDK/pass" -dname "CN=Buffy Local"
+bash build.sh
+```
+
+결과는 `out/Buffy.apk`입니다. 빌드 시 [Vosk 한국어 모델](https://alphacephei.com/vosk/models)의 해시를 확인합니다. 언어 모델은 앱에서 받아 사용합니다. `release.sh`는 공식 저장소와 서명용 배포 도구입니다. 개인 빌드에서는 실행하지 마세요.
+
+## 테스트
+
+테스트는 /tmp/sdk, /tmp/ai를 가정합니다. SDK 폴더에 org.json:json의 json.jar를 두고 Playwright Python과 /usr/bin/chromium을 설치합니다. `python3 -m http.server 8868 --bind 127.0.0.1 -d assets` 실행 중 별도 셸에서 `bash tests/regress.sh`를 실행합니다.
+
+실제 검색 테스트는 tests/host.sh의 프록시를 환경에 맞게 설정하고 /tmp/ai/host/brain을 같은 폴더의 sidekick-cli로 연결합니다. README의 GGUF 파일을 /tmp/ai/q.gguf로 저장하고 캡처 폴더 /workspace/shared를 준비한 후 `bash tests/live.sh local '앞 대화' '질문'`을 실행합니다. 모의 음성 입력의 일부가 외부 웹 검색으로 전송되므로 개인정보를 사용하지 마세요.
