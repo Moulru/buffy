@@ -767,7 +767,95 @@ final class Evidence {
    }
   }
  }
- static boolean structuredRequest(String q){return equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean harvest(String q){return q.endsWith(" 성장 기간");}
+ static boolean skillCost(String q){return q.matches(".* (에너지|마나|기력) 소모량$");}
+ static String actor(String topic){return topic.substring(0,Math.max(0,topic.lastIndexOf(' ')));}
+ static String field(Element table,String labels,String format){
+  String result="";
+  for(Element tr:table.select("tr")){
+   if(tr.childrenSize()!=2||!norm(tr.child(0).text()).matches(labels))continue;
+   String value=tr.child(1).text().replace(" ","");
+   if(!value.matches(format)||!result.isEmpty())return "";
+   result=value;
+  }
+  return result;
+ }
+ void harvestGuide(Document d,String topic)throws JSONException{
+  if(!norm(d.title()).contains(norm(topic)))return;
+  for(Element table:d.select("table")){
+   Element block=table.parent().tagName().equals("figure")?table.parent():table;
+   Element heading=block.previousElementSibling();
+   if(heading!=null&&heading.tagName().matches("h[2-5]")&&!norm(heading.text()).contains(norm(topic)))continue;
+   String days=field(table,"성장(기간|시간)|첫수확","[1-9][0-9]{0,2}일");
+   String season=field(table,"(재배)?계절","(봄|여름|가을|겨울)");
+   if(days.isEmpty()||season.isEmpty())continue;
+   JSONArray rows=new JSONArray().put(pair("첫 수확",days+" 후")).put(pair("재배 계절",season));
+   String repeat=field(table,"재수확(주기|간격)?","[1-9][0-9]?일");
+   String amount=field(table,"기본수확량","[1-9][0-9]?개");
+   if(!repeat.isEmpty())rows.put(pair("재수확",repeat+"마다"));
+   if(!amount.isEmpty())rows.put(pair("기본 수확량",amount));
+   guide=new JSONObject().put("metrics",rows).put("category","재배");
+   for(Element schedule:d.select("table")){
+    if(!norm(schedule.select("th").text()).startsWith("파종일수확횟수"))continue;
+    JSONArray dates=new JSONArray();
+    for(Element tr:schedule.select("tr")){
+     if(tr.childrenSize()<2)continue;
+     String date=tr.child(0).text(),count=tr.child(1).text();
+     if(date.matches(season+" [0-9]{1,2}(~[0-9]{1,2})?일( 이후)?")&&count.matches("[0-9]{1,2}회"))
+      dates.put(pair(date,count));
+    }
+    Element wrap=schedule.parent().tagName().equals("figure")?schedule.parent():schedule;
+    Element note=wrap.previousElementSibling();
+    if(note==null||!note.tagName().equals("p"))continue;
+    Element scope=note.previousElementSibling();
+    if(scope==null||!norm(scope.text()).contains(norm(topic)))continue;
+    if(dates.length()>1&&dates.length()<=5){
+     guide.put("schedule",dates);
+     Matcher condition=Pattern.compile("^(.{1,31})(?:를|을) 적용하지 않았을 때").matcher(note.text());
+     if(condition.find())guide.put("condition",condition.group(1)+" 미적용");
+    }
+    break;
+   }
+   return;
+  }
+ }
+ void resourceGuide(Document d,String topic,String q)throws JSONException{
+  String name=actor(topic),ability=norm(topic.substring(name.length()));
+  if(name.isEmpty()||ability.isEmpty()||!norm(d.title()).contains(norm(name)))return;
+  String kind=q.replaceFirst(" 소모량$","");kind=kind.substring(kind.lastIndexOf(' ')+1);
+  Pattern metric=Pattern.compile("^(?:원소)?("+kind+"(?:소모량|요구량|비용)|(?:기본)?지속시간|재사용대기시간|쿨타임)[:：]([0-9]{1,4}(?:[.][0-9]+)?)(초?)[.]?$");
+  for(Element list:d.select("ul,ol")){
+   Element section=list;
+   for(int i=0;i<3&&section.parent()!=null&&section.previousElementSibling()==null;i++)section=section.parent();
+   Element heading=section.previousElementSibling();
+   if(heading!=null&&heading.text().isEmpty())heading=heading.previousElementSibling();
+   if(heading==null||heading.text().length()>42||!norm(heading.text()).endsWith(ability))continue;
+   String cost="",cool="",duration="";
+   for(Element li:list.children()){
+    Matcher m=metric.matcher(li.text().replaceAll("\\s",""));
+    if(!m.matches())continue;
+    if(m.group(1).startsWith(kind)&&m.group(3).isEmpty()){
+     if(!cost.isEmpty())return;
+     cost=m.group(2);
+    }else if(!m.group(3).isEmpty()){
+     if(m.group(1).contains("지속"))duration=m.group(2)+"초";
+     else cool=m.group(2)+"초";
+    }
+   }
+   if(cost.isEmpty())continue;
+   JSONArray rows=new JSONArray().put(pair(kind+" 소모",cost));
+   if(!duration.isEmpty())rows.put(pair("기본 지속",duration));
+   if(!cool.isEmpty())rows.put(pair("재사용 대기",cool));
+   String image="";
+   Element next=list.nextElementSibling();
+   if(next!=null&&next.tagName().equals("p")&&next.select("img[src]").size()==1)
+    image=next.selectFirst("img[src]").absUrl("src");
+   guide=new JSONObject().put("metrics",rows).put("category","스킬").put("caption",heading.text())
+    .put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static boolean structuredRequest(String q){return harvest(q)||skillCost(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){

@@ -32,13 +32,15 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
-  if(g.gearInfo){
+  if(g.gearInfo||g.metrics){
+   const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
-   const [label,answer]=g.gearInfo[0]
-   $('title').textContent=c.subject+'　·　'+answer
-   $('desc').textContent=g.category+' '+label
-   const rows=g.gearInfo.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
-   el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const [label,answer]=metrics[0]
+   $('title').textContent=c.subject+'　·　'+(g.caption?label.split(' ')[0]+' ':g.schedule?label+' ':'')+answer
+   $('desc').textContent=g.caption||g.condition||g.category+' '+label
+   const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
+   const rows=metrics.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide">'+calendar+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    showDetail(c)
    return true

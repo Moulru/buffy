@@ -98,6 +98,15 @@ class Research {
    for(Element active:d.select("button[class*=active],a[aria-current=page]"))
     if(norm(active.text()).endsWith(norm(game)))linked=true;
   }
+  if(Evidence.harvest(q)||Evidence.skillCost(q)){
+   if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
+   try{
+    if(Evidence.harvest(q))p.facts.harvestGuide(d,topic);
+    else p.facts.resourceGuide(d,topic,q);
+   }catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
   if(Evidence.equipment(q)){
    try{p.facts.equipmentGuide(d,game,topic,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
@@ -262,6 +271,8 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
+  if(Evidence.skillCost(q)){terms=topic;alt=Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
@@ -290,6 +301,12 @@ class Research {
    if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
+   if(Evidence.harvest(q)||Evidence.skillCost(q)){
+    String name=norm(a.text()),target=Evidence.harvest(q)?topic:Evidence.actor(topic);
+    if(name.contains(norm(game))&&name.contains(norm(target))&&!Evidence.sequel(name,game))
+     checkMeta.add(new String[]{a.text(),preview,url});
+    continue;
+   }
    if(Evidence.equipment(q)){
     String name=norm(a.text());
     if(Evidence.sequel(name,game))continue;
@@ -335,6 +352,8 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.harvest(q))return name.matches(".*(수확|재배|성장).*")?0:1;
+   if(Evidence.skillCost(q))return name.matches(".*(빌드|육성|스킬|특성).*")?0:1;
    if(Evidence.equipment(q))return name.matches(".*(공략|효과).*")?0:1;
    if(Evidence.discovery(q)){
     if(name.contains(norm(topic))||name.matches(".*(목록|도감).*"))return 0;
@@ -363,7 +382,7 @@ class Research {
    String link=row[2],host=Web.host(link);
    if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
    reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
-   if((Evidence.equipment(q)||Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
+   if((Evidence.harvest(q)||Evidence.skillCost(q)||Evidence.equipment(q)||Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
    if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
   }
   List<Page> docs=new ArrayList<>();
@@ -374,7 +393,7 @@ class Research {
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
    // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
-   CompletionService<Page> ready=(Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
+   CompletionService<Page> ready=(Evidence.harvest(q)||Evidence.skillCost(q)||Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
    for(Callable<Page> read:reads)pending.add(ready==null?readers.submit(read):ready.submit(read));
    for(Future<Page> f:pending){
     try{
@@ -510,13 +529,14 @@ class Research {
   boolean focusedGuide=Evidence.structuredRequest(q);
   Future<String> classification=network.submit(()->focusedGuide?"":Evidence.genre(game));
   Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
-  tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
+  boolean articleOnly=Evidence.harvest(q)||Evidence.skillCost(q);
+  if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
   tasks.add(jobs.submit(()->web(game,q,topic)));
   if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){
    String extra=topic+(place(q)?" location map":" best equipment build");
    tasks.add(jobs.submit(()->web(game,extra,topic)));
   }
-  tasks.add(jobs.submit(()->wiki(game,topic,q,"fandom.com")));
+  if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"fandom.com")));
   tasks.add(jobs.submit(()->community(catalog.get(),q,topic)));
   tasks.add(jobs.submit(()->{
    Store s=catalog.get();
