@@ -32,6 +32,14 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.pity){
+   $('tag').innerHTML=I('layers')+'픽업 천장'
+   $('title').textContent='한정 '+c.subject+' · 최대 '+g.worst+'회'
+   $('desc').textContent='누적 0회 · 기존 픽업 보장 없음'
+   const row=(name,value)=>'<div><span>'+esc(name)+'</span><b>'+esc(value)+'</b></div>'
+   el.innerHTML='<section class="fieldList pity">'+row('최고 등급 확정','최대 '+g.pity+'회')+row('최고 등급이 나왔을 때 픽업 확률',g.rate+'%')+(g.rate<100?row('픽업 확정까지',g.pity+'회 + '+g.pity+'회 = 최대 '+g.worst+'회'):'')+(g.tip?row(g.rate<100?'보장 조건':'누적 횟수',g.tip):'')+'<small>출처　'+esc(c.label)+'　·　공략 기준 · 최신 공지 미확인</small></section>'
+   return true
+  }
   if(g.catalog){
    $('tag').innerHTML=I('layers')+(g.label||(g.weapon?'무기 정보':'제작 재료'))
    $('title').textContent=c.subject

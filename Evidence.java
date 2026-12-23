@@ -546,7 +546,37 @@ final class Evidence {
   }
   guide=new JSONObject().put("catalog",rows).put("label",label).put("note",note);
  }
- static boolean structuredRequest(String q){return processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean pity(String q){return q.matches("한정 (무기|캐릭터|장비|동료|카드) 천장 확률");}
+ // Keep the rate conditional on the rare roll. Require a guarantee in the same paragraph.
+ void pityGuide(Document d,String game,String q)throws JSONException{
+  String title=norm(d.title()),slug=norm(game);
+  if(!pity(q)||!title.contains(slug)||title.matches(".*"+Pattern.quote(slug)+"[0-9].*")||!title.contains("천장"))return;
+  String type=q.split(" ")[1];
+  Pattern always=Pattern.compile("(?:항상|모두|전부|무조건) 픽업 "+type+".{0,22}?(?:늦어도|천장은?|최대) *([1-9][0-9]{0,3})(?:회|뽑)");
+  Pattern chance=Pattern.compile("([1-9][0-9]?)%[는가] 픽업 "+type);
+  Pattern sum=Pattern.compile("([1-9][0-9]{0,3})회 *[(][^)]{1,18}[)] *[+] *([1-9][0-9]{0,3})회 *[(][^)]{1,18}[)] *= *([1-9][0-9]{0,3})회");
+  int limit=0,rate=0,total=0;
+  String tip="";
+  for(Element p:d.select("p,li")){
+   String s=p.text();
+   if(s.length()>390||!s.contains("픽업 "+type)||s.contains("루머")||s.contains("유출")||s.matches(".*(예상|가정|테스트 서버|변경 전|비교용).*"))continue;
+   Matcher direct=always.matcher(s),odds=chance.matcher(s),rounds=sum.matcher(s);
+   int n,r,w;
+   if(direct.find()&&s.matches(".*"+type+" *(이벤트|배너|채널).*")&&!s.matches(".*(아니|않|없을).*")){
+    n=Integer.parseInt(direct.group(1));w=n;r=100;
+    if(s.matches(".*(이월된다|이월됩니다|이월돼|끼리 이어).*"))tip="같은 종류의 배너로 이월";
+   }else if(odds.find()&&rounds.find()&&s.contains("한정")&&s.matches(".*다음.{0,18}(100%|반드시) 픽업 "+type+".*")&&!s.matches(".*(아니|않|없을).*")){
+    n=Integer.parseInt(rounds.group(1));w=Integer.parseInt(rounds.group(3));r=Integer.parseInt(odds.group(1));
+    if(n!=Integer.parseInt(rounds.group(2))||w!=2*n)return;
+    tip="픽업 실패 후 다음 최고 등급에서 확정";
+   }else continue;
+   if(limit>0&&(n!=limit||rate!=r||w!=total))return;
+   limit=n;rate=r;total=w;
+  }
+  if(limit==0)return;
+  guide=new JSONObject().put("pity",limit).put("rate",rate).put("worst",total).put("tip",tip);
+ }
+ static boolean structuredRequest(String q){return pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){

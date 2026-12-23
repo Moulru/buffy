@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/천장|몇뽑/,"천장 확률"],
  [/룬순서|룬넣는순서|진화.*사탕/,"조건"],
  [/탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
@@ -178,6 +179,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const banner=q.trim().match(/^(?:이번 *)?(?:한정|픽업) *(무기|캐릭터|장비|동료|카드) *(?:배너 *)?(?:천장|확정)(?:은|이|까지)? *(?:몇|얼마|알려|어떻게)/)
+ if(title&&spoken&&!follow&&/(한정|픽업)/.test(z)&&/천장|확정몇/.test(z)&&!/상시|말고|아니라|복각.*신규/.test(z)){
+  const kinds=z.match(/무기|캐릭터|장비|동료|카드/g)||[]
+  if(kinds.length===1)return think(planPrompt(title,last,q),16,raw=>{
+   // Never use a predicted number. For a direct request the spoken category is sufficient.
+   const kind=kinds.find(x=>digest(raw).includes(x))||banner?.[1]
+   if(!kind)return classify()
+   submit('한정 '+kind+' 천장 확률','guide',kind)
+  })
+ }
  const ordered=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +룬 *(?:넣는 *)?순서/)
  const evolve=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,18}?)(?:으로|로) *진화.{0,15}사탕 *(?:몇|얼마)/)
  const process=ordered||evolve
