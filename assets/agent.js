@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)/,'캐릭터 정보'],
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
  [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
  [/(막히면|가드|발동|발생).*프레임/,'프레임'],
@@ -191,6 +192,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const profileQuery=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:(?:무슨|어떤) *(무기|속성)|(무기) *종류|(속성) *뭐)/)
+ if(title&&profileQuery&&!follow){
+  const phrase=profileQuery[1].trim(),field=profileQuery.slice(2).find(Boolean)
+  return think(promptFor('Copy only the character name, preserving spelling and removing Korean topic particles.',phrase),16,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+' 캐릭터 '+field,'guide',subject)
+  })
+ }
  const site=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:어디(?:에|다|다가)? *(?:지어|지을|건설|배치)|(?:건설|배치) *조건)/)
  const food=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(허기|포만감|체력|정신력)(?:를|을|가|이)? *(?:회복량|(?:얼마나|몇).{0,8}(?:채워|회복|차[냐지]|올려))/)
  if(title&&spoken&&!follow&&(food||site)){

@@ -1223,7 +1223,69 @@ final class Evidence {
   String rules=article.select("header .ruleset").text();
   if(!rules.isEmpty()&&rules.length()<=20)guide.put("condition","배치 조건　·　"+rules);
  }
- static boolean focusedArticle(String q){return placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean profile(String q){return q.endsWith(" 캐릭터 무기")||q.endsWith(" 캐릭터 속성");}
+ static void recommendation(Document d,String topic,JSONArray rows)throws JSONException{
+  Pattern rank=Pattern.compile("^1\\s*위\\s*[.:)]?\\s+([^⭐★]{2,26})[⭐★]+$");
+  for(Element h:d.select("h2,h3,h4")){
+   String title=h.text().replaceFirst("(?i)\\s*TOP\\s*[0-9]+$","").trim();
+   int split=title.lastIndexOf("추천");
+   if(split<1||!norm(title.substring(0,split)).equals(norm(topic)))continue;
+   String type=title.substring(split+2).trim();
+   if(!type.matches("[가-힣]{2,6}"))continue;
+   Element el=h.nextElementSibling();
+   for(int i=0;el!=null&&i<10&&!el.tagName().matches("h[1-6]");i++,el=el.nextElementSibling()){
+    Matcher m=rank.matcher(el.text().replaceAll("([⭐★])\\s+","$1"));
+    if(!m.matches())continue;
+    rows.put(pair("글쓴이 추천 "+type,m.group(1).trim()));
+    return;
+   }
+  }
+ }
+ void profileGuide(Document d,String topic,String q)throws JSONException{
+  String field=q.endsWith(" 무기")?"무기":"속성";
+  for(Element table:d.select("table")){
+   Map<String,String> data=new LinkedHashMap<>();
+   boolean conflict=false;
+   for(Element tr:table.select("tr")){
+    if(tr.childrenSize()!=2&&tr.childrenSize()!=4)continue;
+    for(int j=0;j<tr.childrenSize();j+=2){
+     String label=tr.child(j).text().trim(),key=norm(label),value=tr.child(j+1).text().trim();
+     if(!key.matches("이름|본명|캐릭터명|속성|무기|무기종류|무기타입")){
+      if(!label.matches("[가-힣 ]{2,9}")||key.matches("성별|생일|성우|나이|키|체중|혈액형")||!value.matches("[가-힣A-Za-z ]{1,14}"))continue;
+      key=label;
+     }
+     if(key.matches("이름|본명|캐릭터명")){key="이름";value=value.replaceFirst("\\s+[(][^()]+[)]$","");}
+     if(key.startsWith("무기"))key="무기";
+     if(data.containsKey(key)&&!data.get(key).equals(value))conflict=true;
+     data.put(key,value);
+    }
+   }
+   if(conflict||!data.containsKey("이름")||!norm(topic).equals(norm(data.get("이름")))||!data.containsKey(field))continue;
+   String answer=data.get(field);
+   if(!answer.matches("[가-힣A-Za-z0-9 ·/]{1,16}"))continue;
+   JSONArray rows=new JSONArray().put(pair(field,answer));
+   recommendation(d,topic,rows);
+   for(Map.Entry<String,String> e:data.entrySet()){
+    if(rows.length()>=5||e.getKey().equals(field)||e.getKey().equals("이름")||e.getValue().isEmpty()||e.getValue().length()>24)continue;
+    rows.put(pair(e.getKey(),e.getValue()));
+   }
+   if(rows.length()<2)continue;
+   Element prev=table.previousElementSibling();
+   if(prev!=null&&prev.tagName().equals("p")&&prev.text().trim().isEmpty()&&prev.childrenSize()==0)prev=prev.previousElementSibling();
+   String image="";
+   if(prev!=null&&prev.tagName().equals("figure")&&prev.select("img[src]").size()==1){
+    Element h=prev.previousElementSibling();
+    if(h!=null&&h.tagName().equals("p")&&h.text().isEmpty())h=h.previousElementSibling();
+    if(h!=null&&norm(h.text()).matches(".*캐릭터(소개|정보)$"))image=prev.selectFirst("img").absUrl("src");
+   }
+   String posted=d.select("meta[property=article:published_time]").attr("content");
+   String date=posted.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?")?"　·　공략 게시일 "+posted.substring(0,10):"";
+   guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","캐릭터")
+    .put("condition","캐릭터 기본 정보"+date).put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }
