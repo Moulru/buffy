@@ -171,3 +171,10 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .unitCost .resources b{font-size:4vh;line-height:1.25;font-variant-numeric:tabular-nums}
 .unitCost .fieldList>div{padding:.85vh 1.6vw;font-size:2.35vh}
 .unitCost small{display:block;color:#99aec2;margin-top:1.3vh}
+.discovery .chain{display:flex;align-items:center;gap:1vw}
+.discovery .chain>div{display:flex;align-items:center;justify-content:center;gap:1vw;background:#162832;flex:1;border-radius:14px;min-height:10vh;font-size:2.55vh}
+.discovery .chain>div:last-child{color:var(--mint);background:#113235}
+.discovery .chain em{font:600 3vh sans-serif;color:#99aec2}
+.discovery .chain img{height:7vh;width:7vh;object-fit:contain;image-rendering:pixelated}
+.discovery .fieldList>div{padding:1vh 1.5vw;font-size:2.4vh;line-height:1.3}
+.discovery .fieldGuide img{width:22%;max-height:26vh}

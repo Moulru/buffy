@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/진화.*조합|조합.*진화|해금조건|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
  [/룬순서|룬넣는순서|진화.*사탕/,"조건"],
@@ -180,6 +181,18 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const evolveItem=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? +진화.{0,16}조합/)
+ const unlockItem=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:해금 *조건|잠금 *해제)/)
+ const item=evolveItem||unlockItem
+ if(title&&spoken&&!follow&&item&&safe(item[1])&&!/레벨$/.test(item[1])){
+  return think(planPrompt(title,last,q),18,raw=>{
+   const subject=item[1].trim()
+   const proposed=raw.trim()
+   const grounded=safe(proposed)&&proposed.length>=2&&subject.endsWith(' '+proposed)
+   const name=grounded&&evolveItem?proposed:subject
+   submit(name+(evolveItem?' 진화 조합':' 해금 조건'),'guide',name)
+  })
+ }
  const unit=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
  if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){
   return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',q),12,raw=>{

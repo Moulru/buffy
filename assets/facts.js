@@ -32,6 +32,18 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.combination||g.unlockText){
+   const combo=g.combination
+   $('tag').innerHTML=I('layers')+(combo?'진화 조합':'해금 조건')
+   $('title').textContent=combo?combo[0][0]+' → '+combo[2][0]:c.subject
+   $('desc').textContent=combo?combo[0][0]+' '+g.level+' · '+combo[1][0]+' 보유':'해금 전 확인 사항'
+   const line=(k,v)=>v?'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>':''
+   const chain=combo?'<div class="chain">'+combo.map(([name,url],i)=>(i?'<em>'+(i===1?'+':'→')+'</em>':'')+'<div>'+picture(url)+'<strong>'+esc(name)+'</strong></div>').join('')+'</div>':''
+   const rows=combo?line('진화 방법',g.action)+line('예외',g.exception):line('해금',g.unlockText)+line('주의',g.warning)+line('효과',g.effect)
+   el.innerHTML='<section class="discovery">'+chain+'<div class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+(g.artSource?'　·　효과 및 이미지　'+esc(g.artSource):'')+'　·　최신 패치 미확인</small></div></div></section>'
+   el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
+   return true
+  }
   if(g.production){
    $('tag').innerHTML=I('layers')+'생산 비용'
    $('title').textContent=c.subject

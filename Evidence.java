@@ -657,7 +657,67 @@ final class Evidence {
    return;
   }
  }
- static boolean structuredRequest(String q){return production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean combo(String q){return q.endsWith(" 진화 조합");}
+ static boolean unlockRule(String q){return q.endsWith(" 해금 조건")&&!milestone.matcher(q).find();}
+ static boolean discovery(String q){return combo(q)||unlockRule(q);}
+ void discoveryGuide(Document d,String game,String topic,String q)throws JSONException{
+  String title=norm(d.title()),slug=norm(game);
+  if(!title.contains(slug)||title.matches(".*"+Pattern.quote(slug)+"[0-9].*"))return;
+  if(combo(q)){
+   if(!title.contains(norm(topic)))return;
+   Pattern rule=Pattern.compile("^"+Pattern.quote(topic)+" *(?:을|를) (.{1,12}레벨)까지 올리고 (.{1,22}?) *(?:을|를) 보유한 상태에서,? (.{1,44}?) 열면 (.{1,22}?) *(?:으)?로 진화");
+   for(Element p:d.select("p")){
+    Matcher m=rule.matcher(p.text());if(!m.find())continue;
+    String extra="";
+    Element next=p.nextElementSibling();
+    if(next!=null&&next.tagName().equals("p")&&next.text().matches(".*(일부|예외).*이전.*진화.*")&&next.text().length()<94)extra=next.text();
+    JSONArray steps=new JSONArray();
+    for(String name:new String[]{topic,m.group(2),m.group(4)}){
+     String image="";
+     for(Element img:d.select("img[alt][src]")){
+      if(norm(img.attr("alt")).equals(norm(name))&&Visuals.usable(img.absUrl("src"))){image=img.absUrl("src");break;}
+     }
+     steps.put(pair(name,image));
+    }
+    guide=new JSONObject().put("combination",steps).put("level",m.group(1)).put("action",m.group(3)+" 열기").put("exception",extra);
+    return;
+   }
+  }else{
+   if(!extractUnlock(d,topic)&&topic.contains(" ")){
+    // Strip a trailing classification only when the article title independently lists it.
+    int split=topic.lastIndexOf(' ');
+    String category=topic.substring(split+1);
+    if(category.length()>=2&&title.contains(norm(category)))extractUnlock(d,topic.substring(0,split));
+   }
+  }
+ }
+ boolean extractUnlock(Document d,String topic)throws JSONException{
+   Pattern requirement=Pattern.compile("^"+Pattern.quote(topic)+" *(?:은|는|을|를) (.{2,55}?) (?:해금|잠금 해제)(?:합니다|됩니다|된다|한다)");
+   for(Element p:d.select("p")){
+    Matcher m=requirement.matcher(p.text());if(!m.find())continue;
+    String condition=m.group(1).replaceFirst("하면$",""),warning="";
+    if(condition.matches(".*(아니|않|과거|이전 버전|루머|불가능).*"))continue;
+    if(condition.isEmpty())continue;
+    for(String sentence:p.text().split("[.] +")){
+     int excluded=sentence.indexOf("해금 진행이 기록되지 않");
+     if(excluded>0&&excluded<=42)warning=sentence.substring(0,excluded)+"해금 진행이 기록되지 않음";
+    }
+    guide=new JSONObject().put("unlockText",condition).put("warning",warning).put("matchedName",topic);
+    return true;
+   }
+   // A matching row can supply art and an effect, never an inferred unlock condition.
+   for(Element tr:d.select("tr")){
+    if(tr.childrenSize()<3||!tr.select("table").isEmpty())continue;
+    if(!norm(tr.child(1).text().split("[(（]")[0]).equals(norm(topic)))continue;
+    Element img=tr.child(0).selectFirst("img[src]");
+    String effect=tr.child(2).text().split("[.] ")[0];
+    if(img==null||!Visuals.usable(img.absUrl("src"))||effect.length()>58||!effect.endsWith("니다"))continue;
+    guide=new JSONObject().put("itemArt",img.absUrl("src")).put("effect",effect).put("matchedName",topic);
+    return true;
+   }
+   return false;
+ }
+ static boolean structuredRequest(String q){return discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){
