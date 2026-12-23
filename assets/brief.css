@@ -181,3 +181,10 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .harvest{width:39%;background:#10232a;padding:1.3vh 1.6vw;border-radius:14px;font-size:clamp(16px,2.35vh,26px)}
 .harvest strong{display:block;color:#89e4cc;padding-bottom:.6vh}
 .harvest div{display:flex;justify-content:space-between;border-top:1px solid #244048;padding:.45vh 0}
+.fieldGuide.odds>.rateBars{flex:.78;display:grid;gap:1.3vh;font-variant-numeric:tabular-nums}
+.rateBars>div{display:grid;grid-template-columns:3.2em 1fr 4em;align-items:center;font-size:clamp(16px,2.7vh,28px);color:#cad7df}
+.rateBars>div:first-child{color:#68edd3}
+.rateBars strong{text-align:right}
+.rateBars span,.rateBars i{display:block;border-radius:1em;background:#263845;height:.54em}
+.rateBars i{background:#7791ae}
+.rateBars>div:first-child i{background:#68edd3}

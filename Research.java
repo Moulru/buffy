@@ -99,6 +99,11 @@ class Research {
    for(Element active:d.select("button[class*=active],a[aria-current=page]"))
     if(norm(active.text()).endsWith(norm(game)))linked=true;
   }
+  if(Evidence.draw(q)){
+   try{p.facts.drawGuide(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   return p;
+  }
   if(Evidence.focusedArticle(q)){
    if(Evidence.ammo(q)){
     if(!Evidence.inventoryPage(d,game,topic))return p;
@@ -283,6 +288,7 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.draw(q)){terms=topic+" 확률";alt=topic+" "+Evidence.rankOf(q)+" 확률";}
   if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
   if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
@@ -317,6 +323,11 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.draw(q)){
+     if(line.contains(norm(game))&&(line.contains(norm(topic))||line.contains("확률"))&&!Evidence.sequel(a.text(),game))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     String name=norm(a.text()),target=Evidence.skillCost(q)&&!Evidence.actor(topic).isEmpty()?Evidence.actor(topic):topic;
     if(Evidence.ammo(q)){
      String label=a.text().split(" [-–] ",2)[0].trim();
@@ -375,6 +386,10 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.draw(q)){
+    if(name.startsWith(norm(game+topic)))return 0;
+    return name.contains("확률")&&name.contains(norm(Evidence.rankOf(q)))?1:2;
+   }
    if(Evidence.ammo(q))return Evidence.exactTitle(r[0],topic)||r[0].contains("|")?0:1;
    if(Evidence.harvest(q))return name.matches(".*(수확|재배|성장).*")?0:1;
    if(Evidence.upgrade(q))return Evidence.exactTitle(r[0],topic)?0:2;

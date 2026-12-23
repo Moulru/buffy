@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
  [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
  [/(강화|업그레이드).*(피해|데미지|대미지)/,'강화 피해'],
  [/수확|며칠.*자라/,'성장 기간'],
@@ -186,6 +187,14 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const odds=q.trim().match(/^([가-힣A-Za-z0-9 ]{2,22}?) +([1-9] *성|[a-z]{1,5}) *(?:기본 *)?확률(?:이|은|좀|[ ?]|$)/i)
+ if(title&&spoken&&!follow&&odds&&safe(odds[1])){
+  return think(promptFor('Copy only the recruitment banner name from the Korean question. Keep its original wording. Omit the rarity and probability. No explanation.',q),16,raw=>{
+   const phrase=odds[1].trim(),name=raw.trim()
+   const pool=safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
+   submit(pool+' '+odds[2].replace(' ','').toUpperCase()+' 등급 확률','guide',pool)
+  })
+ }
  const ammo=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:무슨|어떤|뭔) *탄(?:약|환)?|탄약 *종류|사용 *탄약)(?= |[?]|$|써|들어|이|은)/)
  if(title&&spoken&&!follow&&ammo&&safe(ammo[1])){
   return think(planPrompt(title,last,q),14,raw=>{

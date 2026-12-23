@@ -924,7 +924,77 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean draw(String q){return q.endsWith(" 등급 확률");}
+ static String rankOf(String q){
+  String[] words=q.split(" ");
+  return words[words.length-3];
+ }
+ static final Pattern pct=Pattern.compile("(?:100|[0-9]{1,2})(?:[.][0-9]{1,6})?%");
+ static boolean completeRates(Map<String,String> rates){
+  if(rates.size()<2||rates.size()>6)return false;
+  java.math.BigDecimal sum=java.math.BigDecimal.ZERO;
+  for(String v:rates.values()){
+   if(!pct.matcher(v).matches())return false;
+   sum=sum.add(new java.math.BigDecimal(v.substring(0,v.length()-1)));
+  }
+  return sum.compareTo(java.math.BigDecimal.valueOf(100))==0;
+ }
+ void drawGuide(Document d,String game,String pool,String q)throws JSONException{
+  String target=rankOf(q),key=norm(game),title=d.title().split(" [-—–|] ",2)[0];
+  boolean scoped=norm(title).equals(key+norm(pool));
+  String heading=d.select("h1").text().replaceFirst(" [-—–|] (?:확률|모집|뽑기|소환).*","");
+  if(!scoped&&!norm(heading).equals(key))return;
+  for(Element table:d.select("table")){
+   Element header=table.selectFirst("tr");if(header==null)continue;
+   Map<String,String> rates=new LinkedHashMap<>();
+   JSONArray notes=new JSONArray();
+   if(scoped&&norm(header.text()).matches("(레어도|희귀도|등급)(출현|획득|등장)?확률")){
+    for(Element row:table.select("tr")){
+     if(row==header||row.childrenSize()!=2)continue;
+     String label=row.child(0).text().trim();
+     if(label.matches("★{1,9}"))label=label.length()+"성";
+     if(!label.matches("[1-9]성|[A-Z]{1,5}"))continue;
+     if(rates.put(label,row.child(1).text().replace(" ",""))!=null)return;
+    }
+    if(!completeRates(rates)||!rates.containsKey(target))continue;
+    String body=d.text();
+    String grade=Pattern.quote(target);
+    Matcher bonus=Pattern.compile("기본 "+grade+" 확률은 "+Pattern.quote(rates.get(target))+".{0,12}? ([0-9]{1,3})번째에도 "+grade+"이 나오지 않을 경우 1회마다 "+grade+" 등장확률이 ([0-9.]+)%p씩 증가").matcher(body);
+    if(bonus.find()){
+     notes.put(pair("확률 상승",bonus.group(1)+"회 미획득 후 매회 +"+bonus.group(2)+"%p"));
+     String near=body.substring(bonus.end(),Math.min(body.length(),bonus.end()+230));
+     Matcher guarantee=Pattern.compile("([0-9]{1,3})회차에 도달하면 100%").matcher(near);
+     if(guarantee.find()&&Integer.parseInt(guarantee.group(1))>Integer.parseInt(bonus.group(1)))notes.put(pair("연속 미획득 시",guarantee.group(1)+"회째 "+target+" 확정"));
+     if(near.contains(target+"을 획득하는 순간 즉시 "+rates.get(target)+"로 초기화"))notes.put(pair("초기화",target+" 획득 시 기본 확률로 복귀"));
+    }
+   }else{
+    for(Element row:table.select("tr")){
+     if(row==header||row.childrenSize()<2||row.childrenSize()!=header.childrenSize()||!norm(row.child(0).text()).equals(norm(pool)))continue;
+     for(int i=1;i<header.childrenSize();i++){
+      String label=header.child(i).text(),v=row.child(i).text();
+      if(label.matches("[A-Z]{1,5}|[1-9]성")&&pct.matcher(v).matches()){
+       if(rates.put(label,v)!=null)return;
+      }else if(label.equals("비고")){
+       Matcher extra=Pattern.compile("(?<![A-Za-z])([A-Z]{1,5}|[1-9]성) +([0-9.]+%)").matcher(v);
+       int end=0;
+       while(extra.find()){
+        if(rates.put(extra.group(1),extra.group(2))!=null)return;
+        end=extra.end();
+       }
+       String tip=v.substring(end).replaceFirst("^[. ·,]+","");
+       if(tip.matches("[가-힣 ,·]{3,38}"))notes.put(pair("조건",tip));
+      }else if(label.equals("마일리지")&&v.matches("[가-힣0-9 /]{2,25}"))notes.put(pair("누적 보상",v));
+     }
+    }
+   }
+   if(!completeRates(rates)||!rates.containsKey(target))continue;
+   JSONArray chart=new JSONArray().put(pair(target,rates.get(target)));
+   for(Map.Entry<String,String> r:rates.entrySet())if(!r.getKey().equals(target))chart.put(pair(r.getKey(),r.getValue()));
+   guide=new JSONObject().put("distribution",chart).put("rules",notes);
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

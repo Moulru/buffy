@@ -1,7 +1,8 @@
 import subprocess,sys,json,time
 from playwright.sync_api import sync_playwright
 tag=sys.argv.pop(1)
-model=subprocess.Popen(['/tmp/ai/host/sidekick-cli','/tmp/ai/q.gguf'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open('/tmp/sidekick-live/'+tag+'.brainlog','w'),text=True)
+# Match Brain.java UTF-8 replacement when the last token ends mid-character.
+model=subprocess.Popen(['/tmp/ai/host/sidekick-cli','/tmp/ai/q.gguf'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open('/tmp/sidekick-live/'+tag+'.brainlog','w'),text=True,encoding='utf-8',errors='replace')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  t=b.new_page(viewport={'width':1280,'height':800})

@@ -32,6 +32,16 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.distribution){
+   const [rank,rate]=g.distribution[0]
+   $('tag').innerHTML=I('layers')+'등급별 기본 확률'
+   $('title').textContent=c.subject+'　·　'+rank+' '+rate
+   $('desc').textContent='1회 기준　·　해당 등급 전체의 획득 확률'
+   const bars=g.distribution.map(([key,val])=>'<div><b>'+esc(key)+'</b><span><i style="width:'+parseFloat(val)+'%"></i></span><strong>'+esc(val)+'</strong></div>').join('')
+   const rules=g.rules.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide odds"><div class="rateBars">'+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+   return true
+  }
   if(g.gearInfo||g.metrics){
    const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
