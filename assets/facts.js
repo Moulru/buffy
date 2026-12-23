@@ -32,6 +32,16 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.frameRows){
+   $('tag').innerHTML=I('layers')+'프레임 데이터'
+   $('title').textContent=c.subject+'　·　'+g.headline
+   const keys=g.buttons?g.buttons.split(' ').map(k=>'<kbd>'+esc(k)+'</kbd>').join(' ')+'　':''
+   $('desc').innerHTML=keys+'공격자 기준　·　+ 유리　/　− 불리'
+   const rows=g.frameRows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b class="'+(v.startsWith('-')?'minus':v.startsWith('+')?'plus':'')+'">'+esc(v)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide frames">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
+   return true
+  }
   if(g.distribution){
    const [rank,rate]=g.distribution[0]
    $('tag').innerHTML=I('layers')+'등급별 기본 확률'

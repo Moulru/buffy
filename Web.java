@@ -32,7 +32,7 @@ final class Web {
  static Blob load(String url,boolean image)throws Exception{
   for(int n=0;n<4;n++){
    if(Thread.currentThread().isInterrupted()||!safe(url))throw new IOException();
-   Request req=new Request.Builder().url(url).header("User-Agent","Buffy/0.28 Android game assistant").build();
+   Request req=new Request.Builder().url(url).header("User-Agent","Buffy/0.29 Android game assistant").build();
    try(Response r=client.newCall(req).execute()){
     if(r.isRedirect()){
      HttpUrl dest=req.url().resolve(r.header("Location",""));if(dest==null)throw new IOException();

@@ -1066,7 +1066,90 @@ final class Evidence {
   guide=new JSONObject().put("metrics",rows).put("category","던전 입장").put("entrance",true).put("image",Visuals.usable(image)?image:"");
   if(!range.isEmpty())guide.put("levelRange",range);
  }
- static boolean focusedArticle(String q){return entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean frames(String q){return q.endsWith(" 가드 프레임")||q.endsWith(" 발동 프레임");}
+ static void fighterNames(String title,String name,Set<String> names){
+  Matcher m=Pattern.compile("(?<![가-힣a-zA-Z])"+Pattern.quote(name)+" *[(]([A-Za-z]{2,18})[)]").matcher(title);
+  if(m.find())names.add(m.group(1));
+ }
+ // Translate the three parts of a normal attack independently of game and roster.
+ static String normalAttack(String move){
+  Matcher parts=Pattern.compile("(앉아|앉은|서서|점프)(약|중|강)(손|발|펀치|킥)").matcher(norm(move));
+  if(!parts.matches())return norm(move);
+  String pose=parts.group(1).startsWith("앉")?"crouching":parts.group(1).equals("점프")?"jumping":"standing";
+  String power=parts.group(2).equals("약")?"light":parts.group(2).equals("중")?"medium":"heavy";
+  return pose+power+(parts.group(3).matches("손|펀치")?"punch":"kick");
+ }
+ static String command(Element scope){
+  if(scope==null)return "";
+  List<String> buttons=new ArrayList<>();
+  for(Element img:scope.select("img[alt]")){
+   String token=img.attr("alt").trim();
+   if(!token.matches("[a-zA-Z0-9]{1,4}|[↑↗→↘↓↙←↖+×]"))return "";
+   buttons.add(token.toUpperCase(Locale.ROOT));
+  }
+  return buttons.size()<=8?String.join(" ",buttons):"";
+ }
+ static String stat(Element card,String key){
+  for(Element label:card.select("span,li,b")){
+   if(!label.ownText().equals(key))continue;
+   Element value=label.nextElementSibling();
+   String number=value==null?label.parent().ownText():value.text();
+   if(number.matches("[+−-]?[0-9]{1,3}F?"))return number.replace("F","").replace('−','-');
+  }
+  return "";
+ }
+ static String fighterIn(String title,Set<String> names){
+  for(String n:names)if(Pattern.compile("(?i)(?<![가-힣a-z0-9])"+Pattern.quote(n)+"(?![가-힣a-z0-9])").matcher(title).find())return n;
+  return "";
+ }
+ void frameGuide(Document d,String game,String topic,String q,Set<String> names)throws JSONException{
+  if(!Research.belongs(d,game)||sequel(d.title(),game)||!d.title().contains("프레임"))return;
+  String fighter=fighterIn(d.title(),names);
+  if(fighter.isEmpty())return;
+  String move=ability(topic),key=normalAttack(move);
+  boolean block=q.endsWith(" 가드 프레임");
+  for(Element card:d.select("article")){
+   Element link=card.selectFirst("a[href]");
+   if(link==null||!norm(link.text()).equals(key))continue;
+   String start=stat(card,"발생"),guard=stat(card,"가드"),hit=stat(card,"히트"),damage=stat(card,"데미지");
+   if(!start.matches("[1-9][0-9]*")||guard.isEmpty()||hit.isEmpty())continue;
+   JSONArray rows=new JSONArray().put(pair("발동",start+"F")).put(pair("가드",guard+"F")).put(pair("히트",hit+"F"));
+   if(!damage.isEmpty())rows.put(pair("피해",damage));
+   Element img=card.selectFirst("img[src]");
+   String buttons=command(link.nextElementSibling());
+   framePanel(rows,block?"가드 "+guard+"F":"발동 "+start+"F",img==null?"":img.absUrl("src"),buttons);
+   return;
+  }
+  SortedMap<Integer,String> guards=new TreeMap<>(),inputs=new TreeMap<>();String start="";
+  for(Element label:d.select("li p")){
+   Matcher stage=Pattern.compile(Pattern.quote(norm(move))+"([1-6])").matcher(norm(label.text()));
+   if(!stage.matches())continue;
+   Element row=label.closest("li");
+   String speed=stat(row,"시작"),guard=stat(row,"가드");
+   if(!speed.matches("[1-9][0-9]*")||guard.isEmpty()||!start.isEmpty()&&!start.equals(speed))return;
+   start=speed;
+   int index=Integer.parseInt(stage.group(1));
+   if(guards.put(index,guard)!=null)return;
+   Element button=row.selectFirst("img[src*=buttons][alt]");
+   if(button!=null)inputs.put(index,command(button.parent()));
+  }
+  if(guards.size()<2||guards.size()>4||guards.lastKey()!=guards.size())return;
+  JSONArray rows=new JSONArray().put(pair("첫 타 발동",start+"F"));
+  for(Map.Entry<Integer,String> g:guards.entrySet())rows.put(pair(g.getKey()+"타까지 가드",g.getValue()+"F"));
+  String image="";
+  for(Element img:d.select("a[href] img[alt]"))if(img.attr("alt").equalsIgnoreCase(fighter)){image=img.absUrl("src");break;}
+  String sequence="";
+  for(int i=1;i<=guards.size();i++){
+   String keys=inputs.get(i);
+   if(keys==null||keys.isEmpty()||keys.split(" ").length!=i||i>1&&!keys.startsWith(sequence+" ")){sequence="";break;}
+   sequence=keys;
+  }
+  framePanel(rows,block?guards.lastKey()+"타 가드 "+guards.get(guards.lastKey())+"F":"발동 "+start+"F",image,sequence);
+ }
+ void framePanel(JSONArray rows,String value,String image,String buttons)throws JSONException{
+  guide=new JSONObject().put("frameRows",rows).put("buttons",buttons).put("headline",value).put("image",Visuals.usable(image)?image:"");
+ }
+ static boolean focusedArticle(String q){return frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

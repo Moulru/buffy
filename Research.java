@@ -289,6 +289,7 @@ class Research {
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
+  if(Evidence.frames(q)){terms=topic+" 프레임";alt=Evidence.owner(topic)+" 프레임표";}
   if(Evidence.entry(q)){terms=q;alt=topic;}
   if(Evidence.draw(q)){terms=topic+" 확률";alt=topic+" "+Evidence.rankOf(q)+" 확률";}
   if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
@@ -314,6 +315,14 @@ class Research {
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
   Set<String> verified=new HashSet<>();boolean checked=false;
+  Set<String> fighters=new LinkedHashSet<>();
+  if(Evidence.frames(q)){
+   fighters.add(Evidence.owner(topic));
+   for(Element hit:d.select("a.result__a")){
+    if(norm(hit.text()).contains(norm(game))&&!Evidence.sequel(hit.text(),game))
+     Evidence.fighterNames(hit.text(),Evidence.owner(topic),fighters);
+   }
+  }
   Map<String,String> itemIndexes=new LinkedHashMap<>();
   List<String> supplemental=new ArrayList<>();
   List<String[]> checkMeta=new ArrayList<>();
@@ -325,6 +334,12 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.frames(q)){
+     if(norm(a.text()).equals(norm(game)+"프레임표"))continue;
+     if(norm(a.text()).contains(norm(game))&&a.text().matches(".*(프레임|기술표).*")&&!Evidence.sequel(a.text(),game))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.entry(q)){
      String title=norm(a.text());
      if(!title.contains(norm(game))||Evidence.sequel(title,game))continue;
@@ -395,6 +410,10 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.frames(q)){
+    boolean exact=!Evidence.fighterIn(r[0],fighters).isEmpty();
+    return (exact?0:2)+(name.contains("프레임")?0:1);
+   }
    if(Evidence.entry(q))return name.matches(".*(최저레벨|최소레벨|던전|임무).*")?0:1;
    if(Evidence.draw(q)){
     if(name.startsWith(norm(game+topic)))return 0;
@@ -434,7 +453,15 @@ class Research {
    if((Evidence.processQuery(q)||Evidence.unlock(q))&&(!norm(row[0]).contains(norm(game))||!norm(row[0]).contains(norm(topic))))continue;
    String link=row[2],host=Web.host(link);
    if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
-   reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
+   if(Evidence.frames(q)){
+    reads.add(()->{
+     Document page=Web.doc(link);
+     Page frame=new Page(page.location());
+     frame.facts.frameGuide(page,game,topic,q,fighters);
+     if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
+     return frame;
+    });
+   }else reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
    if((Evidence.focusedArticle(q)||Evidence.equipment(q)||Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
    if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
   }

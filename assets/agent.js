@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(막히면|가드|발동|발생).*프레임/,'프레임'],
  [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장)|입장레벨/,'입장 레벨'],
  [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
  [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
@@ -188,6 +189,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)
+ if(title&&spoken&&!follow&&frames){
+  const phrase=frames[1]+' '+frames[2].trim()
+  return think(promptFor('Copy only the fighter and move names in Korean, preserving their order.',phrase),16,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.includes(' ')&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
+   submit(subject+(/막히면|가드/.test(frames[3])?' 가드 프레임':' 발동 프레임'),'guide',subject)
+  })
+ }
  const entry=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:들어|입장)|입장 *레벨)/)
  if(title&&spoken&&!follow&&entry&&safe(entry[1])){
   return think(promptFor('Extract only the dungeon name and any stated difficulty. Remove only conversational fillers or a trailing topic particle.',entry[1]),16,raw=>{

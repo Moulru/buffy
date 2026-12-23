@@ -189,3 +189,8 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .rateBars i{background:#7791ae}
 .rateBars>div:first-child i{background:#68edd3}
 .fieldGuide.entrance img{width:43%;max-height:34vh}
+.frames .fieldList b{font-variant-numeric:tabular-nums}
+.frames .fieldList .minus{color:#ffa59a}
+.frames .fieldList .plus{color:#6befbe}
+.fieldGuide.frames img{width:40%;max-height:34vh}
+#desc kbd{display:inline-block;padding:.12em .46em;border:1px solid #648693;border-radius:.38em;background:#10222e;color:#99ffe4;font:700 1.13em system-ui}
