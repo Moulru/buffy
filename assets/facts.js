@@ -168,8 +168,17 @@ function showFacts(c){
    $('title').textContent=c.subject
    $('desc').textContent='장소와 시간 · 포획 조건　·　최신 패치 미확인'
    el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
-   const map=g.locationMap
-   if(map&&photoURL(map.src)&&localStorage.images5!=='off'){
+   const box=el.querySelector('.catchInfo')
+   const maps=[g.locationMap,g.secondMap].filter(m=>m&&photoURL(m.src))
+   if(!maps.length||localStorage.images5==='off'){
+    if(g.portrait)box.insertAdjacentHTML('afterbegin',picture(g.portrait))
+    else showDetail(c)
+    return true
+   }
+   const stack=document.createElement('div')
+   stack.className=maps.length===2?'catchPair':'catchSingle'
+   box.prepend(stack)
+   for(const map of maps){
     const frame=document.createElement('figure'),img=new Image()
     frame.className='catchMap'
     img.referrerPolicy='no-referrer'
@@ -182,11 +191,11 @@ function showFacts(c){
       frame.append(pin)
      }
     }
-    img.onerror=()=>frame.remove()
+    img.onerror=()=>{frame.remove();if(!stack.childElementCount)stack.remove()}
     frame.append(img)
-    el.querySelector('.catchInfo').prepend(frame)
+    stack.append(frame)
     img.src=map.src
-   }else showDetail(c)
+   }
    return true
   }
   if(g.requirements||g.seconds){

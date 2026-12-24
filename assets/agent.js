@@ -396,6 +396,15 @@ function turn(q,spoken){
   return think(promptFor('Copy only the Korean target name at the start of this game question. Remove grammatical particles. No explanation.',q),18,resolveName)
  }
  const payout=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(관문별|관문마다|각 관문) *(?:보상 )?골드/)
+ const fishing=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:낚|잡)(?:으려면|으려는데|고 싶은데|을 때) *(?:몇 *(시|월)|언제|어디)/)
+ if(title&&fishing&&!follow&&safe(fishing[1])){
+  const subject=fishing[1].trim()
+  return think(promptFor('Copy the creature name exactly as given, removing only a final Korean object particle.',subject),12,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===subject)?name:subject
+   submit(target+(fishing[2]==='월'?' 월별':'')+' 출현 시간 장소','guide',target)
+  })
+ }
  const habitat=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:언제 ?어디|어디서 ?언제).*(?:잡|낚|나와|출현|나오|찾)/)
  const levelGoal=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +([1-9][0-9]?) *(?:레벨|렙|랭크|단계).{0,14}어디까지 *(?:깨|밀|클리어)/)
  const health=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:뽑|얻|획득|장착|사용).{0,10}(?:체력|하트) *(?:몇|얼마)/)

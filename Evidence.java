@@ -319,6 +319,39 @@ final class Evidence {
  }
  static final Pattern gateIntent=Pattern.compile(" (노말|노멀|하드|싱글|일반|어려움|헬|익스트림) 관문별 골드$");
  static boolean gates(String q){return gateIntent.matcher(q).find();}
+ static boolean months(String q){return q.endsWith(" 월별 출현 시간 장소");}
+ void seasonalGuide(Document d,String game,String topic)throws JSONException{
+  if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||!Research.belongs(d,game)||sequel(d.title(),game))return;
+  String range="(?:1[0-2]|[1-9])월 *(?:-|~|–) *(?:1[0-2]|[1-9])월";
+  List<Element> keys=d.select("div,td,th");
+  if(keys.stream().filter(el->el.ownText().trim().equals("북반구")).count()!=1)return;
+  for(Element start:keys){
+   if(!start.ownText().trim().equals("북반구")||start.parent()==null||start.parent().parent()==null)continue;
+   Map<String,String> data=new HashMap<>();
+   for(Element row:start.parent().parent().children()){
+    if(row.childrenSize()!=2)continue;
+    String key=norm(row.child(0).text());
+    if(!key.matches("입수|북반구|남반구|시작시간|종료시간"))continue;
+    if(data.put(key,row.child(1).text())!=null)return;
+   }
+   if(!data.containsKey("입수"))for(Element label:keys){
+    if(!label.ownText().trim().equals("입수")||label.parent().childrenSize()!=2||label.elementSiblingIndex()!=0)continue;
+    if(data.put("입수",label.parent().child(1).text())!=null)return;
+   }
+   String place=data.get("입수"),north=data.get("북반구"),south=data.get("남반구");
+   if(place==null||place.length()>30||place.isEmpty()||north==null||south==null||!north.matches(range)||!south.matches(range))continue;
+   JSONArray rows=new JSONArray().put(pair("장소",place)).put(pair("북반구",north)).put(pair("남반구",south));
+   if("하루종일".equals(data.get("시작시간"))&&"하루종일".equals(data.get("종료시간")))rows.put(pair("시간","하루 종일"));
+   guide=new JSONObject().put("habitat",rows);
+   for(Element img:d.select("img[alt][src]"))if(norm(img.attr("alt")).equals(norm(topic))&&Visuals.usable(img.absUrl("src"))){
+    guide.put("portrait",img.absUrl("src"));break;
+   }
+   Element price=d.selectFirst("span:matchesOwn(^ *판매가)");
+   if(price!=null&&!numberCell(price.text().replace("판매가","").trim()).isEmpty())
+    rows.put(pair("판매가",numberCell(price.text().replace("판매가","").trim())));
+   return;
+  }
+ }
  static boolean habitat(String q){return q.endsWith("출현 시간 장소");}
  static boolean raidPage(Document d,String game,String topic){
   String title=d.title().split(" [-|] ")[0],key=norm(topic);
@@ -1850,7 +1883,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }
@@ -2020,7 +2053,9 @@ final class Evidence {
  }
  static JSONObject locationMap(Document d,String topic)throws JSONException{
   if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||d.select(".mapcontainer").size()!=1)return null;
-  Element map=d.selectFirst(".mapcontainer");
+  return readMap(d.selectFirst(".mapcontainer"));
+ }
+ static JSONObject readMap(Element map)throws JSONException{
   int w=pixels(map,"width"),h=pixels(map,"height");
   if(w<150||h<100||w>2048||h>2048)return null;
   Element base=map.selectFirst("img[width="+w+"][height="+h+"]");
@@ -2039,7 +2074,21 @@ final class Evidence {
  JSONObject guide;
  void guide(Document d,String q,String topic)throws Exception{
   if(habitat(q)){
-   if(conditions.length()>0)guide=new JSONObject().put("habitat",conditions).put("locationMap",locationMap(d,topic));
+   if(conditions.length()==0)return;
+   guide=new JSONObject().put("habitat",conditions).put("locationMap",locationMap(d,topic));
+   List<Element> maps=d.select(".mapcontainer");
+   if(maps.size()==2&&norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))&&maps.get(0).parent()==maps.get(1).parent()){
+    JSONObject first=readMap(maps.get(0)),second=readMap(maps.get(1));
+    if(first!=null&&second!=null&&!first.getString("src").equals(second.getString("src"))){
+     guide.put("locationMap",first).put("secondMap",second);
+     for(Element p:d.select("p")){
+      if(!p.text().startsWith(topic)||!p.text().contains("모든 계절")||!p.text().contains("잡을 수"))continue;
+      Matcher m=Pattern.compile("모든 계절의 ([가-힣 ]{2,12}?)의 ").matcher(p.text());
+      if(m.find()&&conditions.length()<5)conditions.put(pair(m.group(1),"모든 계절"));
+      break;
+     }
+    }
+   }
    return;
   }
   if(structuredRequest(q)){details(d,q,topic);return;}

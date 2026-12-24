@@ -104,6 +104,11 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
+  if(Evidence.months(q)){
+   try{p.facts.seasonalGuide(d,game,topic);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   return p;
+  }
   if(Evidence.budget(q)){
    try{p.facts.budgetGuide(d,game,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
@@ -390,6 +395,7 @@ class Research {
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.months(q)){terms=topic+" 북반구";alt=topic+" 남반구 도감";}
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
   if(Evidence.affinity(q)){terms=topic+" 약점";alt=topic+" 약점 속성";}
@@ -433,6 +439,11 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.months(q)){
+     if(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))&&line.contains(norm(game)))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.budget(q)){
      if(a.text().contains("천장")&&line.contains(norm(game))&&line.contains(norm(topic))&&!Evidence.sequel(a.text(),game))
       checkMeta.add(new String[]{a.text(),preview,url});

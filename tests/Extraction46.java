@@ -1,0 +1,34 @@
+package app.sidekick.guide;
+import org.jsoup.Jsoup;
+import org.json.JSONObject;
+
+class Extraction46 {
+ static void check(boolean ok){if(!ok)throw new AssertionError();}
+ static JSONObject season(String rows,String topic)throws Exception{
+  Evidence e=new Evidence();
+  e.seasonalGuide(Jsoup.parse("<title>물고기 | 도감 | 모험</title>"+rows),"모험",topic);
+  return e.guide;
+ }
+ static String map(int x,String path){
+  return "<div class='mapcontainer' style='width:200px;height:120px;'>"
+   +"<div class='maplocation' style='top:20px;left:"+x+"px'><img width=20 height=20></div>"
+   +"<img width=200 height=120 src='https://example.org/"+path+".png'></div>";
+ }
+ public static void main(String[] args)throws Exception{
+  String loc="<div><div>입수</div><div>해안</div></div>";
+  String rows="<section><div><div>북반구</div><div>11월 - 2월</div></div>"
+   +"<div><div>남반구</div><div>5월 - 8월</div></div></section>";
+  check(season(loc+rows,"물고기").getJSONArray("habitat").length()==3);
+  check(season(loc+rows,"새우")==null&&season(loc+rows+rows,"물고기")==null);
+  check(season(loc+rows.replace("11월","13월"),"물고기")==null);
+  check(season(rows,"물고기")==null&&season(loc+loc+rows,"물고기")==null);
+  Evidence e=new Evidence();
+  e.conditions.put(Evidence.pair("위치","해안"));
+  String title="<title>물고기 - 도감</title>";
+  e.guide(Jsoup.parse(title+map(5,"one")+map(60,"two")),"물고기 출현 시간 장소","물고기");
+  check(e.guide.has("locationMap")&&e.guide.has("secondMap"));
+  e.guide(Jsoup.parse(title+map(5,"one")+map(210,"two")),"물고기 출현 시간 장소","물고기");
+  check(!e.guide.has("secondMap"));
+  System.out.println("PASS hemisphere ranges, conflicting locations and paired maps");
+ }
+}

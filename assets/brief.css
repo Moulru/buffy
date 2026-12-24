@@ -207,3 +207,6 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .cycles>div{position:relative;isolation:isolate;padding:.25vh .7vw;white-space:nowrap}
 .cycles i{position:absolute;inset:0 auto 0 0;background:#7c9dc033;border-radius:.45em;z-index:-1}
 .cycles>div:first-child i{background:#43ebbe33}
+.fieldGuide>.catchSingle{flex:0 0 39%}
+.fieldGuide>.catchPair{flex:0 0 min(29vw,30vh);display:grid;gap:1vh}
+.catchPair .catchMap i{width:1vh}
