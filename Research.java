@@ -39,7 +39,7 @@ class Research {
  }
  static class Page {
   String label,url,context="",note="";
-  String artworkPage="",weaponIndex="";
+  String artworkPage="",artTitle="",weaponIndex="";
   String itemDescription="";
   List<String> catalogs=new ArrayList<>();
   List<String> materialPages=new ArrayList<>();
@@ -140,10 +140,10 @@ class Research {
       p.itemDescription=d.select("meta[property=og:description]").attr("content");
     }
     else if(Evidence.harvest(q))p.facts.harvestGuide(d,topic);
-    else if(Evidence.upgrade(q))p.facts.upgradeGuide(d,topic);
+    else if(Evidence.upgrade(q))p.facts.upgradeGuide(d,topic,q);
     else{
      p.facts.cardCost(d,topic,q);
-     if(p.facts.guide==null)p.facts.resourceGuide(d,topic,q);
+     if(p.facts.guide==null&&!q.endsWith(" 비용 피해"))p.facts.resourceGuide(d,topic,q);
     }
    }catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
@@ -382,7 +382,7 @@ class Research {
   if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
   if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
-  if(Evidence.skillCost(q)){terms=topic;alt=Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
+  if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
@@ -470,7 +470,7 @@ class Research {
       checkMeta.add(new String[]{a.text(),preview,url});
      continue;
     }
-    String name=norm(a.text()),target=Evidence.skillCost(q)&&!Evidence.actor(topic).isEmpty()?Evidence.actor(topic):topic;
+    String name=norm(a.text()),target=Evidence.skillCost(q)&&!q.endsWith(" 비용 피해")&&!Evidence.actor(topic).isEmpty()?Evidence.actor(topic):topic;
     if(Evidence.ammo(q)){
      String label=a.text().split(" [-–] ",2)[0].trim();
      if(label.matches("[A-Za-z][A-Za-z0-9 -]{3,26}")&&name.contains(norm(game))&&name.matches(".*(아이템|무기)(db|도감).*")&&!Evidence.sequel(name,game))

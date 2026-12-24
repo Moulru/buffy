@@ -108,8 +108,23 @@ final class Followup {
     return new JSONObject().put("url",d.location()).put("foodImage",image);
   return null;
  }
+ // Match the game segment in two localized versions of the same page.
+ static String alternateTitle(Document d,String game){
+  if(!norm(d.title()).contains(norm(game)))return "";
+  try{
+   String local=d.select("link[rel=alternate][hreflang=ko]").attr("abs:href");
+   String en=d.select("link[rel=alternate][hreflang=en]").attr("abs:href");
+   if(!Web.safe(local)||!Web.safe(en)||!Web.host(local).equals(Web.host(en))||!Web.host(en).equals(Web.host(d.location())))return "";
+   String[] path=new java.net.URI(local).getPath().split("/"),other=new java.net.URI(en).getPath().split("/");
+   if(path.length!=other.length||path.length<4||!path[1].equals("ko")||!other[1].equals("en")||!norm(path[2]).equals(norm(game)))return "";
+   String alias=other[2].replace('-',' ').replace('_',' ');
+   if(alias.matches("[A-Za-z0-9 ]{3,50}")&&alias.replaceAll("[^0-9]","").equals(game.replaceAll("[^0-9]","")))return alias;
+  }catch(Exception ignored){}
+  return "";
+ }
  static void findArtwork(Research.Page p,Document d,String game){
   if(norm(game).length()<2)return;
+  p.artTitle=alternateTitle(d,game);
   for(Element a:d.select("a[title][href]")){
    if(!norm(a.attr("title")).equals(norm(game)))continue;
    String url=a.absUrl("href");
@@ -155,10 +170,12 @@ final class Followup {
   if(result==null&&!Thread.currentThread().isInterrupted())try{
    Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game));
    for(Element link:hits.select("a.result__a")){
-    if(!norm(link.text().split(" [-|–] ")[0]).equals(norm(game)))continue;
+    String title=link.text().split(" [-|–] ")[0];
+    if(!norm(title).equals(norm(game))&&(p.artTitle.isEmpty()||!norm(title).equals(norm(p.artTitle))))continue;
     String url=Research.destination(link),host=Web.host(url);
     if(!Web.safe(url)||!host.contains("wiki")||url.equals(p.artworkPage))continue;
-    result=artwork(Web.doc(url),game,host);
+    result=artwork(Web.doc(url),title,host);
+    if(result!=null)result.put("game",game);
     break;
    }
   }catch(Exception ignored){}
