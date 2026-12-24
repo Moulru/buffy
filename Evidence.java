@@ -377,6 +377,60 @@ final class Evidence {
    }
   }
  }
+ void magazine(Document d,String game,String topic)throws JSONException{
+  if(!exactTitle(d.title(),topic))return;
+  boolean linked=false;
+  for(Element a:d.select("a[title]"))if(norm(a.attr("title")).equals(norm(game))){linked=true;break;}
+  if(!linked)return;
+  Set<Element> blocks=new LinkedHashSet<>();
+  for(Element img:d.select("img[alt][src]")){
+   String alt=norm(img.attr("alt"));
+   if(!alt.startsWith(norm(game))||!alt.endsWith(norm(topic)))continue;
+   Element parent=img.parent();
+   for(int i=0;i<9&&parent!=null;i++,parent=parent.parent())if(parent.tagName().equals("div"))blocks.add(parent);
+   if(blocks.size()>=24)break;
+  }
+  blocks.addAll(d.select("table"));
+  for(Element table:blocks){
+   String text=table.text();
+   if(text.length()>1200||!norm(text).startsWith(norm(topic)))continue;
+   Matcher mag=Pattern.compile("탄창(?: 용량)? *(\\d{1,3}) */ *(\\d{1,4}) *발").matcher(text);
+   if(!mag.find())continue;
+   String size=mag.group(1),reserve=mag.group(2);
+   if(mag.find())continue;
+   String image="";
+   for(Element img:table.select("img[alt][src]")){
+    String alt=norm(img.attr("alt"));
+    if(alt.startsWith(norm(game))&&alt.endsWith(norm(topic))&&Visuals.usable(img.absUrl("src"))){image=img.absUrl("src");break;}
+   }
+   JSONArray rows=new JSONArray().put(pair("탄창",size+"발")).put(pair("예비 탄약",reserve+"발"));
+   Matcher stat=Pattern.compile("(장착|재장전) (?:속도|시간) ([0-9]+(?:[.][0-9]+)?) *초").matcher(text);
+   while(stat.find()&&rows.length()<4)rows.put(pair(stat.group(1),stat.group(2)+"초"));
+   guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","탄창 용량").put("condition",game+"　·　기본 장비").put("image",image);
+   return;
+  }
+ }
+ static String reload(Document d,String title,String topic){
+  if(!d.title().toLowerCase(Locale.ROOT).contains("reload")||sequel(d.title(),title))return "";
+  Pattern identity=Pattern.compile("(?iu)(?<![\\p{L}0-9])"+Pattern.quote(title)+"(?![a-z0-9]| +[0-9])");
+  if(!identity.matcher(d.body().text()).find())return "";
+  String found="";
+  for(Element table:d.select("table")){
+   Element header=table.selectFirst("tr");
+   if(header==null||header.childrenSize()<2)continue;
+   boolean seconds=header.child(1).text().matches("(?i)reload( time)? *[(]s(ec(onds)?)?[)]");
+   for(Element row:table.select("tr")){
+    if(row.childrenSize()<2)continue;
+    Element name=row.child(0).clone();name.select("small").remove();
+    if(!norm(name.text()).equals(norm(topic)))continue;
+    Matcher val=Pattern.compile("([0-9]{1,2}(?:[.][0-9]{1,3})?)"+(seconds?"":" (?:s|seconds?)")).matcher(row.child(1).text());
+    if(!val.matches())continue;
+    if(!found.isEmpty()&&!found.equals(val.group(1)))return "";
+    found=val.group(1);
+   }
+  }
+  return found;
+ }
  void catalog(Document d,String game,String alias,String topic,boolean weapon)throws JSONException{
   String key=norm(topic);
   JSONArray rows=new JSONArray();

@@ -62,6 +62,7 @@ const patterns=[
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
  [/룬순서|룬넣는순서|진화.*사탕/,"조건"],
+ [/(?:재장전|장전)(?:시간|몇초)/,'재장전 시간'],
  [/탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
  [/관문별|관문마다|각관문/,"관문별 골드"],
@@ -381,6 +382,15 @@ function turn(q,spoken){
  const levelGoal=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +([1-9][0-9]?) *(?:레벨|렙|랭크|단계).{0,14}어디까지 *(?:깨|밀|클리어)/)
  const health=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:뽑|얻|획득|장착|사용).{0,10}(?:체력|하트) *(?:몇|얼마)/)
  const craftGoal=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? *(?:만들려면|제작하려면|조합하려면).{0,14}(?:필요|재료|준비)/)
+ const weaponStat=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(?:한 *)?(탄창|장탄수)(?:에|은|이|는|가)? *(?:몇|얼마)|(?:재)?장전 *(?:시간|몇 *초))/)
+ if(title&&weaponStat&&!follow){
+  const phrase=weaponStat[1].trim()
+  return think(promptFor('Copy the game item name exactly. Keep digits and hyphens. Remove only topic particles.',phrase),16,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+(weaponStat[2]?' 탄창 용량':' 재장전 시간'),'guide',subject)
+  })
+ }
  const magazine=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) *(?:가격|얼마|구매가).{0,12}(?:탄창|장탄수|탄약)/)
  const request=craftGoal||magazine||payout||habitat||levelGoal||health
  if(title&&spoken&&!follow&&request&&safe(request[1])&&!digest(request[1]).includes(digest(title))){

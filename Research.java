@@ -755,8 +755,82 @@ class Research {
    return null;
   }finally{name.cancel(true);}
  }
+ static Page weaponStats(String game,String topic,boolean reload)throws Exception{
+  String engine="https://html.duckduckgo.com/html/?q=";
+  Future<Document> titles=reload?network.submit(()->Web.doc(engine+Web.enc(game))):null;
+  try{
+   Document hits=Web.doc(engine+Web.enc(game+" "+topic));
+   if(!reload){
+    for(Element link:hits.select(".result:not(.result--ad) a.result__a")){
+     String url=destination(link);
+     if(!Web.safe(url)||!Evidence.exactTitle(link.text(),topic)||!Web.host(url).contains("wiki"))continue;
+     Document d=Web.doc(url);
+     Page p=new Page(d.location());
+     p.facts.magazine(d,game,topic);
+     if(p.facts.guide!=null){p.add(topic,d.title(),p.url);return p;}
+     break;
+    }
+    return null;
+   }
+   Document names=titles.get(6,TimeUnit.SECONDS);
+   String alias=catalogName(names,game),title="";
+   for(Element link:names.select("a.result__a"))if(norm(link.text()).equals(alias)&&!alias.isEmpty()){title=link.text();break;}
+   if(title.isEmpty())return null;
+   String english=title;
+   CompletionService<Document> jobs=new ExecutorCompletionService<>(readers);
+   List<Future<Document>> pending=new ArrayList<>();
+   try{
+    for(Element link:hits.select(".result:not(.result--ad) a.result__a")){
+     String url=destination(link);
+     if(!Web.safe(url)||!norm(link.text()).startsWith(norm(topic))||!norm(link.text()).contains(alias))continue;
+     pending.add(jobs.submit(()->Web.doc(url)));break;
+    }
+    Document sources=Web.doc(engine+Web.enc(english+" "+topic+" reload time"));
+    Set<String> hosts=new HashSet<>();
+    for(Element link:sources.select(".result:not(.result--ad) a.result__a")){
+     String url=destination(link);
+     if(!Web.safe(url)||!link.text().toLowerCase(Locale.ROOT).contains("reload time")||!hosts.add(Web.host(url)))continue;
+     pending.add(jobs.submit(()->Web.doc(url)));
+     if(hosts.size()==2)break;
+    }
+    List<Page> times=new ArrayList<>();
+    Page stats=null;
+    long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(6);
+    for(int i=0;i<pending.size();i++){
+     Future<Document> job=jobs.poll(until-System.nanoTime(),TimeUnit.NANOSECONDS);
+     if(job==null)break;
+     try{
+      Document doc=job.get();
+      Page p=new Page(doc.location());
+      String seconds=Evidence.reload(doc,english,topic);
+      if(!seconds.isEmpty()){p.add(topic,seconds+"초",p.url);times.add(p);}
+      else{p.facts.catalog(doc,game,alias,topic,true);if(p.facts.guide!=null)stats=p;}
+     }catch(ExecutionException|JSONException ignored){}
+    }
+    if(times.isEmpty())return null;
+    times.sort(Comparator.comparingDouble(p->Double.parseDouble(p.rows.get(0)[1].replace("초",""))));
+    Page p=times.get(0);
+    String low=p.rows.get(0)[1],high=times.get(times.size()-1).rows.get(0)[1];
+    JSONArray rows=new JSONArray().put(Evidence.pair("재장전",low.equals(high)?low:low.replace("초","")+" ~ "+high));
+    for(Page source:times){
+     rows.put(Evidence.pair(source.label,source.rows.get(0)[1]));
+     if(source!=p)p.rows.addAll(source.rows);
+    }
+    String image="";
+    if(stats!=null){
+     image=stats.facts.guide.optString("image");
+     rows.put(Evidence.pair("탄창 · "+stats.label,stats.facts.guide.getJSONArray("catalog").getJSONArray(1).getString(1)));
+     p.add(topic,"탄창",stats.url);
+    }
+    p.facts.guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","재장전 시간")
+     .put("condition",english+"　·　"+(low.equals(high)?"공개 표 기준":"자료별 수치 차이")).put("image",image);
+    return p;
+   }finally{for(Future<?> job:pending)job.cancel(true);}
+  }finally{if(titles!=null)titles.cancel(true);}
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);
   if(q.endsWith(" 제작법 재료")){
    Page recipe=catalogGuide(game,topic,false);
