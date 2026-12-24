@@ -42,6 +42,15 @@ function showFacts(c){
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
+  if(g.verifiedBy&&g.price&&g.stat){
+   $('tag').innerHTML=I('layers')+'상점 아이템'
+   const stat=g.attack?'공격력 +'+g.stat:'쿨타임 '+g.stat+'초'
+   $('title').textContent=c.subject+'　·　'+g.price+' 골드　·　'+stat
+   $('desc').textContent=(g.patch?'자료 기준 패치 '+g.patch+'　·　':'')+'최신 패치 미확인'
+   const rows=g.bonus.map(([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
+   return true
+  }
   if(g.pulls&&g.unit){
    const fmt=n=>n.toLocaleString('ko-KR')
    $('tag').innerHTML=I('layers')+'픽업 천장'

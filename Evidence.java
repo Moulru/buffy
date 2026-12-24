@@ -319,6 +319,67 @@ final class Evidence {
  }
  static final Pattern gateIntent=Pattern.compile(" (노말|노멀|하드|싱글|일반|어려움|헬|익스트림) 관문별 골드$");
  static boolean gates(String q){return gateIntent.matcher(q).find();}
+ static boolean shop(String q){return q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
+ JSONObject listing;
+ void shopInfo(Document d,String game,String topic,String q)throws JSONException{
+  String title=d.title(),desc=d.select("meta[name=description]").attr("content");
+  if(!title.startsWith(topic)||!title.substring(topic.length()).matches("^[ :|—–-].*")||
+     (title+" "+desc).matches("(?i).*(arena|아레나|전략적 팀|칼바람|모바일|구버전|패치 전|테스트 서버).*")||
+     sequel(title,game)||norm(game).length()<2)return;
+  boolean attack=q.endsWith("공격력");
+  String name=Pattern.quote(topic),price="",stat="",image="",patch="";
+  JSONArray rows=new JSONArray();
+  boolean source=false;
+  if(attack){
+   Matcher cost=Pattern.compile(name+" 가격 ([0-9,]+) 골드").matcher(desc);
+   Matcher primary=Pattern.compile(name+"의 능력치는 [+]([0-9]+) 공격력").matcher(d.body().text());
+   if(cost.find()&&primary.find()){
+    String text=d.body().text();
+    if(!norm(text).contains(norm(game+"에서 "+topic+" 아이템"))||!text.contains(topic+" 가격은 "+cost.group(1)+" 골드"))return;
+    source=true;price=cost.group(1);stat=primary.group(1);
+    Matcher version=Pattern.compile("^([0-9]+[.][0-9]+) 패치").matcher(desc);
+    if(version.find())patch=version.group(1);
+    Matcher more=Pattern.compile(name+"의 능력치는 [+]"+stat+" 공격력, [+]([0-9]+%) 치명타 확률, [+]([0-9]+%) 치명타 피해량").matcher(text);
+    if(more.find())rows.put(pair("치명타 확률","+"+more.group(1))).put(pair("치명타 피해량","+"+more.group(2)));
+    Matcher recipe=Pattern.compile(name+" 가격은 "+Pattern.quote(price)+" 골드입니다: (.{2,45}?) [+] 조합 비용 ([0-9,]+) 골드").matcher(text);
+    if(recipe.find())rows.put(pair("재료",recipe.group(1))).put(pair("조합 비용",recipe.group(2)+" 골드"));
+   }else{
+    Matcher other=Pattern.compile("^"+name+" 효과와 조합법 .{1,32}: ([0-9]+) 공격력[^.]{0,80}[.] 가격 ([0-9,]+)골드").matcher(desc);
+    if(!other.find())return;
+    stat=other.group(1);price=other.group(2);
+   }
+   for(Element img:d.select("img[src][alt]")){
+    if(!img.attr("alt").split(" [-–|] ")[0].equals(topic)||!Visuals.usable(img.absUrl("src")))continue;
+    image=img.absUrl("src");break;
+   }
+  }else{
+   Element icon=d.selectFirst("img[src*=cooldown]");
+   if(icon!=null&&norm(desc).contains(norm(game))&&d.select("img[src*=cooldown]").size()==1){
+    Element box=icon.parent();
+    stat=box.text();
+    for(int i=0;i<6&&box!=null;i++,box=box.parent()){
+     Element gold=box.selectFirst("img[alt=Gold]");
+     if(gold==null||box.select("h1").size()!=1||!box.select("h1").text().equals(topic))continue;
+     price=gold.parent().text();
+     Element img=box.selectFirst("img[src*=/items/]");
+     if(img!=null&&Visuals.usable(img.absUrl("src")))image=img.absUrl("src");
+     String text=box.text();
+     Matcher distance=Pattern.compile("최대 ([0-9]+) *유닛 거리").matcher(text);
+     if(distance.find())rows.put(pair("최대 거리",numberCell(distance.group(1))+" 유닛"));
+     Matcher limit=Pattern.compile("([가-힣 ]{2,22}으로부터) 피해를 받으면 ([0-9]+) *초 동안 "+name+"을 사용할 수 없").matcher(text);
+     if(limit.find())rows.put(pair("사용 제한",limit.group(1).trim().replaceFirst("으로부터$","")+" 피격 후 "+limit.group(2)+"초"));
+     source=true;break;
+    }
+   }else{
+    Matcher other=Pattern.compile(name+" 재사용 대기시간: ([0-9]+)초 가격 가격: ([0-9,]+)골드").matcher(d.body().text());
+    if(!other.find())return;
+    stat=other.group(1);price=other.group(2);
+   }
+  }
+  if(numberCell(price).isEmpty()||!stat.matches("[1-9][0-9]{0,3}"))return;
+  listing=new JSONObject().put("source",source).put("price",numberCell(price)).put("stat",stat)
+   .put("attack",attack).put("bonus",rows).put("image",image).put("patch",patch);
+ }
  static boolean months(String q){return q.endsWith(" 월별 출현 시간 장소");}
  void seasonalGuide(Document d,String game,String topic)throws JSONException{
   if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||!Research.belongs(d,game)||sequel(d.title(),game))return;
@@ -1883,7 +1944,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

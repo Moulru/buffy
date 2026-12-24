@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(공격력|쿨타임|쿨|재사용 *대기시간)/)
+ if(title&&shop&&!follow&&safe(shop[1])){
+  const phrase=shop[1].trim()
+  return think(promptFor('Copy only the item name in Korean exactly as given.',phrase),16,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
+   submit(target+' 상점 가격 '+(shop[2]==='공격력'?'공격력':'재사용'),'guide',target)
+  })
+ }
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
  if(title&&spoken&&!follow&&budget&&safe(budget[1])){
   const currency=budget[1]

@@ -210,3 +210,4 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .fieldGuide>.catchSingle{flex:0 0 39%}
 .fieldGuide>.catchPair{flex:0 0 min(29vw,30vh);display:grid;gap:1vh}
 .catchPair .catchMap i{width:1vh}
+.fieldGuide.shopInfo img{width:18%;max-height:22vh}.shopInfo .fieldList>div{font-size:clamp(16px,2.6vh,26px)}

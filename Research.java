@@ -104,6 +104,12 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
+  if(Evidence.shop(q)){
+   String canonical=d.select("link[rel=canonical]").attr("abs:href");
+   if(Web.safe(canonical)&&Web.host(canonical).equals(p.label))p.url=canonical;
+   try{p.facts.shopInfo(d,game,topic,q);}catch(JSONException ignored){}
+   return p;
+  }
   if(Evidence.months(q)){
    try{p.facts.seasonalGuide(d,game,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
@@ -395,6 +401,7 @@ class Research {
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
   if(Evidence.months(q)){terms=topic+" 북반구";alt=topic+" 남반구 도감";}
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
@@ -415,6 +422,20 @@ class Research {
    }catch(java.io.IOException ignored){}
   }
   return first;
+ }
+ // A partial listing never becomes a guide without an independent price and stat match.
+ static boolean confirmShop(Page source,Page check,String topic,String q)throws JSONException{
+  if(source==null||check==null||source.label.equals(check.label))return false;
+  JSONObject a=source.facts.listing,b=check.facts.listing;
+  if(a==null||b==null||!a.getBoolean("source")||b.getBoolean("source")||
+     a.getBoolean("attack")!=b.getBoolean("attack")||!a.getString("price").equals(b.getString("price"))||
+     !a.getString("stat").equals(b.getString("stat")))return false;
+  if(a.getString("image").isEmpty())a.put("image",b.getString("image"));
+  source.facts.guide=a.put("verifiedBy",check.label).put("secondURL",check.url);
+  source.add(topic,q,source.url);
+  source.add(topic,"가격 및 능력치 대조",check.url);
+  source.score=300;
+  return true;
  }
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
   Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
@@ -439,6 +460,11 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.shop(q)){
+     if(a.text().startsWith(topic)&&!a.text().matches("(?i).*(arena|아레나).*"))
+      checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
+     continue;
+    }
     if(Evidence.months(q)){
      if(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))&&line.contains(norm(game)))
       checkMeta.add(new String[]{a.text(),preview,url});
@@ -652,7 +678,7 @@ class Research {
   List<Page> docs=new ArrayList<>();
   // Respect result order, but stop waiting for the remaining pages on a complete match.
   Page rulePage=null,artPage=null;
-  Page metricPage=null,habitatPage=null;
+  Page metricPage=null,habitatPage=null,shopSource=null,shopCheck=null;
   List<Future<Page>> pending=new ArrayList<>();
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
@@ -665,6 +691,13 @@ class Research {
      if(ready!=null){f=ready.poll(remaining,TimeUnit.NANOSECONDS);if(f==null)break;}
      Page page=f.get(remaining,TimeUnit.NANOSECONDS);
      if(page==null)continue;
+     if(Evidence.shop(q)){
+      JSONObject item=page.facts.listing;
+      if(item==null)continue;
+      if(item.getBoolean("source"))shopSource=page;else shopCheck=page;
+      if(!confirmShop(shopSource,shopCheck,topic,q))continue;
+      return shopSource;
+     }
      if(Evidence.unlockRule(q)&&page.facts.guide!=null){
       if(page.facts.guide.has("itemArt"))artPage=page;
       if(page.facts.guide.has("unlockText")){
