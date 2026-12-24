@@ -104,6 +104,10 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
+  if(Evidence.fullGrowth(q)){
+   try{p.facts.progression(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+  }
   if(Evidence.shop(q)){
    String canonical=d.select("link[rel=canonical]").attr("abs:href");
    if(Web.safe(canonical)&&Web.host(canonical).equals(p.label))p.url=canonical;
@@ -407,6 +411,10 @@ class Research {
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
   if(Evidence.affinity(q)){terms=topic+" 약점";alt=topic+" 약점 속성";}
   if(Evidence.materialType.matcher(q).find())alt=q.replaceFirst("재료$","소재");
+  if(Evidence.fullGrowth(q)){
+   terms=topic+" 육성 재료";
+   alt=q.replace(" 전체 "," ");
+  }
   Page first=null;
   try{first=webResults(game,q,topic,terms);}
   catch(java.io.IOException failure){
@@ -604,6 +612,9 @@ class Research {
   }
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
+   if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic))&&norm(r[0]).contains("육성재료")&&norm(r[0]).contains(norm(game)))return -4;
+   if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic)+"육성재료"))
+    return norm(r[1]).contains("단계별")?-3:-2;
    String name=norm(r[0]);
    if(Evidence.abilityQuery(q))return name.startsWith(norm(topic+game))?0:1;
    if(Evidence.profile(q)&&name.startsWith(norm(topic))&&name.contains("빌드"))return 0;
@@ -678,7 +689,7 @@ class Research {
   List<Page> docs=new ArrayList<>();
   // Respect result order, but stop waiting for the remaining pages on a complete match.
   Page rulePage=null,artPage=null;
-  Page metricPage=null,habitatPage=null,shopSource=null,shopCheck=null;
+  Page growthPage=null,metricPage=null,habitatPage=null,shopSource=null,shopCheck=null;
   List<Future<Page>> pending=new ArrayList<>();
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
@@ -734,6 +745,11 @@ class Research {
        }));
        for(String[] option:references)if(norm(option[0]).contains(norm(topic))&&option[0].matches(".*(재료|육성|승급|소재).*"))page.materialPages.add(option[2]);
       }
+      if(Evidence.fullGrowth(q)&&data.optInt("stageCount",-1)==0){
+       growthPage=page;
+       end=Math.min(end,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(1800));
+       continue;
+      }
       if(data.has("habitat")&&wikiPending&&!data.has("locationMap")){
        if(habitatPage==null){
         habitatPage=page;
@@ -757,6 +773,7 @@ class Research {
     }catch(ExecutionException|CancellationException|TimeoutException ignored){}
    }
   }finally{for(Future<Page> f:pending)f.cancel(true);}
+  if(growthPage!=null)return growthPage;
   if(rulePage!=null)return rulePage;
   if(habitatPage!=null)return habitatPage;
   if(metricPage!=null)return metricPage;
@@ -944,7 +961,7 @@ class Research {
   boolean focusedGuide=Evidence.structuredRequest(q);
   Future<String> classification=network.submit(()->focusedGuide?"":Evidence.genre(game));
   Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
-  boolean articleOnly=Evidence.focusedArticle(q);
+  boolean articleOnly=Evidence.focusedArticle(q)||Evidence.fullGrowth(q);
   if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
   tasks.add(jobs.submit(()->web(game,q,topic)));
   if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){

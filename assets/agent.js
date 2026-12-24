@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const growth=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:끝까지|전부|다|최대로) *(?:키우려면|키울 때)? *)?(승급|돌파)(?:하려면|하는데|할 때)? *(?:재료|소재) *(?:가|를)? *(?:얼마|몇|전부|총)/)
+ if(title&&growth&&!follow&&safe(growth[1])){
+  const phrase=growth[1].trim()
+  return think(promptFor('Copy the character name exactly, omitting only a trailing object particle.',phrase),16,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
+   submit(target+' 전체 '+growth[2]+' 재료','guide',target)
+  })
+ }
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(공격력|쿨타임|쿨|재사용 *대기시간)/)
  if(title&&shop&&!follow&&safe(shop[1])){
   const phrase=shop[1].trim()

@@ -223,12 +223,13 @@ function showFacts(c){
   }
   if(g.chart||g.supplies){
    const data=g.chart||g.supplies,weak=!!g.chart
+   const dense=!weak&&data.length>6
    const label=weak?'약점 속성':g.category+' 재료'
    $('tag').innerHTML=I(weak?'swords':'layers')+label
    $('title').textContent=c.subject
-   $('desc').textContent=weak?'가장 효과적인 속성　'+g.best.join(' · '):label+'　'+data.length+'종'
+   $('desc').textContent=weak?'가장 효과적인 속성　'+g.best.join(' · '):label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
    const feature=weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
-   el.innerHTML='<section class="fieldGuide '+(weak?'affinity':'supplies')+'">'+picture(g.image)+'<div>'+feature+
+   el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+picture(g.image)+'<div>'+feature+
     '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
     '<small>출처　'+esc(c.label)+(weak?'　·　원문 별점 기준':'　·　'+esc(label)+' 기준')+'</small></div></section>'
    const img=el.querySelector('img')
@@ -368,7 +369,7 @@ function showDetail(c){
    if(!cell){cell=document.createElement('em');row.insertBefore(cell,row.lastElementChild)}
    cell.textContent=extra.farms[g.supplies[i][0]]||'획득처 미확인'
   })
-  $('desc').textContent=g.category+' 재료 '+g.supplies.length+'종　·　주요 획득처'
+  $('desc').textContent=g.category+' 재료 '+g.supplies.length+'종　·　'+(g.scope||'주요 획득처')
   source.textContent='수량　'+c.label+'　·　획득처　'+new URL(extra.url).hostname
  }
  if(extra.weapons?.length&&g.best?.includes(extra.element)){

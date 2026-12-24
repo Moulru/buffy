@@ -211,3 +211,9 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .fieldGuide>.catchPair{flex:0 0 min(29vw,30vh);display:grid;gap:1vh}
 .catchPair .catchMap i{width:1vh}
 .fieldGuide.shopInfo img{width:18%;max-height:22vh}.shopInfo .fieldList>div{font-size:clamp(16px,2.6vh,26px)}
+.fieldGuide.dense .guideData{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(5,auto);gap:.45vh .8vw}
+.fieldGuide.dense img{width:16%;max-height:28vh}
+#results .fieldGuide.dense .guideData>div{display:grid;grid-template-columns:1fr auto;gap:.15vh .4vw;font-size:min(2.35vh,1.55vw);padding:.26vh .85vw}
+.fieldGuide.dense .guideData em{grid-area:2/1/3/3;font-size:.83em;white-space:nowrap}
+.fieldGuide.dense .guideData b{grid-area:1/2}
+.fieldGuide.dense{padding-block:.35vh}#results .fieldGuide.dense small{padding-top:.75vh}

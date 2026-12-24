@@ -319,6 +319,70 @@ final class Evidence {
  }
  static final Pattern gateIntent=Pattern.compile(" (노말|노멀|하드|싱글|일반|어려움|헬|익스트림) 관문별 골드$");
  static boolean gates(String q){return gateIntent.matcher(q).find();}
+ static boolean fullGrowth(String q){return q.endsWith(" 전체 돌파 재료")||q.endsWith(" 전체 승급 재료");}
+ // Use only labeled character totals or explicit additional costs per consecutive stage.
+ void progression(Document d,String game,String topic,String q)throws JSONException{
+  Matcher type=materialType.matcher(q);
+  if(!type.find()||!type.group(1).matches("승급|돌파")||sequel(d.title(),game)||
+     !norm(d.title()).contains(norm(topic))||!norm(d.select("h1").text()).contains(norm(topic)))return;
+  boolean linked=Research.belongs(d,game);
+  if(!linked)for(Element a:d.select("a[href] strong")){
+   if(norm(a.text()).equals(norm(game))&&d.location().startsWith(a.parent().absUrl("href"))){linked=true;break;}
+  }
+  if(!linked)return;
+  String label=type.group(1),heading="";
+  boolean incremental=d.body().text().contains("각 단계의 추가 소모량");
+  for(Element el:d.select("h2,h3,h4,table")){
+   if(!el.tagName().equals("table")){heading=norm(el.text());continue;}
+   List<Element> rows=el.select("tr");
+   if(rows.isEmpty()||rows.size()>250||el.select("table").size()!=1)continue;
+   String header=norm(rows.get(0).text());
+   JSONArray totals=new JSONArray();
+   int stages=0;
+   if(heading.matches("(캐릭터)?"+label+"(재료|소재)")&&header.matches("재료(수량|개수)")){
+    Set<String> seen=new HashSet<>();
+    for(int i=1;i<rows.size();i++){
+     Element row=rows.get(i);
+     if(row.childrenSize()!=2)return;
+     String name=row.child(0).text(),value=numberCell(row.child(1).text().replaceFirst(" *개$",""));
+     if(value.isEmpty()||name.length()>24||norm(name).isEmpty()||!seen.add(norm(name)))return;
+     totals.put(pair(name,value));
+    }
+   }else if(incremental&&header.equals("단계개방조건필요재료")){
+    Map<String,Integer> counts=new LinkedHashMap<>();
+    for(int i=1;i<rows.size();i++){
+     Element row=rows.get(i);
+     if(row.childrenSize()!=3)return;
+     String level=norm(row.child(0).text());
+     if(!level.matches("(돌파|승급)[0-9]+단계"))continue;
+     if(!level.matches("(돌파|승급)"+(++stages)+"단계")||!norm(row.child(1).text()).matches("(돌파|승급)단계기준"))return;
+     Element items=row.child(2);
+     if(items.childrenSize()==1&&items.child(0).tagName().equals("div")&&items.ownText().isEmpty())items=items.child(0);
+     if(items.childrenSize()==0||!items.ownText().isEmpty())return;
+     Set<String> stage=new HashSet<>();
+     for(Element item:items.children()){
+      Matcher m=Pattern.compile("^(.{1,24}?) +([0-9,]+)개$").matcher(item.text());
+      if(!m.matches()||m.group(1).matches(".*[0-9]개.*")||numberCell(m.group(2)).isEmpty()||!stage.add(norm(m.group(1))))return;
+      String name=m.group(1);
+      long sum=counts.getOrDefault(name,0)+(long)amount(m.group(2));
+      if(sum>999999999)return;
+      counts.put(name,(int)sum);
+     }
+    }
+    if(stages<2)return;
+    for(Map.Entry<String,Integer> entry:counts.entrySet())totals.put(pair(entry.getKey(),numberCell(entry.getValue().toString())));
+   }else continue;
+   if(totals.length()<2||totals.length()>10)return;
+   String image="";
+   Element icon=d.selectFirst("img[src*=/character/]");
+   if(icon!=null&&norm(d.select("h1").text()).equals(norm(topic)))image=icon.absUrl("src");
+   else if(d.select("h3").first()!=null&&norm(d.selectFirst("h3").text()).contains(norm(topic)))
+    image=d.select("meta[property=og:image]").attr("abs:content");
+   guide=new JSONObject().put("supplies",totals).put("category",label).put("image",Visuals.usable(image)?image:"")
+    .put("stageCount",stages).put("scope",stages>0?"1~"+stages+"단계 합계 · 레벨업 제외":"캐릭터 재료표 · 특성 제외");
+   return;
+  }
+ }
  static boolean shop(String q){return q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
  JSONObject listing;
  void shopInfo(Document d,String game,String topic,String q)throws JSONException{
@@ -2087,7 +2151,7 @@ final class Evidence {
    if(h!=null&&norm(h.text()).contains(label)&&!norm(h.text()).startsWith(label)&&!norm(h.text()).contains(key))continue;
    String text=p.text().replace('\u00a0',' ');if(!text.startsWith(mark.text()))continue;
    String[] parts=text.substring(mark.text().length()).replaceFirst("^[\\s:：]+","").split("\\s*(?:,(?!\\d{3}(?:\\D|$))|[;·])\\s*",-1);
-   if(parts.length<2||parts.length>6)continue;
+   if(parts.length<2||parts.length>(fullGrowth(q)?10:6))continue;
    Set<String> seen=new HashSet<>();JSONArray list=new JSONArray();
    for(String part:parts){
     Matcher m=pair.matcher(part.trim());
