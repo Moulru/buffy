@@ -1346,7 +1346,93 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean bossQuery(String q){return q.endsWith(" 처치 보상")||q.endsWith("회차 보스 체력");}
+ static String numberCell(String text){
+  if(!text.matches("[1-9][0-9]{0,8}|[1-9][0-9]{0,2}(,[0-9]{3}){1,2}"))return "";
+  return String.format(Locale.US,"%,d",Integer.parseInt(text.replace(",","")));
+ }
+ void bossGuide(Document d,String game,String topic,String q)throws JSONException{
+  if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||sequel(d.title(),game))return;
+  boolean match=false;
+  for(Element a:d.select("a[href]")){
+   String[] path=a.text().split("/");
+   if(path.length==2&&norm(path[0]).equals(norm(game))&&norm(path[1]).matches("보스|보스목록|몬스터")){match=true;break;}
+  }
+  if(!match)return;
+  boolean health=q.endsWith("체력");
+  String[] words=q.split(" ");
+  if(words.length<4)return;
+  String requested=words[words.length-3];
+  String hp="",next="",weak="",item="",area="",reward="",gain="";
+  for(Element table:d.select("table")){
+   if(table.select("table").size()!=1)continue;
+   List<Element> rows=table.select("tr");
+   if(rows.isEmpty())continue;
+   String header=norm(rows.get(0).text());
+   if(header.startsWith(norm(topic))){
+    for(Element r:rows){
+     if(r.childrenSize()!=2)continue;
+     String k=norm(r.child(0).text()),v=r.child(1).text();
+     if(v.length()>48)continue;
+     if(k.matches("출현지역|등장지역|위치"))area=v;
+     if(k.matches("아이템|드롭아이템"))item=v;
+     if(!health&&k.matches("보상|처치보상")){
+      Matcher m=Pattern.compile("^([0-9,]+) *"+Pattern.quote(requested)+"(?: +(.{1,24}))?$").matcher(v);
+      if(!m.matches())continue;
+      String amount=numberCell(m.group(1));
+      if(amount.isEmpty()||!reward.isEmpty())return;
+      reward=amount+" "+requested;
+      if(m.group(2)!=null)item=m.group(2);
+     }
+    }
+   }
+   Matcher currency=Pattern.compile("^([가-힣]{1,8})(?:입수량|획득량)$").matcher(header);
+   boolean payout=currency.matches();
+   if(!health||rows.size()<3||(!payout&&!header.matches("hp|체력|생명력")))continue;
+   List<String> levels=rows.get(1).children().eachText(),values=rows.get(2).children().eachText();
+   int i=column(levels,requested);
+   if(i<0||levels.size()!=values.size()||levels.size()!=rows.get(1).childrenSize()||values.size()!=rows.get(2).childrenSize())continue;
+   if(payout){
+    String value=numberCell(values.get(i));
+    if(!value.isEmpty()&&gain.isEmpty())gain=value+" "+currency.group(1);
+    continue;
+   }
+   if(!hp.isEmpty())return;
+   hp=numberCell(values.get(i));
+   if(hp.isEmpty()||!requested.matches("[1-9][0-9]?회차"))return;
+   if(i+1<levels.size()&&levels.get(i+1).equals((Integer.parseInt(requested.replace("회차",""))+1)+"회차")&&!numberCell(values.get(i+1)).isEmpty())
+    next=levels.get(i+1)+"  ·  "+numberCell(values.get(i+1));
+   for(int j=3;j+2<rows.size();j++){
+    if(!norm(rows.get(j).text()).equals("감소율"))continue;
+    Element keys=rows.get(j+1),rates=rows.get(j+2);
+    if(keys.childrenSize()!=rates.childrenSize())continue;
+    for(int k=0;k<keys.childrenSize();k++){
+     String rate=rates.child(k).text().replace('−','-'),kind=keys.child(k).text();
+     if(rate.matches("-[1-9][0-9]?%")&&kind.matches("[가-힣]{1,8}")&&weak.length()<22)
+      weak+=(weak.isEmpty()?"":" · ")+kind+" "+rate;
+    }
+   }
+  }
+  String answer=health?hp:reward;
+  if(answer.isEmpty())return;
+  JSONArray fields=new JSONArray().put(pair(health?"체력":"보상",answer));
+  if(!weak.isEmpty())fields.put(pair("피해 감소율",weak));
+  if(!item.isEmpty())fields.put(pair("획득 아이템",item));
+  if(!area.isEmpty())fields.put(pair("등장 지역",area));
+  if(!gain.isEmpty()&&fields.length()<5)fields.put(pair("처치 보상",gain));
+  if(!next.isEmpty()&&fields.length()<5)fields.put(pair("다음 회차",next));
+  if(!health){
+   Matcher level=Pattern.compile("([1-9][0-9]?회차) 기준 (?:보스전 )?권장 레벨[은이]? ([1-9][0-9]{0,2}레벨 (?:이상|이하))").matcher(d.body().text());
+   if(level.find()){
+    String tip=level.group(1)+"  ·  "+level.group(2);
+    if(!level.find())fields.put(pair("권장 레벨",tip));
+   }
+  }
+  String image=d.select("meta[property=og:image]").attr("abs:content");
+  guide=new JSONObject().put("metrics",fields).put("category",health?"보스 체력":"처치 보상")
+   .put("condition",health?requested+" 기준":"원문 보상 표　·　회차 미표기").put("image",Visuals.usable(image)?image:"");
+ }
+ static boolean focusedArticle(String q){return bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

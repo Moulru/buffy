@@ -44,6 +44,7 @@ function resetAgent(){
 const patterns=[
  [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)/,'캐릭터 정보'],
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
+ [/(?:잡으면|처치하면|잡고)[가-힣]{1,8}(?:얼마|몇)|(?:체력|피통|HP)(?:이|은)?(?:얼마야|얼마지|몇이야|몇이지)/,'보스 정보'],
  [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
  [/(막히면|가드|발동|발생).*프레임/,'프레임'],
  [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장)|입장레벨/,'입장 레벨'],
@@ -193,6 +194,17 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const bossHP=q.trim().match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +(?:(\d{1,2}) *회차 +)?(?:체력|피통|HP)(?:이|은)? *(?:얼마야|얼마지|몇이야|몇이지)/i)
+ const bounty=q.trim().match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +(?:잡으면|처치하면) +([가-힣]{1,8}?) *(?:얼마나|얼마|몇)/)
+ if(title&&!follow&&(bossHP||bounty)){
+  const phrase=(bossHP||bounty)[1].replace(/, */g,' ').trim()
+  return think(promptFor('Copy the full boss name including titles, exactly as spoken. Keep Korean spelling.',phrase),24,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','을','를','은','는'].some(p=>name+p===phrase)?name:phrase
+   const field=bounty?bounty[2].replace(/(.+)[을를은는]$/,'$1')+' 처치 보상':(bossHP[2]||1)+'회차 보스 체력'
+   submit(subject+' '+field,'guide',subject)
+  })
+ }
  const ultimate=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +궁(?:극기)?(?:이|은)? *(?:몇 *(?:포인트|구슬)|포인트 *몇)/)
  const simpleTimer=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}) +(?:쿨(?:타임|다운)?|재사용 *대기 *시간)(?:이|은)? *(?:몇|얼마)/)
  if(title&&!follow&&(ultimate||simpleTimer)){
