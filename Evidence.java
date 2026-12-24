@@ -2212,6 +2212,71 @@ final class Evidence {
     &&Visuals.usable(og.absUrl("content")))return og.absUrl("content");
   return "";
  }
+ // Keep attacking weaknesses and defensive resistances in separate ranges.
+ static Map<String,Integer> multipliers(Element line,String label){
+  Map<String,Integer> rates=new LinkedHashMap<>();
+  if(line==null||!line.text().matches(label+"(\\([^()]{1,30}\\))? *[:：].+"))return rates;
+  String[] parts=line.text().split("[:：]",2)[1].split("·",-1);
+  if(parts.length>12)return rates;
+  for(String part:parts){
+   Matcher m=Pattern.compile("([가-힣]{1,8}) *× *([0-9](?:\\.[0-9]{1,2})?)(?: *\\(이중 (?:약점|내성)\\))?").matcher(part.trim());
+   if(!m.matches())return Collections.emptyMap();
+   int rate=(int)Math.round(Double.parseDouble(m.group(2))*100);
+   if((label.equals("약점")?rate<=100:rate>=100)||rates.put(m.group(1),rate)!=null)return Collections.emptyMap();
+  }
+  return rates;
+ }
+ static String factor(int n){return "×"+java.math.BigDecimal.valueOf(n,2).stripTrailingZeros().toPlainString();}
+ void typeChart(Document d,String topic)throws JSONException{
+  Element h=d.selectFirst("h1");
+  if(h==null||!norm(h.ownText()).equals(norm(topic))||!norm(d.title()).startsWith(norm(topic)))return;
+  for(Element title:d.select("h2,h3")){
+   if(!norm(title.text()).matches("타입상성|속성상성"))continue;
+   Element line=title.nextElementSibling();
+   Map<String,Integer> weak=multipliers(line,"약점");
+   if(weak.isEmpty()||weak.size()>6)continue;
+   Map<String,Integer> resist=multipliers(line.nextElementSibling(),"내성");
+   if(!Collections.disjoint(weak.keySet(),resist.keySet()))return;
+   int max=Collections.max(weak.values());
+   JSONArray chart=new JSONArray(),best=new JSONArray();
+   for(String k:weak.keySet()){
+    chart.put(new JSONArray().put(k).put(factor(weak.get(k))));
+    if(weak.get(k)==max)best.put(k);
+   }
+   JSONObject result=new JSONObject().put("chart",chart).put("best",best).put("multiplier",factor(max)).put("image",portrait(d,topic));
+   if(!resist.isEmpty()){
+    int min=Collections.min(resist.values());
+    List<String> avoid=new ArrayList<>();
+    for(String k:resist.keySet())if(resist.get(k)==min)avoid.add(k);
+    if(avoid.size()<=3)result.put("avoid",String.join(" · ",avoid)+" "+factor(min));
+   }
+   guide=result;
+   return;
+  }
+ }
+ static String targetPart(Document d,String topic,String element){
+  for(Element t:d.select("table")){
+   if(!norm(t.select("caption").text()).equals(norm(topic+"의 부위별 육질")))continue;
+   Element header=t.selectFirst("thead tr");
+   if(header==null||header.childrenSize()==0||!header.child(0).text().equals("부위"))continue;
+   int col=-1;
+   for(int i=1;i<header.childrenSize();i++)if(header.child(i).text().equals(element))col=i;
+   if(col<0)continue;
+   int max=0;
+   Set<String> names=new LinkedHashSet<>();
+   for(Element row:t.select("tbody tr")){
+    if(row.childrenSize()!=header.childrenSize())return "";
+    String name=row.child(0).text(),value=row.child(col).text();
+    if(value.matches("[-—–]"))continue;
+    if(!value.matches("[0-9]{1,3}"))return "";
+    int n=Integer.parseInt(value);
+    if(n>max){max=n;names.clear();}
+    if(n==max&&name.matches("[가-힣 ]{1,10}")&&!name.contains("명칭 없음"))names.add(name);
+   }
+   if(max>0&&!names.isEmpty()&&names.size()<=2)return String.join(" · ",names)+" ("+element+" 육질 "+max+")";
+  }
+  return "";
+ }
  void details(Document d,String q,String topic)throws Exception{
   String key=norm(topic);
   if(key.length()<2||!norm(d.title()).contains(key))return;
@@ -2233,6 +2298,7 @@ final class Evidence {
     }
     if(chart.length()!=head.childrenSize()||max==0)continue;
     guide=new JSONObject().put("chart",chart).put("best",best).put("image",portrait(d,topic));
+    if(best.length()==1)guide.put("part",targetPart(d,topic,best.getString(0)));
     return;
    }
    return;

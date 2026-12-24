@@ -150,6 +150,19 @@ final class Followup {
   if(!Visuals.usable(image))return null;
   return new JSONObject().put("cover",image).put("url",d.location()).put("game",game);
  }
+ // The local title must lead the source metadata. Never send keywords to search.
+ static Element localizedHome(Document hits,String game,String keywords)throws Exception{
+  if(keywords.isEmpty()||keywords.length()>2000)return null;
+  String[] tokens=keywords.split(",");
+  if(tokens.length==0||!norm(tokens[0]).equals(norm(game)))return null;
+  Element first=hits.selectFirst(".result:not(.result--ad) a.result__a");
+  if(first==null||!first.text().matches("[a-zA-Z0-9 ]{5,50}"))return null;
+  String title=norm(first.text()),url=Research.destination(first);
+  if(!Web.safe(url)||!Web.host(url).matches("(www\\.)?"+Pattern.quote(title)+"\\.[a-z]{2,8}"))return null;
+  if(!title.replaceAll("\\D","").equals(game.replaceAll("\\D","")))return null;
+  for(String token:tokens)if(norm(token).equals(title))return first;
+  return null;
+ }
  // Only the leading organic hit can supply a homepage. A localized title
  // needs a second site's exact heading and the original name in its snippet.
  static Element homeHit(Document hits,String game)throws Exception{
@@ -202,6 +215,7 @@ final class Followup {
    }
    if(result==null&&!Thread.currentThread().isInterrupted()){
     Element home=homeHit(hits,game);
+    if(home==null)home=localizedHome(hits,game,p.coverKeywords);
     if(home!=null){
      String url=Research.destination(home);
      Document site=Web.doc(url);

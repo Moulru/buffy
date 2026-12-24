@@ -39,7 +39,7 @@ class Research {
  }
  static class Page {
   String label,url,context="",note="";
-  String artworkPage="",artTitle="",weaponIndex="";
+  String coverKeywords="",artworkPage="",artTitle="",weaponIndex="";
   String itemDescription="";
   List<String> catalogs=new ArrayList<>();
   List<String> materialPages=new ArrayList<>();
@@ -117,6 +117,12 @@ class Research {
   }
   if(Evidence.fullGrowth(q)){
    try{p.facts.progression(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+  }
+  if(Evidence.affinity(q)){
+   if(Evidence.sequel(d.title(),game)||(!linked&&!belongs(d,game)))return p;
+   p.coverKeywords=d.select("meta[name=keywords]").attr("content");
+   try{p.facts.typeChart(d,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
   if(Evidence.attachment(q)){
@@ -745,7 +751,7 @@ class Research {
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
    // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
-   CompletionService<Page> ready=(Evidence.focusedArticle(q)||Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
+   CompletionService<Page> ready=(Evidence.affinity(q)||Evidence.focusedArticle(q)||Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;
    for(Callable<Page> read:reads)pending.add(ready==null?readers.submit(read):ready.submit(read));
    for(Future<Page> f:pending){
     try{

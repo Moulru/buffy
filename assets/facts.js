@@ -245,12 +245,13 @@ function showFacts(c){
    const dense=!weak&&data.length>6
    const label=weak?'약점 속성':g.category+' 재료'
    $('tag').innerHTML=I(weak?'swords':'layers')+label
-   $('title').textContent=c.subject
-   $('desc').textContent=weak?'가장 효과적인 속성　'+g.best.join(' · '):label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
-   const feature=weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
+   $('title').textContent=weak?c.subject+'　·　'+g.best.join(' · ')+(g.multiplier?' '+g.multiplier:' 속성'):c.subject
+   const tip=g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
+   $('desc').textContent=weak?tip:label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
+   const feature=g.multiplier?'<div class="bestStat">공격 타입별 피해 배율</div>':weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
    el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+picture(g.image)+'<div>'+feature+
     '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
-    '<small>출처　'+esc(c.label)+(weak?'　·　원문 별점 기준':'　·　'+esc(label)+' 기준')+'</small></div></section>'
+    '<small>출처　'+esc(c.label)+(weak?(g.multiplier?'　·　타입별 피해 배율':'　·　원문 별점 기준'):'　·　'+esc(label)+' 기준')+'</small></div></section>'
    const img=el.querySelector('img')
    if(img)img.onerror=()=>img.remove()
    showDetail(c)

@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const matchup=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
+ if(title&&matchup&&!follow&&safe(matchup[1])){
+  const phrase=matchup[1].trim()
+  return think(promptFor('Extract the exact enemy name. Remove only Korean object particles.',phrase),20,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
+   submit(target+' 약점 속성','boss',target)
+  })
+ }
  const attachment=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|흰)(?:색)? *탄창)(?:을|를)? *(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/)
  if(title&&attachment&&!follow&&safe(attachment[1])){
   const phrase=attachment[1].trim(),tier=attachment[2].match(/^(보라|흰|파랑)/)?.[1]||'대용량'
