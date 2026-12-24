@@ -49,7 +49,7 @@ const patterns=[
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
  [/(?:잡으면|처치하면|잡고)[가-힣]{1,8}(?:얼마|몇)|(?:체력|피통|HP)(?:이|은)?(?:얼마야|얼마지|얼마나돼|몇이야|몇이지|몇조|몇억)/,'보스 정보'],
  [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
- [/(막히면|가드|발동|발생).*프레임/,'프레임'],
+ [/((?:막고|막으면|가드후|가드하면)[0-9]+(?:프레임|[fF])|(?:막히면|가드|발동|발생).*프레임)/,'프레임'],
  [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장|갈수)|입장(?:레벨|명성)/,'입장 레벨'],
  [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
  [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
@@ -341,6 +341,15 @@ function turn(q,spoken){
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['그 '+name,'혹시 '+name,name+'은',name+'는',name+'을',name+'를'].includes(phrase)?name:phrase
    submit(subject+(food?' '+food[2]+' 음식 회복량':' 배치 조건'),'guide',subject)
+  })
+ }
+ const punish=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(?:막고|막으면|가드 *후|가드하면) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:으로 *)?(?:딜캐|확정 *반격|반격|퍼니시)/)
+ if(title&&spoken&&!follow&&punish){
+  const phrase=punish[1]+' '+punish[2].trim()
+  return think(promptFor('Copy the two Korean game labels verbatim. Return only the input text.',phrase),20,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.includes(' ')&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
+   submit(target+' '+punish[3]+'F 반격 가드 프레임','guide',target)
   })
  }
  const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)

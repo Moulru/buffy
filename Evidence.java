@@ -1709,6 +1709,63 @@ final class Evidence {
   for(String n:names)if(Pattern.compile("(?i)(?<![가-힣a-z0-9])"+Pattern.quote(n)+"(?![가-힣a-z0-9])").matcher(title).find())return n;
   return "";
  }
+ static String profileName(Document d,String game,String topic){
+  String name=owner(topic),full=d.title().split(" [-|–] ")[0];
+  if(!full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||
+    !norm(d.body().text()).contains(norm(game))||!norm(d.body().text()).contains(norm(ability(topic))))return "";
+  for(Element cell:d.select("td,th")){
+   String line=cell.text();
+   if(!line.startsWith(full+" ")||line.length()>90)continue;
+   Matcher m=Pattern.compile("[|] *([A-Za-z]{2,18})(?: [A-Za-z]{2,20})?$").matcher(line);
+   if(m.find())return m.group(1);
+  }
+  return "";
+ }
+ void punishWindow(String q)throws JSONException{
+  Matcher speed=Pattern.compile(" ([1-9][0-9]?)F 반격 가드 프레임$").matcher(q);
+  if(guide==null||!speed.find())return;
+  Matcher block=Pattern.compile("가드 ([+-]?[0-9]{1,3})F$").matcher(guide.getString("headline"));
+  if(!block.find()){guide=null;return;}
+  int window=Math.max(0,-Integer.parseInt(block.group(1))),attack=Integer.parseInt(speed.group(1));
+  guide.put("window",window).put("startup",attack);
+ }
+ void stateGuards(Document d,String topic)throws JSONException{
+  if(guide==null||!guide.has("startup"))return;
+  String move=norm(ability(topic));
+  Map<String,String> values=new LinkedHashMap<>();
+  for(Element p:d.select("li p")){
+   Matcher tag=Pattern.compile("(.+?) *[(]([가-힣 ]{1,12}상태)[)]").matcher(p.text());
+   if(!tag.matches()||!norm(tag.group(1)).equals(move))continue;
+   Element row=p.closest("li"),button=row.selectFirst("img[src*=buttons][alt]");
+   if(button==null||!command(button.parent()).equals(guide.getString("buttons")))continue;
+   String state=tag.group(2),value=stat(row,"가드");
+   if(value.isEmpty()||values.containsKey(state)&&!values.get(state).equals(value))return;
+   values.put(state,value);
+  }
+  if(values.size()!=1)return;
+  Map.Entry<String,String> variant=values.entrySet().iterator().next();
+  int loss=-Integer.parseInt(variant.getValue());
+  if(loss!=guide.getInt("window"))
+   guide.getJSONArray("frameRows").put(pair(variant.getKey(),variant.getValue()+"F · "+guide.getInt("startup")+"F "+(loss>=guide.getInt("startup")?"가능":"불가")));
+ }
+ // Duplicate stance entries must agree on input, startup and block disadvantage.
+ boolean singleFrame(Document d,String move,String fighter,boolean block)throws JSONException{
+  String keys="",speed="",guard="";
+  for(Element label:d.select("li p")){
+   if(!norm(label.text()).equals(norm(move)))continue;
+   Element row=label.closest("li"),button=row.selectFirst("img[src*=buttons][alt]");
+   String s=stat(row,"시작"),g=stat(row,"가드"),k=button==null?"":command(button.parent());
+   if(!s.matches("[1-9][0-9]{0,2}")||g.isEmpty()||k.isEmpty())return true;
+   if(!keys.isEmpty()&&(!keys.equals(k)||!speed.equals(s)||!guard.equals(g)))return true;
+   keys=k;speed=s;guard=g;
+  }
+  if(keys.isEmpty())return false;
+  String image="";
+  for(Element img:d.select("a[href] img[alt]"))if(img.attr("alt").equalsIgnoreCase(fighter)){image=img.absUrl("src");break;}
+  JSONArray rows=new JSONArray().put(pair("상대 기술 발동",speed+"F")).put(pair("가드 시 불리·유리",guard+"F"));
+  framePanel(rows,block?"가드 "+guard+"F":"발동 "+speed+"F",image,keys);
+  return true;
+ }
  void frameGuide(Document d,String game,String topic,String q,Set<String> names)throws JSONException{
   if(!Research.belongs(d,game)||sequel(d.title(),game)||!d.title().contains("프레임"))return;
   String fighter=fighterIn(d.title(),names);
@@ -1719,14 +1776,16 @@ final class Evidence {
    Element link=card.selectFirst("a[href]");
    if(link==null||!norm(link.text()).equals(key))continue;
    String start=stat(card,"발생"),guard=stat(card,"가드"),hit=stat(card,"히트"),damage=stat(card,"데미지");
+   if(hit.isEmpty()&&card.select("span,li,b").stream().anyMatch(el->el.ownText().equals("히트")&&el.nextElementSibling()!=null&&el.nextElementSibling().text().equals("D")))hit="다운";
    if(!start.matches("[1-9][0-9]*")||guard.isEmpty()||hit.isEmpty())continue;
-   JSONArray rows=new JSONArray().put(pair("발동",start+"F")).put(pair("가드",guard+"F")).put(pair("히트",hit+"F"));
+   JSONArray rows=new JSONArray().put(pair("발동",start+"F")).put(pair("가드",guard+"F")).put(pair("히트",hit.equals("다운")?hit:hit+"F"));
    if(!damage.isEmpty())rows.put(pair("피해",damage));
    Element img=card.selectFirst("img[src]");
    String buttons=command(link.nextElementSibling());
    framePanel(rows,block?"가드 "+guard+"F":"발동 "+start+"F",img==null?"":img.absUrl("src"),buttons);
    return;
   }
+  if(singleFrame(d,move,fighter,block))return;
   SortedMap<Integer,String> guards=new TreeMap<>(),inputs=new TreeMap<>();String start="";
   for(Element label:d.select("li p")){
    Matcher stage=Pattern.compile(Pattern.quote(norm(move))+"([1-6])").matcher(norm(label.text()));

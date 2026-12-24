@@ -37,6 +37,12 @@ function showFacts(c){
    $('title').textContent=c.subject+'　·　'+g.headline
    const keys=g.buttons?g.buttons.split(' ').map(k=>'<kbd>'+esc(k)+'</kbd>').join(' ')+'　':''
    $('desc').innerHTML=keys+'공격자 기준　·　+ 유리　/　− 불리'
+   if(g.startup){
+    const margin=g.window-g.startup
+    $('tag').innerHTML=I('swords')+'가드 후 반격'
+    $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+g.startup+'F '+(margin>=0?'반격 가능':'반격 불가')
+    $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　'+(margin===0?'여유 없음':Math.abs(margin)+'F '+(margin>0?'여유':'부족'))+'　·　사거리 내 즉시 반격 기준'
+   }
    const rows=g.frameRows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b class="'+(v.startsWith('-')?'minus':v.startsWith('+')?'plus':'')+'">'+esc(v)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide frames">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
