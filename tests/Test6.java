@@ -6,8 +6,9 @@ class Test6{
    Research.Page p=Research.query(a[0],a[1],a[2],"");
    System.out.println(p==null?"null":p.result());
    if(p!=null&&a.length>3&&a[a.length-1].equals("--details")){
-    JSONObject extra=Followup.load(p,a[0],a[2]);
+    JSONObject extra=null;try{extra=Followup.details(p,a[0],a[2]);}catch(Exception ignored){}
     System.out.println(extra==null?"null":extra);
+    System.out.println(Followup.cover(p,a[0]));
    }
   }finally{System.exit(0);}
  }

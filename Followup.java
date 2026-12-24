@@ -5,7 +5,7 @@ import org.json.*;
 import org.jsoup.nodes.*;
 import static app.sidekick.guide.Visuals.norm;
 
-// Follow only links observed during the primary lookup. Never send the conversation.
+// Follow-up guides use source links. Cover discovery sends only the game title.
 final class Followup {
  static String weaponIndex(Document d){
   for(Element a:d.select("a[href]")){
@@ -109,7 +109,7 @@ final class Followup {
   return null;
  }
  static void findArtwork(Research.Page p,Document d,String game){
-  if(!p.facts.guide.optString("image").isEmpty()||norm(game).length()<2)return;
+  if(norm(game).length()<2)return;
   for(Element a:d.select("a[title][href]")){
    if(!norm(a.attr("title")).equals(norm(game)))continue;
    String url=a.absUrl("href");
@@ -120,22 +120,50 @@ final class Followup {
  }
  static JSONObject artwork(Document d,String game,String host)throws JSONException{
   if(!Web.host(d.location()).equals(host)||!norm(d.title().split(" [-|–] ")[0]).equals(norm(game)))return null;
+  // Prefer the wide cover immediately above publisher metadata to a social icon.
   String image=d.select("meta[property=og:image]").attr("abs:content");
+  for(Element row:d.select("tr")){
+   if(row.childrenSize()<2||!norm(row.child(0).text()).matches("개발|개발사|developer|developers"))continue;
+   Element before=row.previousElementSibling();
+   if(before==null||before.childrenSize()!=1||before.select("img[src]").size()!=1)continue;
+   Element img=before.selectFirst("img[src]");
+   if(!img.attr("width").equals("100%")||!Visuals.usable(img.absUrl("src")))continue;
+   if(norm(img.attr("alt")).matches(".*(아이콘|로고|icon|logo).*"))continue;
+   if(img.attr("style").contains("pixelated")&&Visuals.usable(image))break;
+   image=img.absUrl("src");break;
+  }
   if(!Visuals.usable(image))return null;
-  return new JSONObject().put("cover",image).put("url",d.location());
+  return new JSONObject().put("cover",image).put("url",d.location()).put("game",game);
  }
- private static volatile JSONObject lastCover;
- static JSONObject load(Research.Page p,String game,String topic)throws Exception{
-  return load(p,game,topic,true);
+ private static volatile CoverEntry lastCover;
+ static final class CoverEntry {
+  final String game;
+  final JSONObject data;
+  final long until;
+  CoverEntry(String game,JSONObject data){
+   this.game=game;this.data=data;until=System.nanoTime()+(data==null?120L:1800L)*1000000000L;
+  }
  }
- static JSONObject load(Research.Page p,String game,String topic,boolean images)throws Exception{
-  JSONObject info=details(p,game,topic);
-  if(info!=null||!images||p.artworkPage.isEmpty()||Thread.currentThread().isInterrupted())return info;
-  JSONObject known=lastCover;
-  if(known!=null&&p.artworkPage.equals(known.optString("url")))return known;
-  JSONObject cover=artwork(Web.doc(p.artworkPage),game,p.label);
-  if(cover!=null)lastCover=cover;
-  return cover;
+ static JSONObject cover(Research.Page p,String game){
+  if(game.length()>60||norm(game).length()<2||Thread.currentThread().isInterrupted())return null;
+  CoverEntry known=lastCover;
+  if(known!=null&&known.game.equals(game)&&System.nanoTime()<known.until)return known.data;
+  JSONObject result=null;
+  try{
+   if(!p.artworkPage.isEmpty())result=artwork(Web.doc(p.artworkPage),game,p.label);
+  }catch(Exception ignored){}
+  if(result==null&&!Thread.currentThread().isInterrupted())try{
+   Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game));
+   for(Element link:hits.select("a.result__a")){
+    if(!norm(link.text().split(" [-|–] ")[0]).equals(norm(game)))continue;
+    String url=Research.destination(link),host=Web.host(url);
+    if(!Web.safe(url)||!host.contains("wiki")||url.equals(p.artworkPage))continue;
+    result=artwork(Web.doc(url),game,host);
+    break;
+   }
+  }catch(Exception ignored){}
+  if(!Thread.currentThread().isInterrupted())lastCover=new CoverEntry(game,result);
+  return result;
  }
  static JSONObject details(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;

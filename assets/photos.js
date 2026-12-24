@@ -4,7 +4,7 @@ function photoURL(url){
   return u.protocol==='https:'&&!u.username&&!u.password&&!u.port
  }catch(e){return false}
 }
-// Reuse decoded artwork. No image search or extra download for an illustrated answer.
+// Only verified game covers may paint the banner.
 let lastGameArt=null
 function syncArtwork(){
  const on=localStorage.images5!=='off'
@@ -12,53 +12,55 @@ function syncArtwork(){
  if(window.Device&&typeof Device.artwork==='function')Device.artwork(on)
 }
 syncArtwork()
-function paintHeader(c,img,cover){
+function paintHeader(c,img,url){
  const hero=$('hero')
- if(!c||hero._card!==c||localStorage.images5==='off'||!c.facts?.guide||img.naturalWidth<96||img.naturalHeight<80)return
+ if(!c||hero._card!==c||localStorage.images5==='off'||c.cover?.cover!==url||img.naturalWidth<160||img.naturalHeight<80)return
  const layer=document.createElement('canvas')
  layer.className='backdrop';layer.setAttribute('aria-hidden','true')
- const offset=cover ? .53 : .37
+ const offset=.45
  layer.width=640;layer.height=200
  const w=Math.min(img.naturalWidth,img.naturalHeight*3.2),h=Math.min(img.naturalHeight,w/3.2)
  layer.getContext('2d').drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)*offset,w,h,0,0,640,200)
  hero.querySelector('.backdrop')?.remove()
  hero.prepend(layer)
- if(cover)lastGameArt={game:names[c.g],layer}
+ lastGameArt={game:names[c.g],url,layer}
+}
+function addCover(n,art){
+ if(n+1!==seq||!current?.rows||current.busy||current.g!==game||localStorage.images5==='off'||art?.game!==names[game])return
+ if(!photoURL(art.cover)||!photoURL(art.url))return
+ current.cover=art
+ gameArt(current)
+ persist()
 }
 function gameArt(c){
- if(!c?.facts?.guide||localStorage.images5==='off')return
- if(lastGameArt&&lastGameArt.game===names[c.g])return $('hero').prepend(lastGameArt.layer)
- if(!photoURL(c.detail?.cover)||!photoURL(c.detail.url))return
+ if(!c?.rows||localStorage.images5==='off')return
+ const title=names[c.g]
+ const body=[c.facts?.guide?.image,c.detail?.foodImage,...(c.photos||[]).map(p=>p[0])].filter(Boolean)
+ const duplicate=url=>body.some(src=>src.split(/[?#]/)[0]===url.split(/[?#]/)[0])
+ if(lastGameArt&&lastGameArt.game===title&&!duplicate(lastGameArt.url))return $('hero').prepend(lastGameArt.layer)
+ const art=c.cover
+ if(!art||art.game!==title||!photoURL(art.cover)||!photoURL(art.url)||duplicate(art.cover))return
  const img=new Image()
  img.referrerPolicy='no-referrer';img.decoding='async';img.fetchPriority='low'
- img.onload=()=>paintHeader(c,img,true)
- img.src=c.detail.cover
+ img.onload=()=>paintHeader(c,img,art.cover)
+ img.src=art.cover
 }
-document.addEventListener('load',e=>{
- const img=e.target
- if(img instanceof HTMLImageElement&&img.matches('#results .fieldGuide > img'))paintHeader($('hero')._card,img,false)
-},true)
 function presentArt(c){
  const hero=$('hero')
- if(c&&hero._card===c&&hero._photos===localStorage.images5&&hero.querySelector('.art')){
-  if(hero.querySelector('.art').naturalWidth){hero.classList.add('illustrated');hero.classList.toggle('subjectArt',hero.querySelector('.art').dataset.role==='대상 이미지');hero.classList.toggle('portrait',hero.querySelector('.art').naturalWidth/hero.querySelector('.art').naturalHeight<1.35)}
-  return
- }
- hero._card=c;hero._photos=localStorage.images5
+ hero._card=c
  hero.querySelector('.backdrop')?.remove()
  gameArt(c)
  showVisual(c)
- hero.querySelectorAll('.art,.photoBadge').forEach(el=>el.remove())
- hero.classList.remove('illustrated','portrait','subjectArt')
- if(localStorage.images5==='off'||c?.facts?.guide)return
+ const panel=$('visual')
+ if(!c?.rows||localStorage.images5==='off'||c.facts?.guide||panel.childElementCount)return
  const pics=[...(c?.photos||[])].sort((a,b)=>Number(digest(b[1]||'')===digest(c.subject||c.q))-Number(digest(a[1]||'')===digest(c.subject||c.q))).filter(p=>photoURL(p[0])&&photoURL(p[2])&&!['서식지·위치 지도','장비 구성'].includes(p[3])).slice(0,5)
  
  if(!pics.length)return
  const img=document.createElement('img')
- img.className='art';img.referrerPolicy='no-referrer';img.alt=''
- const badge=document.createElement('button')
- badge.className='photoBadge';badge.hidden=true;badge.style.display='none'
- hero.prepend(img);hero.appendChild(badge)
+ img.referrerPolicy='no-referrer';img.alt=''
+ const grid=document.createElement('div'),badge=document.createElement('button'),label=document.createElement('strong')
+ grid.className='pictures';grid.dataset.count='1'
+ badge.appendChild(img);grid.appendChild(badge);panel.append(label,grid)
  function load(){
   if(!img.isConnected||!pics.length)return
   img.src=pics[0][0]
@@ -66,12 +68,11 @@ function presentArt(c){
  img.onerror=()=>{if(!img.isConnected)return;pics.shift();load()}
  img.onload=()=>{
   if(!img.isConnected)return
-  const [url,caption]=pics[0]
+  const [,caption]=pics[0]
   if(img.naturalWidth<=64&&img.naturalHeight<=64)img.style.imageRendering="pixelated"
-  const portrait=img.naturalWidth/img.naturalHeight<1.35
-  hero.classList.add('illustrated');hero.classList.toggle('portrait',portrait)
-  img.dataset.role=pics[0][3];hero.classList.toggle('subjectArt',pics[0][3]==='대상 이미지');img.alt=caption;badge.hidden=false;badge.style.display='flex'
-  badge.innerHTML=I('search')+esc(pics[0][3]||'이미지 보기')
+  img.alt=caption||''
+  label.textContent=pics[0][3]||'대상 이미지'
+  document.querySelector('main').classList.add('visual')
   badge.onclick=()=>gallery(pics.slice(),0)
  }
  load()

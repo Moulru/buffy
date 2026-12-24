@@ -43,10 +43,14 @@ with sync_playwright() as p:
    E('v=>receive(...v)',[num,page])
    print('receive_seconds',round(time.monotonic()-start,2))
    extra=json.loads(proc.stdout.readline() or 'null')
-   proc.wait()
    if extra:
     print('detail_seconds',round(time.monotonic()-start,2),extra)
     E('v=>addDetail(...v)',[num,extra])
+   art=json.loads(proc.stdout.readline() or 'null')
+   proc.wait()
+   if art:
+    print('cover_seconds',round(time.monotonic()-start,2),art['url'])
+    E('v=>addCover(...v)',[num,art])
  t.wait_for_function('Array.from(document.images).every(i=>i.complete)',timeout=150000);t.wait_for_load_state('networkidle',timeout=150000)
  print('final',E('[names,game,current?.subject,current?.genre,current?.brief,current?.table,routing,!!callback]'))
  print('screen',E('document.body.innerText'))

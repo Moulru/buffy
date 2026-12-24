@@ -266,7 +266,6 @@ function showFacts(c){
 function addDetail(n,extra){
  if(n+1!==seq||!extra||!current?.facts?.guide||current.busy||current.g!==game)return
  current.detail=extra
- if(extra.cover)gameArt(current)
  persist()
  showDetail(current)
 }

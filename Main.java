@@ -139,9 +139,13 @@ public class Main extends Activity {
      JSONObject out=page.result();
      js("receive("+seq+","+out.toString()+")");
      if(seq>0&&visible&&brain.heat()<2)try{
-      JSONObject extra=Followup.load(page,game,subject,artworkEnabled);
+      JSONObject extra=Followup.details(page,game,subject);
       if(extra!=null&&!Thread.currentThread().isInterrupted())js("addDetail("+seq+","+extra.toString()+")");
      }catch(Exception ignored){}
+     if(seq>0&&visible&&artworkEnabled&&brain.heat()<2&&!Thread.currentThread().isInterrupted()){
+      JSONObject art=Followup.cover(page,game);
+      if(art!=null&&visible&&artworkEnabled&&!Thread.currentThread().isInterrupted())js("addCover("+seq+","+art.toString()+")");
+     }
     }catch(Exception|LinkageError e){js("receive("+seq+",null)");}
    });
   }
