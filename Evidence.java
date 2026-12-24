@@ -715,6 +715,31 @@ final class Evidence {
   JSONArray rows=new JSONArray();
   String note,label;
   if(q.endsWith(" 룬 순서")){
+   if(norm(d.select("h1").text()).equals(norm(topic))){
+    for(Element section:d.select("section")){
+     if(!section.select("h2,h3").text().matches("룬어 제작|룬워드 제작")||!section.text().contains("순서대로"))continue;
+     List<Element> steps=section.select("ol > li");
+     if(steps.size()<2||steps.size()>6||section.select("ol").size()!=1)return;
+     String equipment="",slots="";
+     for(Element key:section.select("dt")){
+      Element value=key.nextElementSibling();
+      if(value==null||!value.tagName().equals("dd"))continue;
+      if(norm(key.text()).matches("베이스종류|장비종류"))equipment=value.text();
+      if(norm(key.text()).matches("필요홈|필요소켓"))slots=norm(value.text());
+     }
+     if(!slots.matches(steps.size()+"(?:홈|소켓)")||!equipment.matches("[가-힣 ·,/]{1,24}"))return;
+     JSONArray sequence=new JSONArray();
+     for(Element step:steps){
+      String name=step.select("strong").text();
+      if(!step.select("span").text().equals(String.valueOf(sequence.length()+1))||!name.matches("[가-힣]{1,10}"))return;
+      sequence.put(name.endsWith("룬")?name:name+" 룬");
+     }
+     String quality=section.text().contains("일반(회색) 홈 아이템")?"일반(회색) ":"";
+     rows.put(pair("베이스",quality+equipment)).put(pair("필요한 홈",steps.size()+"개"));
+     guide=new JSONObject().put("catalog",rows).put("runes",sequence).put("label","룬 조합").put("note","왼쪽부터 순서대로 장착");
+     return;
+    }
+   }
    String order="",base="";int sockets=0;
    Pattern parts=Pattern.compile("([①-⑨])\\s*([가-힣]{1,10}룬)");
    for(Element p:d.select("p,li")){
@@ -916,6 +941,21 @@ final class Evidence {
  static boolean combo(String q){return q.endsWith(" 진화 조합");}
  static boolean unlockRule(String q){return q.endsWith(" 해금 조건")&&!milestone.matcher(q).find();}
  static boolean discovery(String q){return combo(q)||unlockRule(q);}
+ static String weaponLevel(Document d,String level){
+  if(!norm(level).equals("최대레벨"))return level;
+  int max=0;
+  for(Element t:d.select("table")){
+   List<Element> rows=t.select("tr");
+   if(rows.size()<3||rows.size()>51||!norm(rows.get(0).text()).equals("레벨내용"))continue;
+   if(max>0)return level;
+   for(int i=1;i<rows.size();i++){
+    Element row=rows.get(i);
+    if(row.childrenSize()!=2||!norm(row.child(0).text()).equals("lv"+i))return level;
+   }
+   max=rows.size()-1;
+  }
+  return max>0?"최대 레벨 ("+max+")":level;
+ }
  void discoveryGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=norm(d.title()),slug=norm(game);
   if(!title.contains(slug)||title.matches(".*"+Pattern.quote(slug)+"[0-9].*"))return;
@@ -935,7 +975,7 @@ final class Evidence {
      }
      steps.put(pair(name,image));
     }
-    guide=new JSONObject().put("combination",steps).put("level",m.group(1)).put("action",m.group(3)+" 열기").put("exception",extra);
+    guide=new JSONObject().put("combination",steps).put("level",weaponLevel(d,m.group(1))).put("action",m.group(3)+" 열기").put("exception",extra);
     return;
    }
   }else{

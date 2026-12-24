@@ -91,6 +91,17 @@ class Research {
   for(String w:q.split("\\s+"))if(norm(w).length()>1&&line.contains(norm(w)))count++;
   return count;
  }
+ static String weaponLink(Document index,String topic){
+  String target="";
+  for(Element a:index.select("a[href]")){
+   String url=a.absUrl("href");
+   if(!Web.safe(url)||!Web.host(url).equals(Web.host(index.location())))continue;
+   if(!norm(a.text()).equals(norm(topic))&&!norm(a.select("img[alt]").attr("alt")).equals(norm(topic)))continue;
+   if(!target.isEmpty()&&!target.equals(url))return "";
+   target=url;
+  }
+  return target;
+ }
  static Page article(Document d,String game,String topic,String q,boolean linked){
   Page p=new Page(d.location());String key=norm(topic);
   if((sequence(q)||Evidence.metric(q))&&!linked){
@@ -175,6 +186,15 @@ class Research {
    return p;
   }
   if(Evidence.discovery(q)){
+   if(Evidence.combo(q)&&norm(d.title()).startsWith(norm(game)+"무기목록")){
+    String target=weaponLink(d,topic);
+    if(target.isEmpty())return p;
+    try{
+     Document entry=Web.doc(target);
+     if(!Web.host(entry.location()).equals(p.label))return p;
+     d=entry;p=new Page(d.location());
+    }catch(Exception ignored){return p;}
+   }
    try{p.facts.discoveryGuide(d,game,topic,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null&&!p.facts.guide.has("itemArt")){p.add(topic,q,d.location());p.score=300;}
    return p;
@@ -380,7 +400,7 @@ class Research {
   }
   if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
   if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
-  if(Evidence.combo(q))alt=topic+" 진화 조건";
+  if(Evidence.combo(q))alt="무기 목록";
   if(Evidence.unlockRule(q))alt=topic+" 잠금 해제";
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.budget(q)){terms="천장 "+topic;alt=topic+" 픽업 천장";}
@@ -426,6 +446,8 @@ class Research {
   if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
    try{
     Page retry=webResults(game,q,topic,alt);
+    if(Evidence.combo(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())
+     return webResults(game,q,topic,topic+" 진화 조건");
     if(first==null||retry.facts.guide!=null||retry.score>first.score||first.rows.isEmpty())return retry;
    }catch(java.io.IOException ignored){}
   }
@@ -638,6 +660,7 @@ class Research {
    }
    if(Evidence.equipment(q))return name.matches(".*(공략|효과).*")?0:1;
    if(Evidence.discovery(q)){
+    if(Evidence.combo(q)&&name.startsWith(norm(game)+"무기목록"))return -1;
     if(name.contains(norm(topic))||name.matches(".*(목록|도감).*"))return 0;
     String stem=topic.contains(" ")?topic.substring(0,topic.lastIndexOf(' ')):topic;
     return norm(r[0]+" "+r[1]).contains(norm(stem))?1:2;

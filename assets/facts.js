@@ -145,6 +145,15 @@ function showFacts(c){
    el.innerHTML='<section class="fieldList pity">'+row('최고 등급 확정','최대 '+g.pity+'회')+row('최고 등급이 나왔을 때 픽업 확률',g.rate+'%')+(g.rate<100?row('픽업 확정까지',g.pity+'회 + '+g.pity+'회 = 최대 '+g.worst+'회'):'')+(g.tip?row(g.rate<100?'보장 조건':'누적 횟수',g.tip):'')+'<small>출처　'+esc(c.label)+'　·　공략 기준 · 최신 공지 미확인</small></section>'
    return true
   }
+  if(g.runes&&g.catalog){
+   $('tag').innerHTML=I('layers')+'룬 삽입 순서'
+   $('title').textContent=c.subject
+   $('desc').textContent=g.note
+   const steps=g.runes.map((name,i)=>'<div><span>'+String(i+1).padStart(2,'0')+'</span><strong>'+esc(name)+'</strong></div>').join('<em>→</em>')
+   const base=g.catalog.map(([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')
+   el.innerHTML='<section class="discovery"><div class="chain sockets">'+steps+'</div><div class="fieldGuide"><div class="fieldList">'+base+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></div></section>'
+   return true
+  }
   if(g.catalog){
    $('tag').innerHTML=I('layers')+(g.label||(g.weapon?'무기 정보':'제작 재료'))
    $('title').textContent=c.subject

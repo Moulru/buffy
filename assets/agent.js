@@ -58,10 +58,10 @@ const patterns=[
  [/수확|며칠.*자라/,'성장 기간'],
  [/(에너지|마나|기력)(얼마|몇|소모|필요|비용)/,'소모량'],
  [/몇칸|누구한테|누구에게/,"조건"],
- [/진화.*조합|조합.*진화|해금조건|잠금해제/,"조건"],
+ [/(?:진화|업그레이드|강화).*(?:조합|합쳐|합치)|조합.*진화|해금조건|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
- [/룬순서|룬넣는순서|진화.*사탕/,"조건"],
+ [/룬(?:을)?(?:뭐부터|어떤순|순서|넣는순서)|진화.*사탕/,"조건"],
  [/(?:재장전|장전)(?:시간|몇초)/,'재장전 시간'],
  [/탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
@@ -199,6 +199,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)
+ const combine=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
+ if(title&&!follow&&(socketOrder||combine)){
+  const phrase=(socketOrder||combine)[1].trim()
+  if(safe(phrase))return think(promptFor('Copy only the item name exactly, without a trailing object particle.',phrase),16,raw=>{
+   const name=raw.trim()
+   const item=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
+   submit(item+(socketOrder?' 룬 순서':' 진화 조합'),'guide',item)
+  })
+ }
  const growth=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:끝까지|전부|다|최대로) *(?:키우려면|키울 때)? *)?(승급|돌파)(?:하려면|하는데|할 때)? *(?:재료|소재) *(?:가|를)? *(?:얼마|몇|전부|총)/)
  if(title&&growth&&!follow&&safe(growth[1])){
   const phrase=growth[1].trim()
