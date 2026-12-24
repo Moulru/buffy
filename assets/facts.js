@@ -51,6 +51,16 @@ function showFacts(c){
    el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
    return true
   }
+  if(g.guaranteed){
+   const fmt=n=>n.toLocaleString('ko-KR'),count=g.guaranteed,cost=count*g.unit
+   $('tag').innerHTML=I('layers')+'한정 캐릭터　/　픽업 확정'
+   $('title').textContent='반천장 실패 후　'+g.currency+' 최대 '+fmt(cost)+'개'
+   $('desc').textContent='실패 직후부터 최대 '+count+'회　·　보유 티켓과 무료 뽑기 제외'
+   const bars=[['처음부터',2],['실패 후',1]].map(([label,x])=>'<div><b>'+label+'</b><span><i style="width:'+x*50+'%"></i></span><strong>'+fmt(cost*x)+'개</strong></div>').join('')
+   const rows=[['1회 비용',fmt(g.unit)+'개'],['처음부터 보장까지',count*2+'회 이내'],['실패 후 남은 횟수',count+'회 이내']].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide odds budget guarantee"><div class="rateBars">'+bars+'</div><div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+   return true
+  }
   if(g.pulls&&g.unit){
    const fmt=n=>n.toLocaleString('ko-KR')
    $('tag').innerHTML=I('layers')+'픽업 천장'

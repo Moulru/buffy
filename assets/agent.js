@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const guarantee=q.trim().match(/^(?:이번 *)?(?:한정|픽업) *캐릭터 *(?:반천장|반반|픽뚫|50\/50) *(?:에서 *)?(?:지면|졌으면|졌는데|실패하면|나면|하면|났는데) +([가-힣A-Za-z]{2,8}(?: +[가-힣A-Za-z]{1,6})?) +(?:최대 *|총 *)?(?:몇 *개|얼마)/)
+ if(title&&!follow&&guarantee&&safe(guarantee[1])){
+  const phrase=guarantee[1].replace(/ +(최대|총)$/,'')
+  return think(promptFor('Copy the currency name exactly, preserving spaces. Omit Korean particles.',phrase),20,raw=>{
+   const name=raw.trim()
+   const currency=name.length>=2&&safe(name)&&['','는','은','가','이'].some(p=>name+p===phrase)?name:phrase
+   submit('한정 캐릭터 천장 예산','guide',currency)
+  })
+ }
  const matchup=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
  if(title&&matchup&&!follow&&safe(matchup[1])){
   const phrase=matchup[1].trim()

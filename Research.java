@@ -216,7 +216,7 @@ class Research {
    return p;
   }
   if(Evidence.pity(q)){
-   try{p.facts.pityGuide(d,game,q);}catch(JSONException ignored){}
+   try{if(Evidence.guarantee(q))p.facts.guaranteeGuide(d,game,topic);else p.facts.pityGuide(d,game,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
    return p;
   }
@@ -416,6 +416,7 @@ class Research {
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.budget(q)){terms="천장 "+topic;alt=topic+" 픽업 천장";}
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
+  if(Evidence.guarantee(q)){terms="천장";alt=topic+" 천장";}
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
   if(Evidence.placement(q)||Evidence.food(q)){terms=topic;alt=topic+(Evidence.food(q)?" 레시피":" 건설 조건");}

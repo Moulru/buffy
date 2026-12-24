@@ -885,7 +885,44 @@ final class Evidence {
   if(Pattern.compile("기간이 지나면 [^.]{1,55}천장 카운트는 초기화됩니다").matcher(text).find())
    guide.put("reset","모집 기간 종료 시");
  }
- static boolean pity(String q){return q.matches("한정 (무기|캐릭터|장비|동료|카드) 천장 확률");}
+ static boolean guarantee(String q){return q.equals("한정 캐릭터 천장 예산");}
+ // Accept a failed first roll only if both the guarantee and the full cost
+ // are supported. Reconcile the one-pull price with the published total.
+ void guaranteeGuide(Document d,String game,String currency)throws JSONException{
+  if(norm(game).length()<2||!norm(d.title()).contains(norm(game))||sequel(d.title(),game)||
+    !d.title().contains("천장")||!currency.matches("[가-힣A-Za-z]{2,8}(?: [가-힣A-Za-z]{1,6})?"))return;
+  String token=Pattern.quote(currency),num="([1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|[1-9][0-9]{0,6})";
+  String count="([1-9][0-9]{0,2}) *회";
+  Pattern price=Pattern.compile("(?:한 번에|(?<![0-9])1회당) *(?:"+token+" *"+num+"개|"+num+" *"+token+")");
+  Pattern sum=Pattern.compile("(?<![0-9])"+count+" *[(](?:패배|실패)[)] *[+] *"+count+" *[(](?:보장|확정)[^)]{0,14}[)] *= *"+count+" *, *"+token+"(?:으로|로)? *"+num+"개");
+  Pattern both=Pattern.compile("(?:천장|누적) *(?:횟수|카운트)?(?:가|이)? *(?:없고|0이고|0,?) *픽업 *(?:확정|보장)(?:도|이)? *(?:아니라면|없다면|없을 때) *"+count+" *, *"+token+" *"+num+"개.{0,30}50/50.{0,35}다음.{1,12}픽업으로 확정된 상태라면 *"+count+" *, *"+num+"개");
+  int unit=0,limit=0,total=0,remaining=0;
+  for(Element el:d.select("p,dd span")){
+   String s=el.text();
+   if(s.length()>480||!s.contains(currency)||s.matches(".*(루머|유출|변경 전|가정|예상|할인|테스트 서버).*"))continue;
+   Matcher m=price.matcher(s);
+   while(m.find()){
+    int n=amount(m.group(1)==null?m.group(2):m.group(1));
+    if(n>100000||unit!=0&&unit!=n)return;
+    unit=n;
+   }
+   Matcher add=sum.matcher(s),pair=both.matcher(s);
+   Element prev=el.previousElementSibling();
+   int one,all,cost;
+   if(prev!=null&&!s.matches(".*(변경|취소|무효).*")&&prev.text().contains("픽업 캐릭터")&&prev.text().contains(currency)&&pair.find()){
+    one=amount(pair.group(3));all=amount(pair.group(1));cost=amount(pair.group(2));
+    remaining=amount(pair.group(4));
+   }else if(s.contains("한정")&&s.matches(".*[1-9][0-9]?%[는가] 픽업 캐릭터.*")&&s.matches(".*다음.{0,12}(?:100%|반드시) 픽업 캐릭터로 확정(?:됩니다|이다|된다).*")&&add.find()){
+    one=amount(add.group(1));all=amount(add.group(3));cost=amount(add.group(4));
+    if(one!=amount(add.group(2)))return;
+   }else continue;
+   if(all!=2*one||limit!=0&&(limit!=one||total!=cost))return;
+   limit=one;total=cost;
+  }
+  if(limit==0||unit==0||2*limit*unit!=total||remaining!=0&&remaining!=limit*unit)return;
+  guide=new JSONObject().put("guaranteed",limit).put("unit",unit).put("currency",currency);
+ }
+ static boolean pity(String q){return guarantee(q)||q.matches("한정 (무기|캐릭터|장비|동료|카드) 천장 확률");}
  // Keep the rate conditional on the rare roll. Require a guarantee in the same paragraph.
  void pityGuide(Document d,String game,String q)throws JSONException{
   String title=norm(d.title()),slug=norm(game);

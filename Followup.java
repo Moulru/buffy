@@ -150,6 +150,22 @@ final class Followup {
   if(!Visuals.usable(image))return null;
   return new JSONObject().put("cover",image).put("url",d.location()).put("game",game);
  }
+ // A subtitle needs agreement between a homepage and a separate listing.
+ static String expandedTitle(Document hits,String game){
+  Element top=hits.selectFirst(".result:not(.result--ad) a.result__a");
+  if(top==null)return "";
+  Matcher m=Pattern.compile("^[『〈「《]?([^:：]{2,36})[:：] *([가-힣a-zA-Z ]{2,32})[』〉」》] *공식 *홈페이지").matcher(top.text());
+  if(!m.find()||!norm(m.group(1)).equals(norm(game)))return "";
+  String full=norm(game+m.group(2));
+  for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+   if(!norm(a.text().split(" [-|–] ")[0]).equals(full))continue;
+   try{
+    String url=Research.destination(a),home=Research.destination(top);
+    if(Web.safe(home)&&Web.safe(url)&&!Web.host(home).equals(Web.host(url))&&!Web.host(url).contains("wiki"))return full;
+   }catch(Exception ignored){}
+  }
+  return "";
+ }
  // The local title must lead the source metadata. Never send keywords to search.
  static Element localizedHome(Document hits,String game,String keywords)throws Exception{
   if(keywords.isEmpty()||keywords.length()>2000)return null;
@@ -204,9 +220,10 @@ final class Followup {
   }catch(Exception ignored){}
   if(result==null&&!Thread.currentThread().isInterrupted())try{
    Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game));
+   String expanded=expandedTitle(hits,game);
    for(Element link:hits.select("a.result__a")){
     String title=link.text().split(" [-|–] ")[0];
-    if(!norm(title).equals(norm(game))&&(p.artTitle.isEmpty()||!norm(title).equals(norm(p.artTitle))))continue;
+    if(!norm(title).equals(norm(game))&&(expanded.isEmpty()||!norm(title).equals(expanded))&&(p.artTitle.isEmpty()||!norm(title).equals(norm(p.artTitle))))continue;
     String url=Research.destination(link),host=Web.host(url);
     if(!Web.safe(url)||!host.contains("wiki")||url.equals(p.artworkPage))continue;
     try{result=artwork(Web.doc(url),title,host);}catch(Exception ignored){}
