@@ -546,6 +546,99 @@ final class Evidence {
   }
   return false;
  }
+ static boolean sale(String q){return q.endsWith(" 한 마리 판매가");}
+ static String salePrice(String text){
+  return text.matches("[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|[1-9][0-9]{0,7}")?text:"";
+ }
+ // Keep profession columns aligned with the source's quality icons.
+ void qualityPrices(Document d,String topic)throws JSONException{
+  if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic)))return;
+  for(Element title:d.select("tr")){
+   if(!norm(title.text()).equals("판매가격"))continue;
+   Element head=title.nextElementSibling(),data=head==null?null:head.nextElementSibling();
+   if(data==null||head.childrenSize()!=data.childrenSize()||head.childrenSize()<1||head.childrenSize()>3||
+      !norm(head.child(0).text()).equals("기본가격"))continue;
+   JSONArray labels=new JSONArray(),matrix=new JSONArray();
+   List<String> icons=new ArrayList<>();
+   String unit="";
+   for(int i=0;i<head.childrenSize();i++){
+    String label=head.child(i).text().replaceAll(" *[(]"," (");
+    if(!label.matches("[가-힣 ]{1,10}(?: [(][+][0-9]{1,3}%[)])?"))return;
+    labels.put(label);
+    List<Element> rows=data.child(i).select("tr");
+    if(rows.size()<2||rows.size()>5||i>0&&matrix.length()!=rows.size())return;
+    long previous=0;
+    for(int j=0;j<rows.size();j++){
+     Element row=rows.get(j);
+     if(row.childrenSize()!=2)return;
+     Matcher m=Pattern.compile("([0-9,]+) *([가-힣]{1,5})").matcher(row.child(1).text());
+     if(!m.matches()||salePrice(m.group(1)).isEmpty()||!unit.isEmpty()&&!unit.equals(m.group(2)))return;
+     unit=m.group(2);
+     int value=amount(m.group(1));
+     if(value<=previous)return;
+     previous=value;
+     Element icon=row.selectFirst(".foreimage img[src]");
+     String src=icon==null?"":icon.absUrl("src");
+     if(j==0?!src.isEmpty():!Visuals.usable(src))return;
+     if(i==0){
+      if(icons.contains(src))return;
+      icons.add(src);matrix.put(new JSONArray());
+     }else if(!icons.get(j).equals(src))return;
+     matrix.getJSONArray(j).put(value);
+    }
+   }
+   guide=new JSONObject().put("prices",matrix).put("columns",labels).put("icons",new JSONArray(icons))
+     .put("unitName",unit).put("image",portrait(d,topic));
+   return;
+  }
+ }
+ void catchPrice(Document d,String game,String topic)throws JSONException{
+  String key=norm(topic);
+  if(key.length()<2||!d.title().contains("물고기")||sequel(d.title(),game))return;
+  JSONObject candidate=null;
+  int near=0;
+  boolean exactSeen=false;
+  for(Element table:d.select("table")){
+   Element header=table.selectFirst("tr");
+   if(header==null||!header.text().contains("판매"))continue;
+   Map<String,Integer> cols=new HashMap<>();
+   String unit="";
+   for(Element cell:header.children()){
+    String label=norm(cell.text());
+    Matcher m=Pattern.compile("판매 *(?:가격|가) *[(]([가-힣]{1,6})[)]").matcher(cell.text());
+    if(m.matches()){label="판매";unit=m.group(1);}
+    cols.put(label,cell.elementSiblingIndex());
+   }
+   if(unit.isEmpty()||!cols.keySet().containsAll(Arrays.asList("이름","판매","최초등장","출현시간","출현장소")))continue;
+   for(Element row:table.select("tr")){
+    if(row.childrenSize()!=header.childrenSize()||row==header)continue;
+    String name=row.child(cols.get("이름")).text().split(" ")[0];
+    boolean exact=key.equals(norm(name));
+    if(exact)exactSeen=true;
+    if(!exact&&!(name.matches("[가-힣]{3,}")&&key.length()==name.length()+1&&key.endsWith(name)))continue;
+    if(!norm(row.child(cols.get("최초등장")).text()).equals(norm(game)))continue;
+    String price=salePrice(row.child(cols.get("판매")).text());
+    String place=row.child(cols.get("출현장소")).text(),time=row.child(cols.get("출현시간")).text();
+    if(price.isEmpty()||place.length()>24||time.length()>28)continue;
+    JSONObject item=new JSONObject().put("catchName",name).put("saleValue",amount(price)).put("unitName",unit)
+      .put("place",place).put("hours",time).put("tentative",!exact);
+    String range="(?:1[0-2]|[1-9])월 *(?:-|~|–) *(?:1[0-2]|[1-9])월";
+    for(String region:Arrays.asList("북반구","남반구")){
+     Integer column=cols.get("출현기간"+region);
+     if(column==null)continue;
+     String months=row.child(column).text();
+     if(months.matches(range+"(?: +"+range+")?"))item.put(region,months.replaceAll("월 +","월 · "));
+    }
+    if(cols.containsKey("모습")){
+     String src=row.child(cols.get("모습")).select("img").attr("abs:src");
+     if(Visuals.usable(src))item.put("image",src);
+    }
+    if(exact){guide=item;return;}
+    candidate=item;near++;
+   }
+  }
+  if(!exactSeen&&near==1)guide=candidate;
+ }
  static boolean phaseHP(String q){return q.endsWith("페이즈 체력");}
  static boolean clearGold(String q){return q.endsWith(" 클리어 골드");}
  void phaseStats(Document d,String game,String topic,String q)throws JSONException{
@@ -2196,7 +2289,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return phaseHP(q)||clearGold(q)||attachment(q)||shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return sale(q)||phaseHP(q)||clearGold(q)||attachment(q)||shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

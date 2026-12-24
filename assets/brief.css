@@ -231,3 +231,9 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .guarantee .rateBars>div:first-child i{background:#7791ae}
 .guarantee .rateBars>div:last-child{color:var(--mint)}
 .guarantee .rateBars>div:last-child i{background:var(--mint)}
+.fieldGuide.sale>img{width:20%;max-height:24vh;image-rendering:pixelated}
+.sale table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(16px,2.55vh,26px);font-variant-numeric:tabular-nums}
+.sale :is(th,td){padding:1.15vh .6vw;border-bottom:1px solid #273442}
+.sale th{color:var(--mint);font-size:.9em}
+.sale tr>:first-child{text-align:left}
+.sale td img{width:1.25em;height:1.25em;vertical-align:middle;margin-right:.3em}

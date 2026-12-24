@@ -125,6 +125,21 @@ class Research {
    try{p.facts.typeChart(d,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
+  if(Evidence.sale(q)){
+   try{
+    if(linked||belongs(d,game))p.facts.qualityPrices(d,topic);
+    if(p.facts.guide==null)p.facts.catchPrice(d,game,topic);
+    else if(linked){
+     String[] parts=d.title().split(" [-|–] ");
+     if(parts.length==2&&parts[1].matches("[A-Za-z0-9 ]{3,46} Wiki")&&
+        Arrays.asList(p.label.split("[.]")).contains(norm(parts[1]))){
+      p.artTitle=parts[1].replaceFirst(" Wiki$","");
+     }
+    }
+   }catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   return p;
+  }
   if(Evidence.phaseHP(q)||Evidence.clearGold(q)){
    try{
     if(Evidence.phaseHP(q))p.facts.phaseStats(d,game,topic,q);
@@ -445,6 +460,7 @@ class Research {
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.sale(q)){terms=topic;alt="물고기 판매 가격";}
   if(Evidence.phaseHP(q)){terms=topic+" 체력";alt=q;}
   if(Evidence.clearGold(q)){terms=topic+" 골드";alt=topic+" 보상 삭제";}
   if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
@@ -529,6 +545,11 @@ class Research {
    String url=a.absUrl("href");
    if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
+    if(Evidence.sale(q)){
+     if(Web.host(url).contains("wiki")&&(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))||a.text().contains("물고기")))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
     if(Evidence.phaseHP(q)||Evidence.clearGold(q)){
@@ -748,7 +769,7 @@ class Research {
      if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
      return frame;
     });
-   }else if((Evidence.spawn(q)||Evidence.habitat(q))&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
+   }else if((Evidence.sale(q)||Evidence.spawn(q)||Evidence.habitat(q))&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
     wikiPending=true;
     reads.add(0,()->{
      Document page=Web.doc(link);

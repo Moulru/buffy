@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
  [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
  [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)|(?:무기|속성|특성)(?:이?랑|하고|과|와)(?:무기|속성|특성)/,'캐릭터 정보'],
@@ -199,6 +200,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const sale=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:한|1) *마리(?:를|당)? *(?:팔면|팔 *때|판매하면|판매가|가격|얼마)/)
+ if(title&&sale&&!follow&&safe(sale[1])){
+  const phrase=sale[1].trim()
+  return think(promptFor('Extract only the creature name as written, without Korean object particles.',phrase),18,raw=>{
+   const name=raw.trim()
+   const target=name.length>=2&&safe(name)&&['','을','를','는','은'].some(p=>name+p===phrase)?name:phrase
+   submit(target+' 한 마리 판매가','guide',target)
+  })
+ }
  const phase=q.trim().match(/^(이지|노멀|노말|하드|익스트림|헬) +([가-힣A-Za-z0-9 '-]{2,25}?) +([1-9]) *페(?:이즈)? *(?:피통|체력|HP)(?:이|은)? *(?:몇|얼마)/i)
  const gross=q.trim().match(/^(노멀|노말|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9 '-]{2,25}?) +더보기 *(?:안 *하면|빼고|없이) *골드/)
  if(title&&!follow&&(phase||gross)){
