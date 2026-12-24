@@ -128,6 +128,8 @@ public class Main extends Activity {
    if(!"https".equals(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)return;
    runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){js("toast('브라우저를 확인해 주세요')");}});
   }
+  private volatile boolean artworkEnabled;
+  @JavascriptInterface public void artwork(boolean on){artworkEnabled=on;}
   @JavascriptInterface public void lookup(int seq,String game,String q,String subject,String id){
    if(pending!=null)pending.cancel(true);
    pending=pool.submit(()->{
@@ -137,7 +139,7 @@ public class Main extends Activity {
      JSONObject out=page.result();
      js("receive("+seq+","+out.toString()+")");
      if(seq>0&&visible&&brain.heat()<2)try{
-      JSONObject extra=Followup.load(page,game,subject);
+      JSONObject extra=Followup.load(page,game,subject,artworkEnabled);
       if(extra!=null&&!Thread.currentThread().isInterrupted())js("addDetail("+seq+","+extra.toString()+")");
      }catch(Exception ignored){}
     }catch(Exception|LinkageError e){js("receive("+seq+",null)");}

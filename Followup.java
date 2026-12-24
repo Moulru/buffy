@@ -108,7 +108,36 @@ final class Followup {
     return new JSONObject().put("url",d.location()).put("foodImage",image);
   return null;
  }
+ static void findArtwork(Research.Page p,Document d,String game){
+  if(!p.facts.guide.optString("image").isEmpty()||norm(game).length()<2)return;
+  for(Element a:d.select("a[title][href]")){
+   if(!norm(a.attr("title")).equals(norm(game)))continue;
+   String url=a.absUrl("href");
+   if(!url.equals(p.url)&&Web.safe(url)&&Web.host(url).equals(p.label)&&!url.contains("#")){
+    p.artworkPage=url;return;
+   }
+  }
+ }
+ static JSONObject artwork(Document d,String game,String host)throws JSONException{
+  if(!Web.host(d.location()).equals(host)||!norm(d.title().split(" [-|–] ")[0]).equals(norm(game)))return null;
+  String image=d.select("meta[property=og:image]").attr("abs:content");
+  if(!Visuals.usable(image))return null;
+  return new JSONObject().put("cover",image).put("url",d.location());
+ }
+ private static volatile JSONObject lastCover;
  static JSONObject load(Research.Page p,String game,String topic)throws Exception{
+  return load(p,game,topic,true);
+ }
+ static JSONObject load(Research.Page p,String game,String topic,boolean images)throws Exception{
+  JSONObject info=details(p,game,topic);
+  if(info!=null||!images||p.artworkPage.isEmpty()||Thread.currentThread().isInterrupted())return info;
+  JSONObject known=lastCover;
+  if(known!=null&&p.artworkPage.equals(known.optString("url")))return known;
+  JSONObject cover=artwork(Web.doc(p.artworkPage),game,p.label);
+  if(cover!=null)lastCover=cover;
+  return cover;
+ }
+ static JSONObject details(Research.Page p,String game,String topic)throws Exception{
   JSONObject g=p.facts.guide;
   if(g==null||Thread.currentThread().isInterrupted())return null;
   if(g.has("foodAlias")&&!p.catalogs.isEmpty())return foodArt(Web.doc(p.catalogs.get(0)),topic,g);

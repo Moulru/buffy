@@ -39,7 +39,7 @@ class Research {
  }
  static class Page {
   String label,url,context="",note="";
-  String weaponIndex="";
+  String artworkPage="",weaponIndex="";
   String itemDescription="";
   List<String> catalogs=new ArrayList<>();
   List<String> materialPages=new ArrayList<>();
@@ -101,7 +101,7 @@ class Research {
   }
   if(Evidence.draw(q)){
    try{p.facts.drawGuide(d,game,topic,q);}catch(JSONException ignored){}
-   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
   if(Evidence.focusedArticle(q)){
@@ -127,7 +127,7 @@ class Research {
      if(p.facts.guide==null)p.facts.resourceGuide(d,topic,q);
     }
    }catch(JSONException ignored){}
-   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
   if(Evidence.equipment(q)){

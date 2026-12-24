@@ -4,6 +4,40 @@ function photoURL(url){
   return u.protocol==='https:'&&!u.username&&!u.password&&!u.port
  }catch(e){return false}
 }
+// Reuse decoded artwork. No image search or extra download for an illustrated answer.
+let lastGameArt=null
+function syncArtwork(){
+ const on=localStorage.images5!=='off'
+ if(!on)lastGameArt=null
+ if(window.Device&&typeof Device.artwork==='function')Device.artwork(on)
+}
+syncArtwork()
+function paintHeader(c,img,cover){
+ const hero=$('hero')
+ if(!c||hero._card!==c||localStorage.images5==='off'||!c.facts?.guide||img.naturalWidth<96||img.naturalHeight<80)return
+ const layer=document.createElement('canvas')
+ layer.className='backdrop';layer.setAttribute('aria-hidden','true')
+ const offset=cover ? .53 : .37
+ layer.width=640;layer.height=200
+ const w=Math.min(img.naturalWidth,img.naturalHeight*3.2),h=Math.min(img.naturalHeight,w/3.2)
+ layer.getContext('2d').drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)*offset,w,h,0,0,640,200)
+ hero.querySelector('.backdrop')?.remove()
+ hero.prepend(layer)
+ if(cover)lastGameArt={game:names[c.g],layer}
+}
+function gameArt(c){
+ if(!c?.facts?.guide||localStorage.images5==='off')return
+ if(lastGameArt&&lastGameArt.game===names[c.g])return $('hero').prepend(lastGameArt.layer)
+ if(!photoURL(c.detail?.cover)||!photoURL(c.detail.url))return
+ const img=new Image()
+ img.referrerPolicy='no-referrer';img.decoding='async';img.fetchPriority='low'
+ img.onload=()=>paintHeader(c,img,true)
+ img.src=c.detail.cover
+}
+document.addEventListener('load',e=>{
+ const img=e.target
+ if(img instanceof HTMLImageElement&&img.matches('#results .fieldGuide > img'))paintHeader($('hero')._card,img,false)
+},true)
 function presentArt(c){
  const hero=$('hero')
  if(c&&hero._card===c&&hero._photos===localStorage.images5&&hero.querySelector('.art')){
@@ -11,6 +45,8 @@ function presentArt(c){
   return
  }
  hero._card=c;hero._photos=localStorage.images5
+ hero.querySelector('.backdrop')?.remove()
+ gameArt(c)
  showVisual(c)
  hero.querySelectorAll('.art,.photoBadge').forEach(el=>el.remove())
  hero.classList.remove('illustrated','portrait','subjectArt')
@@ -51,7 +87,7 @@ function gallery(pics,i){
  $('lightPic').src=url
 }
 function toggleImages(){
- localStorage.images5=localStorage.images5==='off'?'on':'off';presentArt(current);if(current?.facts?.guide)showFacts(current);settings()
+ localStorage.images5=localStorage.images5==='off'?'on':'off';syncArtwork();presentArt(current);if(current?.facts?.guide)showFacts(current);settings()
 }
 
 function showVisual(c){

@@ -5,7 +5,7 @@ from test import open_app, sync_playwright
 
 with sync_playwright() as p:
     page,errors=open_app(p)
-    page.route('https://demo.example.org/**',lambda r:r.fulfill(content_type='image/webp',body=Path('assets/ridge.webp').read_bytes()))
+    page.route('https://demo.example.org/**',lambda r:r.fulfill(content_type='image/webp',body=Path('tests/ridge.webp').read_bytes()))
     for mode,title,q,ans,expected in [
         ('build','Lina','장비 세팅','X1에 X2와 X3을 장착하면 원거리 피해가 증가해요.',2),
         ('map','Flit','서식지','X1는 X2의 북쪽에서 밤에만 볼 수 있어요.',1)]:
