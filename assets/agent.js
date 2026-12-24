@@ -44,7 +44,7 @@ function resetAgent(){
 const patterns=[
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
  [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
- [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)/,'캐릭터 정보'],
+ [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)|(?:무기|속성|특성)(?:이?랑|하고|과|와)(?:무기|속성|특성)/,'캐릭터 정보'],
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
  [/(?:잡으면|처치하면|잡고)[가-힣]{1,8}(?:얼마|몇)|(?:체력|피통|HP)(?:이|은)?(?:얼마야|얼마지|몇이야|몇이지)/,'보스 정보'],
  [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
@@ -226,9 +226,10 @@ function turn(q,spoken){
    submit(subject+(ultimate?' 궁극기 포인트':' 기본 재사용 시간'),'guide',subject)
   })
  }
- const profileQuery=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:(?:무슨|어떤) *(무기|속성)|(무기) *종류|(속성) *뭐)/)
+ const combined=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(특성|속성|무기) *(?:이?랑|하고|과|와) *(특성|속성|무기)(?:이|가|는|은)? *(?:뭐|어떤|알려|어떻)/)
+ const profileQuery=combined&&combined[2]!==combined[3]?combined:q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:(?:무슨|어떤) *(무기|속성)|(무기) *종류|(속성) *뭐)/)
  if(title&&profileQuery&&!follow){
-  const phrase=profileQuery[1].trim(),field=profileQuery.slice(2).find(Boolean)
+  const phrase=profileQuery[1].trim(),field=profileQuery.slice(2).filter(Boolean).join(" ")
   return think(promptFor('Copy only the character name, preserving spelling and removing Korean topic particles.',phrase),16,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase

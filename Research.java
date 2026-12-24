@@ -518,6 +518,7 @@ class Research {
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
    if(Evidence.abilityQuery(q))return name.startsWith(norm(topic+game))?0:1;
+   if(Evidence.profile(q)&&name.startsWith(norm(topic))&&name.contains("빌드"))return 0;
    if(Evidence.profile(q))return name.matches(".*(육성|가이드|캐릭터정보).*")?0:1;
    if(Evidence.placement(q)||Evidence.food(q))return name.matches(".*(도감|레시피|배치).*")?0:1;
    if(Evidence.frames(q)){

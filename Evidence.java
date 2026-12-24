@@ -1224,7 +1224,7 @@ final class Evidence {
   String rules=article.select("header .ruleset").text();
   if(!rules.isEmpty()&&rules.length()<=20)guide.put("condition","배치 조건　·　"+rules);
  }
- static boolean profile(String q){return q.endsWith(" 캐릭터 무기")||q.endsWith(" 캐릭터 속성");}
+ static boolean profile(String q){return q.matches(".+ 캐릭터 (?:(?:무기|속성|특성) )?(?:무기|속성|특성)");}
  static void recommendation(Document d,String topic,JSONArray rows)throws JSONException{
   Pattern rank=Pattern.compile("^1\\s*위\\s*[.:)]?\\s+([^⭐★]{2,26})[⭐★]+$");
   for(Element h:d.select("h2,h3,h4")){
@@ -1243,7 +1243,8 @@ final class Evidence {
   }
  }
  void profileGuide(Document d,String topic,String q)throws JSONException{
-  String field=q.endsWith(" 무기")?"무기":"속성";
+  String[] requested=q.substring(q.lastIndexOf(" 캐릭터 ")+" 캐릭터 ".length()).split(" ");
+  String field=requested[0],second=requested.length==2?requested[1]:"";
   for(Element table:d.select("table")){
    Map<String,String> data=new LinkedHashMap<>();
    boolean conflict=false;
@@ -1265,9 +1266,14 @@ final class Evidence {
    String answer=data.get(field);
    if(!answer.matches("[가-힣A-Za-z0-9 ·/]{1,16}"))continue;
    JSONArray rows=new JSONArray().put(pair(field,answer));
+   if(!second.isEmpty()){
+    String other=data.get(second);
+    if(other==null||!other.matches("[가-힣A-Za-z0-9 ·/]{1,16}"))continue;
+    rows.put(pair(second,other));
+   }
    recommendation(d,topic,rows);
    for(Map.Entry<String,String> e:data.entrySet()){
-    if(rows.length()>=5||e.getKey().equals(field)||e.getKey().equals("이름")||e.getValue().isEmpty()||e.getValue().length()>24)continue;
+    if(rows.length()>=5||e.getKey().equals(field)||e.getKey().equals(second)||e.getKey().equals("이름")||e.getValue().isEmpty()||e.getValue().length()>24)continue;
     rows.put(pair(e.getKey(),e.getValue()));
    }
    if(rows.length()<2)continue;
@@ -1281,10 +1287,33 @@ final class Evidence {
    }
    String posted=d.select("meta[property=article:published_time]").attr("content");
    String date=posted.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?")?"　·　공략 게시일 "+posted.substring(0,10):"";
-   guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","캐릭터")
+   guide=new JSONObject().put("metrics",rows).put("profile",true).put("paired",!second.isEmpty()).put("category","캐릭터")
     .put("condition","캐릭터 기본 정보"+date).put("image",Visuals.usable(image)?image:"");
    return;
   }
+  if(second.isEmpty())return;
+  String desc=d.select("meta[name=description]").attr("content");
+  if(!desc.matches(Pattern.quote(topic)+"(?:은[(]는[)]|는|은) .+"))return;
+  Map<String,String> tags=new HashMap<>();
+  String body=d.body().text();
+  Matcher m=Pattern.compile("(속성|특성|무기)(?:은|는) ([가-힣]{1,10}?)(?: 속성)?(?:입니다[.]|,)").matcher(desc);
+  while(m.find()){
+   String key=m.group(1),value=m.group(2);
+   if(tags.containsKey(key)||!body.contains(value))return;
+   tags.put(key,value);
+  }
+  if(!tags.containsKey(field)||!tags.containsKey(second))return;
+  String image="";
+  for(Element img:d.select("img[alt][src]")){
+   if(img.attr("alt").equals(topic)&&img.attr("width").matches("[2-9][0-9]{2}")){
+    image=img.absUrl("src");break;
+   }
+  }
+  JSONArray rows=new JSONArray().put(pair(field,tags.get(field))).put(pair(second,tags.get(second)));
+  Matcher faction=Pattern.compile("에서 ([가-힣A-Za-z ]{2,18}) 소속").matcher(desc);
+  if(faction.find()&&body.contains(faction.group(1)))rows.put(pair("소속",faction.group(1)));
+  guide=new JSONObject().put("metrics",rows).put("profile",true).put("paired",true)
+   .put("category","캐릭터").put("condition","캐릭터 기본 정보").put("image",Visuals.usable(image)?image:"");
  }
  static boolean abilityQuery(String q){return q.endsWith(" 궁극기 포인트")||q.endsWith(" 기본 재사용 시간");}
  void abilityGuide(Document d,String game,String topic,String q)throws JSONException{

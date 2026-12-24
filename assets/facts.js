@@ -67,7 +67,8 @@ function showFacts(c){
     $('desc').append(meter)
    }
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
-   const rows=metrics.slice(list?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
+   const rows=metrics.slice(list||g.paired?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide">'+calendar+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    if(g.points){
     const bars=Array.from(el.querySelectorAll('.fieldList>div')).slice(1)
