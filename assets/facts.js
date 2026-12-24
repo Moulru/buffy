@@ -203,10 +203,17 @@ function showFacts(c){
   }
   if(g.catalog){
    $('tag').innerHTML=I('layers')+(g.label||(g.weapon?'무기 정보':'제작 재료'))
-   $('title').textContent=c.subject
-   $('desc').textContent=g.note
-   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+g.catalog.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const wanted=Number(c.q?.match(/ ([1-9]\d{0,2})개 제작법 재료$/)?.[1])
+   const runs=wanted&&g.yieldCount?Math.ceil(wanted/g.yieldCount):0
+   const amounts=runs?g.catalog.map(([name,v])=>[name,parseInt(v,10)*runs+'개']):g.catalog
+   $('title').textContent=c.subject+(runs?'　'+wanted+'개 제작':'')
+   $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회　·　':'')+g.note
+   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+amounts.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    const img=el.querySelector('img')
+   if(img&&g.yieldCount){
+    img.onload=()=>{if(img.naturalWidth<=64)img.style.imageRendering='pixelated'}
+    if(img.complete)img.onload()
+   }
    if(img){img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()}
    return true
   }

@@ -503,12 +503,14 @@ function turn(q,spoken){
   })
  }
  const magazine=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) *(?:가격|얼마|구매가).{0,12}(?:탄창|장탄수|탄약)/)
- const request=craftGoal||magazine||payout||habitat||levelGoal||health
+ const batch=craftGoal?.[1].trim().match(/^(.+?)\s+(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[1-9]\d{0,2})\s*개$/)
+ const count=batch&&(Number(batch[2])||' 한 두 세 네 다섯 여섯 일곱 여덟 아홉 열'.split(' ').indexOf(batch[2]))
+ const request=batch||craftGoal||magazine||payout||habitat||levelGoal||health
  if(title&&spoken&&!follow&&request&&safe(request[1])&&!digest(request[1]).includes(digest(title))){
   const subject=request[1]
   return think(planPrompt(title,last,q),24,raw=>{
    if(!raw||raw==='0'||(!magazine&&!digest(q).includes(digest(raw)))||!digest(raw).startsWith(digest(subject)))return classify()
-   submit(subject+(craftGoal?' 제작법 재료':magazine?' 구매 가격 탄창':health?' 필요 체력':levelGoal?' '+levelGoal[2]+'레벨 해금 조건':payout?' '+payout[2]+' 관문별 골드':' 출현 시간 장소'),'guide',subject)
+   submit(subject+(craftGoal?(batch?' '+count+'개':'')+' 제작법 재료':magazine?' 구매 가격 탄창':health?' 필요 체력':levelGoal?' '+levelGoal[2]+'레벨 해금 조건':payout?' '+payout[2]+' 관문별 골드':' 출현 시간 장소'),'guide',subject)
   })
  }
  const use=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +(?:(?:쓰려면|사용하려면|장착하려면|끼려면|착용하려면) +)?(?:필요 |요구 )?(?:능력치|스탯|스텟)(?:가|는|이|은)? *(?:얼마|필요|몇|뭐|알려|[?]|$)/)

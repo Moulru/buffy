@@ -793,10 +793,39 @@ final class Evidence {
   }
   return found;
  }
+ boolean craftingGrid(Element root,String topic){
+  for(Element grid:root.select(".mcui-Crafting_Table")){
+   Element result=grid.selectFirst(".mcui-output [title]");
+   if(result==null||!norm(result.attr("title")).equals(norm(topic)))continue;
+   String count=grid.select(".mcui-output").text().trim();
+   if(count.isEmpty())count="1";
+   if(!count.matches("[1-9][0-9]{0,2}"))continue;
+   Map<String,Integer> totals=new LinkedHashMap<>();
+   for(Element slot:grid.select(".mcui-input .invslot")){
+    if(slot.childrenSize()==0&&slot.text().isEmpty())continue;
+    Element item=slot.selectFirst("[title]");
+    if(item==null||slot.select("img").size()!=1||!slot.text().isEmpty())return false;
+    String name=item.attr("title").trim();
+    if(name.isEmpty()||name.length()>26)return false;
+    totals.put(name,totals.getOrDefault(name,0)+1);
+   }
+   if(totals.isEmpty()||totals.size()>5)return false;
+   JSONArray rows=new JSONArray();
+   for(String k:totals.keySet())rows.put(pair(k,totals.get(k)+"개"));
+   Element img=result.selectFirst("img[src]");
+   String photo=img==null?"":img.absUrl("src");
+   try{
+    guide=new JSONObject().put("catalog",rows).put("yieldCount",Integer.parseInt(count))
+      .put("image",Web.safe(photo)?photo:"").put("note","제작대");
+    return true;
+   }catch(JSONException ignored){return false;}
+  }
+  return false;
+ }
  void catalog(Document d,String game,String alias,String topic,boolean weapon)throws JSONException{
   String key=norm(topic);
   JSONArray rows=new JSONArray();
-  String photo="",note="";
+  String photo="",note="";int yieldCount=0;
   if(weapon){
    for(Element tag:d.select("script[type=application/ld+json]")){
     if(tag.data().length()>48000)continue;
@@ -825,12 +854,15 @@ final class Evidence {
    Element box=d.selectFirst("section.recipe-contents");
    Element output=box==null?null:box.selectFirst("header a.recipe-part");
    if(output==null||!norm(output.text().replaceFirst("× *[0-9]+$","")).equals(key))return;
+   Matcher units=Pattern.compile("× *([1-9][0-9]{0,2})$").matcher(output.text());
+   if(units.find())yieldCount=Integer.parseInt(units.group(1));
    String owner=norm(d.title().replaceFirst("^.*?\\|","").replaceFirst("(?i) Database$",""));
    if(owner.isEmpty()||(!owner.equals(norm(game))&&!owner.equals(alias)))return;
    Element list=box.selectFirst("ul.recipe-ingredients");if(list==null||list.childrenSize()>5)return;
    List<String> names=new ArrayList<>(),amounts=new ArrayList<>();
    for(Element li:list.children()){
-    Matcher m=Pattern.compile("^(.{1,25}?)\\s*×\\s*([1-9][0-9]{0,3})$").matcher(li.text());
+    Element primary=li.clone();primary.select("details").remove();
+    Matcher m=Pattern.compile("^(.{1,25}?)\\s*×\\s*([1-9][0-9]{0,3})$").matcher(primary.text());
     if(!m.matches())return;
     names.add(m.group(1).trim());amounts.add(m.group(2));
    }
@@ -845,12 +877,13 @@ final class Evidence {
     }
    }
    for(int i=0;i<names.size();i++)rows.put(pair(names.get(i),amounts.get(i)+"개"));
-   String station=box.select(".recipe-requirements a").text();
+   String station=String.join(" / ",box.select(".recipe-requirements a").eachText());
    if(station.isEmpty()||station.length()>35)return;
    note="제작대　"+station;
    Element img=box.selectFirst("header img[src]");if(img!=null)photo=img.absUrl("src");
   }
   if(rows.length()>0)guide=new JSONObject().put("catalog",rows).put("weapon",weapon).put("note",note).put("image",Web.safe(photo)?photo:"");
+  if(guide!=null&&yieldCount>0)guide.put("yieldCount",yieldCount);
  }
  static JSONArray pair(String label,String value){return new JSONArray().put(label).put(value);}
  static final Pattern milestone=Pattern.compile(" ([1-9][0-9]?)레벨 해금 조건$");

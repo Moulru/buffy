@@ -283,6 +283,9 @@ class Research {
   Visuals.extract(p,d,topic,q,exact);
   Element root=d.selectFirst(".mw-parser-output,article,main,.guideTop,.guide_content,[itemprop=articleBody]");
   if(root==null)root=d.body();
+  if(focused&&q.endsWith(" 제작 재료")&&p.facts.craftingGrid(root,topic)){
+   p.add(topic,q,p.url);p.score=300;return p;
+  }
   if(focused){
    p.facts.fields(root,q);
    try{if(Evidence.needsStats(q))p.facts.requirements(d,topic);else p.facts.guide(d,q,topic);}catch(Exception ignored){}
@@ -975,11 +978,29 @@ class Research {
     if(alias==null)try{alias=name.get(5,TimeUnit.SECONDS);}catch(ExecutionException|TimeoutException ignored){alias="";}
     for(Element link:results.select(".result:not(.result--ad) a.result__a")){
      String title=norm(link.text()),key=norm(topic),url=destination(link);
+     if(!weapon&&title.startsWith(key)&&title.endsWith("위키")&&Web.host(url).endsWith(".wiki")
+        &&Web.safe(url)&&seen.add(url)&&seen.size()<=2&&wikiMatch(game,Web.host(url))){
+      try{
+       Document wiki=Web.doc(url);
+       Page grid=new Page(wiki.location());
+       if(Web.host(url).equals(Web.host(grid.url))&&norm(wiki.select("h1").text()).equals(key)
+          &&grid.facts.craftingGrid(wiki,topic)){
+        grid.add(topic,wiki.title(),grid.url);grid.score=300;return grid;
+       }
+      }catch(java.io.IOException ignored){}
+     }
      if(!title.startsWith(key)||!Web.safe(url)||!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
      if(!seen.add(url))continue;
      if(seen.size()>4)return null;
      try{
       Document d=Web.doc(url);
+      if(!weapon){
+       Element recipe=d.selectFirst("section.recipe-contents header a.recipe-link[href]");
+       if(recipe!=null){
+        String target=recipe.absUrl("href");
+        if(Web.safe(target)&&Web.host(target).equals(Web.host(d.location())))d=Web.doc(target);
+       }
+      }
       Page p=new Page(d.location());
       p.facts.catalog(d,game,alias,topic,weapon);
       if(p.facts.guide!=null){p.add(topic,d.title(),p.url);p.score=300;return p;}
@@ -1096,9 +1117,11 @@ class Research {
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);
   if(q.endsWith(" 제작법 재료")){
    Page recipe=catalogGuide(game,topic,false);
-   if(recipe!=null)return recipe;
+   boolean batch=!q.equals(topic+" 제작법 재료");
+   if(recipe!=null&&(!batch||recipe.facts.guide.has("yieldCount")))return recipe;
    Page fallback=query(game,topic+" 제작 재료",topic,id);
-   return fallback!=null&&fallback.facts.ingredients.length()>0?fallback:null;
+   if(fallback!=null&&fallback.facts.guide!=null&&fallback.facts.guide.has("yieldCount"))return fallback;
+   return !batch&&fallback!=null&&fallback.facts.ingredients.length()>0?fallback:null;
   }
   CompletionService<Page> jobs=new ExecutorCompletionService<>(network);
   List<Future<Page>> tasks=new ArrayList<>();
