@@ -1285,7 +1285,67 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean abilityQuery(String q){return q.endsWith(" 궁극기 포인트")||q.endsWith(" 기본 재사용 시간");}
+ void abilityGuide(Document d,String game,String topic,String q)throws JSONException{
+  if(!norm(d.title()).startsWith(norm(topic+game))||sequel(d.title(),game))return;
+  if(q.endsWith("포인트")){
+   for(Element h:d.select("h2,h3,h4,h5")){
+    Element parent=h.previousElementSibling(),panel=h.nextElementSibling();
+    if(parent==null||!parent.tagName().matches("h[1-5]")||!parent.text().endsWith("궁극기")||panel==null)continue;
+    Matcher skill=Pattern.compile("^(?:[0-9.]+ )?([A-Z]) *[-–] *(.{1,20})$").matcher(h.text());
+    if(!skill.matches())continue;
+    Element cost=null;
+    for(Element el:panel.select("strong,b"))if(el.text().matches("[1-9][0-9]? *포인트")){
+     if(cost!=null)return;
+     cost=el;
+    }
+    if(cost==null)continue;
+    int n=Integer.parseInt(cost.text().split(" *포인트")[0]);
+    Matcher charge=Pattern.compile("◆+").matcher(panel.text());
+    if(n>20||!charge.find()||charge.group().length()!=n||charge.find())continue;
+    String image="";
+    for(Element icon:panel.select("img[alt]")){
+     if(!norm(icon.attr("alt").replaceFirst("[.][a-zA-Z0-9]+$","")).endsWith(norm(skill.group(2))))continue;
+     image=icon.absUrl(icon.hasAttr("data-original")?"data-original":"src");break;
+    }
+    JSONArray rows=new JSONArray().put(pair("궁극기",n+"포인트")).put(pair("스킬",skill.group(2)+"  ·  "+skill.group(1)));
+    Matcher damage=Pattern.compile("([가-힣]{1,6}) 피해 ([0-9]{1,4})(?= /|$)").matcher(cost.parent().text());
+    while(rows.length()<5&&damage.find())rows.put(pair(damage.group(1)+" 피해",damage.group(2)));
+    guide=new JSONObject().put("metrics",rows).put("category","궁극기").put("points",n)
+      .put("condition","필요 포인트").put("image",Visuals.usable(image)?image:"");
+    return;
+   }
+   return;
+  }
+  Element previous=null;
+  for(Element table:d.select("table")){
+   Element intro=previous;previous=table;
+   if(intro==null||table.select("tr").size()!=1||intro.select("tr").size()!=1)continue;
+   Element icon=null;
+   for(Element img:intro.select("img[alt]"))if(norm(img.attr("alt")).endsWith(norm(topic)))icon=img;
+   if(icon==null||intro.text().length()>62||intro.text().isEmpty())continue;
+   String range="",time="";
+   for(Element img:table.select("img[alt]")){
+    Element cell=img.closest("td");if(cell==null)continue;
+    String label=norm(img.attr("alt")),v=cell.text().replaceAll("\\[[0-9]+\\]|\\s","");
+    if(label.matches(".*(쿨타임|재사용대기시간)$")){if(!time.isEmpty())return;time=v;}
+    if(label.matches(".*(사거리|사정거리)(신규)?$")&&v.matches("[0-9]{1,5}"))range=v;
+   }
+   Matcher t=Pattern.compile("([1-9][0-9]{0,3})초?(?:/([0-9]{1,3})분)?").matcher(time);
+   if(!t.matches())continue;
+   int seconds=Integer.parseInt(t.group(1));
+   if(t.group(2)!=null&&Integer.parseInt(t.group(2))*60!=seconds)continue;
+   String pretty=seconds+"초"+(seconds%60==0?"  ·  "+seconds/60+"분":"");
+   JSONArray rows=new JSONArray().put(pair("재사용",pretty));
+   if(!range.isEmpty())rows.put(pair("사거리",range));
+   rows.put(pair("효과",intro.text()));
+   String image=icon.absUrl(icon.hasAttr("data-src")?"data-src":"src");
+   guide=new JSONObject().put("metrics",rows).put("category","재사용 대기시간")
+    .put("condition","기본 시간　·　가속 적용 전").put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

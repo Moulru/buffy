@@ -60,7 +60,8 @@ const patterns=[
  [/탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
  [/관문별|관문마다|각관문/,"관문별 골드"],
- [/쿨타임|재사용대기시간|쿨몇초/,'쿨타임'],
+ [/궁(?:극기)?(?:이|은)?(?:몇포인트|포인트몇|몇구슬)/,'궁극기 포인트'],
+ [/쿨다운|쿨타임|재사용대기시간|쿨몇초/,'쿨타임'],
  [/능력치|스탯|스텟/,'필요 능력치'],
  [/헤드샷|피해량|데미지|대미지|성공확률/,'능력치'],
  [/드[롭랍]|뭐줘|뭐주|확률|보상|뭘줘|떨구/,'드롭'],
@@ -192,6 +193,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const ultimate=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +궁(?:극기)?(?:이|은)? *(?:몇 *(?:포인트|구슬)|포인트 *몇)/)
+ const simpleTimer=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}) +(?:쿨(?:타임|다운)?|재사용 *대기 *시간)(?:이|은)? *(?:몇|얼마)/)
+ if(title&&!follow&&(ultimate||simpleTimer)){
+  const phrase=(ultimate||simpleTimer)[1].trim()
+  return think(promptFor('Copy just the original name without Korean particles. Do not translate.',phrase),14,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+(ultimate?' 궁극기 포인트':' 기본 재사용 시간'),'guide',subject)
+  })
+ }
  const profileQuery=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(?:(?:무슨|어떤) *(무기|속성)|(무기) *종류|(속성) *뭐)/)
  if(title&&profileQuery&&!follow){
   const phrase=profileQuery[1].trim(),field=profileQuery.slice(2).find(Boolean)

@@ -59,9 +59,24 @@ function showFacts(c){
    const prefix=g.foodStat||g.profile?label+' ':g.entrance?'입장 ':g.caption||label.endsWith(' 비용')?label.split(' ')[0]+' ':g.schedule?label+' ':label.endsWith(' 피해')?'피해 ':''
    $('title').textContent=c.subject+'　·　'+prefix+answer
    $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
+   if(g.points&&g.points<=20){
+    const meter=document.createElement('span')
+    meter.style.cssText='color:#74efd2;letter-spacing:.3em;margin-left:1em'
+    meter.textContent='◆'.repeat(g.points)
+    $('desc').append(meter)
+   }
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    const rows=metrics.slice(1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide">'+calendar+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   if(g.points){
+    const bars=Array.from(el.querySelectorAll('.fieldList>div')).slice(1)
+    const values=bars.map(row=>Number(row.querySelector('b').textContent))
+    const max=Math.max(...values)
+    if(max>0)bars.forEach((row,i)=>{
+     const width=100*values[i]/max+'%'
+     row.style.backgroundImage='linear-gradient(90deg,#56ebc82e '+width+',transparent '+width+')'
+    })
+   }
    if(g.entrance)el.querySelector('.fieldGuide').classList.add('entrance')
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    showDetail(c)

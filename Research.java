@@ -109,7 +109,8 @@ class Research {
     if(!Evidence.inventoryPage(d,game,topic))return p;
    }else if(!belongs(d,game)||Evidence.sequel(d.title(),game))return p;
    try{
-    if(Evidence.profile(q))p.facts.profileGuide(d,topic,q);
+    if(Evidence.abilityQuery(q))p.facts.abilityGuide(d,game,topic,q);
+    else if(Evidence.profile(q))p.facts.profileGuide(d,topic,q);
     else if(Evidence.placement(q))p.facts.placementGuide(d,topic);
     else if(Evidence.food(q))p.facts.foodGuide(d,game,topic,q);
     else if(Evidence.entry(q))p.facts.entryGuide(d,topic);
@@ -293,6 +294,7 @@ class Research {
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
   if(Evidence.placement(q)||Evidence.food(q)){terms=topic;alt=topic+(Evidence.food(q)?" 레시피":" 건설 조건");}
+  if(Evidence.abilityQuery(q)){terms=topic;alt=topic+(q.endsWith("포인트")?" 궁극기 비용":" 재사용 대기시간");}
   if(Evidence.profile(q)){terms=topic;alt=topic+" 캐릭터 가이드";}
   if(Evidence.frames(q)){terms=topic+" 프레임";alt=Evidence.owner(topic)+" 프레임표";}
   if(Evidence.entry(q)){terms=q;alt=topic;}
@@ -339,7 +341,7 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
-    if(Evidence.profile(q)||Evidence.placement(q)||Evidence.food(q)){
+    if(Evidence.abilityQuery(q)||Evidence.profile(q)||Evidence.placement(q)||Evidence.food(q)){
      String title=norm(a.text());
      if(title.contains(norm(game))&&title.contains(norm(topic))&&!Evidence.sequel(title,game))
       checkMeta.add(new String[]{a.text(),preview,url});
@@ -422,6 +424,7 @@ class Research {
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
+   if(Evidence.abilityQuery(q))return name.startsWith(norm(topic+game))?0:1;
    if(Evidence.profile(q))return name.matches(".*(육성|가이드|캐릭터정보).*")?0:1;
    if(Evidence.placement(q)||Evidence.food(q))return name.matches(".*(도감|레시피|배치).*")?0:1;
    if(Evidence.frames(q)){
