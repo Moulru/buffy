@@ -63,7 +63,7 @@ const patterns=[
  [/천장|몇뽑/,"천장 확률"],
  [/룬(?:을)?(?:뭐부터|어떤순|순서|넣는순서)|진화.*사탕/,"조건"],
  [/(?:재장전|장전)(?:시간|몇초)/,'재장전 시간'],
- [/탄창|장탄수/,"구매 가격 탄창"],
+ [/대탄|탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
  [/관문별|관문마다|각관문/,"관문별 골드"],
  [/궁(?:극기)?(?:이|은)?(?:몇포인트|포인트몇|몇구슬)/,'궁극기 포인트'],
@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const attachment=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|흰)(?:색)? *탄창)(?:을|를)? *(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/)
+ if(title&&attachment&&!follow&&safe(attachment[1])){
+  const phrase=attachment[1].trim(),tier=attachment[2].match(/^(보라|흰|파랑)/)?.[1]||'대용량'
+  return think(promptFor('Copy only the exact item name, preserving digits and punctuation.',phrase),16,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
+   submit(target+' '+tier+' 탄창 장탄수','guide',target)
+  })
+ }
  const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)
  const combine=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
  if(title&&!follow&&(socketOrder||combine)){

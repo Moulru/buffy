@@ -150,6 +150,28 @@ final class Followup {
   if(!Visuals.usable(image))return null;
   return new JSONObject().put("cover",image).put("url",d.location()).put("game",game);
  }
+ // Only the leading organic hit can supply a homepage. A localized title
+ // needs a second site's exact heading and the original name in its snippet.
+ static Element homeHit(Document hits,String game)throws Exception{
+  Element first=hits.selectFirst(".result:not(.result--ad) a.result__a");
+  if(first==null||!Web.safe(Research.destination(first)))return null;
+  String title=first.text().split(" [-|–] ")[0],key=norm(game);
+  String host=Web.host(Research.destination(first));
+  if(title.matches("(?i)[a-z0-9]{2,16}: .+")&&norm(title.split(": ",2)[1]).equals(key)&&
+     host.split("[.]")[0].equals(norm(title.split(": ",2)[0])))return first;
+  if(!title.endsWith(" 홈"))return null;
+  String alias=norm(title.substring(0,title.length()-2));
+  if(alias.equals(key))return first;
+  String[] words=game.split(" ",2);
+  if(words.length<2||norm(words[1]).length()<2||!alias.endsWith(norm(words[1])))return null;
+  for(Element item:hits.select(".result:not(.result--ad)")){
+   Element link=item.selectFirst("a.result__a");
+   if(link==null||!norm(link.text().split(" [-|–] ")[0]).equals(alias))continue;
+   String other=Web.host(Research.destination(link));
+   if(other.contains("wiki")&&!other.equals(host)&&norm(item.select(".result__snippet").text()).contains(key))return first;
+  }
+  return null;
+ }
  private static volatile CoverEntry lastCover;
  static final class CoverEntry {
   final String game;
@@ -174,9 +196,20 @@ final class Followup {
     if(!norm(title).equals(norm(game))&&(p.artTitle.isEmpty()||!norm(title).equals(norm(p.artTitle))))continue;
     String url=Research.destination(link),host=Web.host(url);
     if(!Web.safe(url)||!host.contains("wiki")||url.equals(p.artworkPage))continue;
-    result=artwork(Web.doc(url),title,host);
+    try{result=artwork(Web.doc(url),title,host);}catch(Exception ignored){}
     if(result!=null)result.put("game",game);
     break;
+   }
+   if(result==null&&!Thread.currentThread().isInterrupted()){
+    Element home=homeHit(hits,game);
+    if(home!=null){
+     String url=Research.destination(home);
+     Document site=Web.doc(url);
+     String title=home.text().split(" [-|–] ")[0];
+     if(norm(site.select("meta[property=og:title]").attr("content").split(" [-|–] ")[0]).equals(norm(title)))
+      result=artwork(site,title,Web.host(url));
+     if(result!=null)result.put("game",game);
+    }
    }
   }catch(Exception ignored){}
   if(!Thread.currentThread().isInterrupted())lastCover=new CoverEntry(game,result);

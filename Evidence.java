@@ -383,6 +383,64 @@ final class Evidence {
    return;
   }
  }
+ static boolean attachment(String q){return q.endsWith(" 탄창 장탄수");}
+ JSONObject magazineData;
+ void attachmentGuide(Document d,String game,String topic,String q)throws JSONException{
+  String title=d.title(),key=norm(topic);
+  if(key.length()<2||!norm(title).startsWith(key)||!itemName(title,topic)||sequel(title,game))return;
+  if(q.endsWith(" 대용량 탄창 장탄수")){
+   if(!Research.belongs(d,game)||!norm(title.split(" [-|–] ")[0]).equals(key))return;
+   JSONObject result=null;
+   for(Element table:d.select("table:has(th:containsOwn(장탄수))")){
+    Map<String,String> fields=new HashMap<>();
+    for(Element th:table.select("th")){
+     Element td=th.nextElementSibling();
+     if(td!=null&&td.tagName().equals("td")&&fields.put(th.text(),td.text())!=null)return;
+    }
+    if(!key.equals(norm(fields.getOrDefault("이름",""))))continue;
+    Matcher pair=Pattern.compile("일반 *: *([1-9][0-9]{0,2}) *발? *대용량 *: *([1-9][0-9]{0,2}) *발?").matcher(fields.getOrDefault("장탄수",""));
+    if(result!=null||!pair.matches())return;
+    int base=Integer.parseInt(pair.group(1)),extended=Integer.parseInt(pair.group(2));
+    if(base>=extended)return;
+    result=new JSONObject().put("capacity",new JSONArray().put(base).put(extended))
+      .put("tiers",new JSONArray().put("기본").put("대용량")).put("selected",1);
+    String ammo=fields.getOrDefault("탄약","");
+    if(ammo.matches("[0-9.]+ *mm"))result.put("ammo",ammo);
+    if(d.select("div.imgarea img[src]").size()==1){
+     String image=d.selectFirst("div.imgarea img[src]").absUrl("src");
+     if(Visuals.usable(image))result.put("image",image);
+    }
+   }
+   guide=result;
+   return;
+  }
+  String body=d.body().text(),name=d.select("h1").text();
+  if(!itemName(name,topic)||!norm(name).startsWith(key)||!body.contains("탄창"))return;
+  Element list=d.selectFirst("h3:contains(탄창) + ul");
+  String prefix=game.split(" ")[0];
+  if(prefix.length()<2||!norm(title).contains(norm(prefix))||sequel(title,prefix))return;
+  Matcher season=Pattern.compile("시즌 *([1-9][0-9]{0,2})(?![0-9])").matcher(list!=null?title:body);
+  if(!season.find())return;
+  String version=season.group(1);
+  if(list!=null){
+   if(!body.contains("기준 시즌 "+version+" ·")||list.select("li").size()!=4)return;
+  }else if(!norm(d.select("meta[name=description]").attr("content")).contains(norm(game))||
+           !body.contains("데이터 기준 · 시즌 "+version+" "))return;
+  String[] colors={"없음","흰","파랑","보라"},grades={"기본 · 파츠 없음","1 · 일반","2 · 희귀","3 · 에픽"};
+  JSONArray values=new JSONArray();
+  int previous=0;
+  for(int i=0;i<4;i++){
+   String digits=" *([1-9][0-9]{0,2}) *";
+   Matcher count=list!=null?Pattern.compile("^"+digits+colors[i]+"$").matcher(list.select("li").get(i).text()):
+     Pattern.compile(Pattern.quote(grades[i])+digits+"발").matcher(body);
+   if(!count.find())return;
+   int n=Integer.parseInt(count.group(1));
+   if(n<=previous||count.find())return;
+   values.put(n);
+   previous=n;
+  }
+  magazineData=new JSONObject().put("capacity",values).put("season",version).put("primary",list!=null);
+ }
  static boolean shop(String q){return q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
  JSONObject listing;
  void shopInfo(Document d,String game,String topic,String q)throws JSONException{
@@ -2048,7 +2106,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return attachment(q)||shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

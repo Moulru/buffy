@@ -221,3 +221,8 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .sockets span{font-size:1.9vh;font-weight:700;letter-spacing:.12em;color:#8faec4}
 .discovery .sockets>div:first-child{background:#124039;color:var(--mint)}
 .discovery .sockets>div:last-child{background:#162832;color:inherit}
+.magazine .fieldList>div{display:flex;align-items:center;gap:2vw}
+.magazine .fieldList span,.magazine .fieldList b{min-width:5em}
+.magazine .fieldList i{flex:1;height:1.4vh;border-radius:1vh;background:linear-gradient(90deg,var(--bar,#668eb9) var(--fill),#203044 var(--fill))}
+.magazine .chosen{--bar:#63e5ce}
+.magazine .chosen :is(b,span){color:var(--bar)}

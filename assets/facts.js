@@ -145,6 +145,16 @@ function showFacts(c){
    el.innerHTML='<section class="fieldList pity">'+row('최고 등급 확정','최대 '+g.pity+'회')+row('최고 등급이 나왔을 때 픽업 확률',g.rate+'%')+(g.rate<100?row('픽업 확정까지',g.pity+'회 + '+g.pity+'회 = 최대 '+g.worst+'회'):'')+(g.tip?row(g.rate<100?'보장 조건':'누적 횟수',g.tip):'')+'<small>출처　'+esc(c.label)+'　·　공략 기준 · 최신 공지 미확인</small></section>'
    return true
   }
+  if(g.capacity&&g.tiers){
+   const n=g.capacity[g.selected],base=g.capacity[0]
+   $('tag').innerHTML=I('layers')+'장탄수 비교'
+   $('title').textContent=c.subject+'　·　'+g.tiers[g.selected]+' 탄창 '+n+'발'
+   $('desc').textContent='기본 '+base+'발 대비 +'+(n-base)+'발'+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
+   const rows=g.capacity.map((v,i)=>'<div class="'+(i===g.selected?'chosen':'')+'"><span>'+esc(g.tiers[i])+'</span><i style="--fill:'+Math.round(v*100/Math.max(...g.capacity))+'%"></i><b>'+v+'발</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide magazine">'+picture(g.image||'')+'<div class="fieldList">'+rows+'<small>'+esc([c.label,g.verifiedBy].filter(Boolean).join(' · '))+'　·　최신 패치 미확인</small></div></section>'
+   el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
+   return true
+  }
   if(g.runes&&g.catalog){
    $('tag').innerHTML=I('layers')+'룬 삽입 순서'
    $('title').textContent=c.subject

@@ -119,6 +119,11 @@ class Research {
    try{p.facts.progression(d,game,topic,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
+  if(Evidence.attachment(q)){
+   try{p.facts.attachmentGuide(d,game,topic,q);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   return p;
+  }
   if(Evidence.shop(q)){
    String canonical=d.select("link[rel=canonical]").attr("abs:href");
    if(Web.safe(canonical)&&Web.host(canonical).equals(p.label))p.url=canonical;
@@ -425,6 +430,7 @@ class Research {
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
   if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
   if(Evidence.months(q)){terms=topic+" 북반구";alt=topic+" 남반구 도감";}
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
@@ -454,6 +460,22 @@ class Research {
   return first;
  }
  // A partial listing never becomes a guide without an independent price and stat match.
+ static boolean confirmCapacity(Page source,Page check,String topic,String q)throws JSONException{
+  if(source==null||check==null||source.label.equals(check.label))return false;
+  JSONObject a=source.facts.magazineData,b=check.facts.magazineData;
+  if(!a.getBoolean("primary")||b.getBoolean("primary")||!a.getString("season").equals(b.getString("season"))||
+     !a.getJSONArray("capacity").toString().equals(b.getJSONArray("capacity").toString()))return false;
+  List<String> tiers=Arrays.asList("기본","흰","파랑","보라");
+  for(int i=1;i<tiers.size();i++){
+   if(!q.endsWith(" "+tiers.get(i)+" 탄창 장탄수"))continue;
+   source.facts.guide=a.put("tiers",new JSONArray(tiers)).put("selected",i).put("verifiedBy",check.label).put("secondURL",check.url);
+   source.add(topic,q,source.url);
+   source.add(topic,"시즌 및 장탄수 대조",check.url);
+   source.score=300;
+   return true;
+  }
+  return false;
+ }
  static boolean confirmShop(Page source,Page check,String topic,String q)throws JSONException{
   if(source==null||check==null||source.label.equals(check.label))return false;
   JSONObject a=source.facts.listing,b=check.facts.listing;
@@ -490,6 +512,11 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.attachment(q)){
+     if(Evidence.itemName(a.text(),topic)&&norm(a.text()).startsWith(norm(topic)))
+      checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
+     continue;
+    }
     if(Evidence.shop(q)){
      if(a.text().startsWith(topic)&&!a.text().matches("(?i).*(arena|아레나).*"))
       checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
@@ -712,6 +739,7 @@ class Research {
   List<Page> docs=new ArrayList<>();
   // Respect result order, but stop waiting for the remaining pages on a complete match.
   Page rulePage=null,artPage=null;
+  Page magPrimary=null,magOther=null;
   Page growthPage=null,metricPage=null,habitatPage=null,shopSource=null,shopCheck=null;
   List<Future<Page>> pending=new ArrayList<>();
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
@@ -725,6 +753,14 @@ class Research {
      if(ready!=null){f=ready.poll(remaining,TimeUnit.NANOSECONDS);if(f==null)break;}
      Page page=f.get(remaining,TimeUnit.NANOSECONDS);
      if(page==null)continue;
+     if(Evidence.attachment(q)){
+      if(page.facts.guide!=null)return page;
+      JSONObject data=page.facts.magazineData;
+      if(data==null)continue;
+      if(data.getBoolean("primary"))magPrimary=page;else magOther=page;
+      if(confirmCapacity(magPrimary,magOther,topic,q))return magPrimary;
+      continue;
+     }
      if(Evidence.shop(q)){
       JSONObject item=page.facts.listing;
       if(item==null)continue;
