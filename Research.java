@@ -262,7 +262,7 @@ class Research {
   if(Evidence.cooldown(q)){
    if(!Evidence.skillPage(d,game,topic))return p;
    try{p.facts.skill(d,game,topic);}catch(Exception ignored){}
-   if(p.facts.guide!=null){p.add(topic,p.facts.guide.optString("seconds"),d.location());p.score=300;}
+   if(p.facts.guide!=null){p.add(topic,p.facts.guide.optString("seconds"),d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
   if(key.length()<2||(!linked&&!belongs(d,game))||!d.select(".noarticletext,.mw-search-results").isEmpty())return p;
@@ -1112,6 +1112,20 @@ class Research {
  }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
+   String owner=Evidence.owner(topic);
+   try{
+    Document results=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+owner+" 나무위키"));
+    int checked=0;
+    for(Element link:results.select(".result:not(.result--ad) a.result__a")){
+     if(!norm(link.text()).startsWith(norm(owner))||!norm(link.text()).contains(norm(game).replaceFirst("[0-9]+$","")))continue;
+     String url=destination(link);
+     if(!Web.safe(url)||++checked>2)break;
+     Page page=article(Web.doc(url),game,topic,q,false);
+     if(page.facts.guide!=null)return page;
+    }
+   }catch(java.io.IOException ignored){}
+  }
   if(Evidence.raidEntry(q)&&q.startsWith(topic+" "))return raid(game,q,topic);
   if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);

@@ -31,4 +31,16 @@ if __name__=='__main__':
   t.reload()
   assert E("cache.length===1&&cache[0].legacy&&!stored('saved')")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("remainingSeconds(20,4,2100)===14 && remainingSeconds(9,10,0)===0")
+  E("""identify('연습장');remember('연습생 물의 장벽')
+    lookup('연습생 물의 장벽 쿨타임',false,'guide',{at:Date.now(),seconds:5})
+    receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['기술','설명']],facts:{guide:{seconds:'20초'}}})""")
+  assert E("$('desc').textContent.includes('15초 남음')")
+  assert E("!JSON.stringify(cache).includes('request')")
+  E("lookup(current.q)")
+  assert E("!skillClock&&document.querySelector('.timing b').textContent==='20초'")
+  assert not errors,errors
   print('PASS')

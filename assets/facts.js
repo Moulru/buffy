@@ -26,6 +26,9 @@ function terrainMap(c,panel,main){
  }
  load(m.zoom)
 }
+function remainingSeconds(base,elapsed,age){
+ return Math.max(0,Math.ceil(base-elapsed-Math.max(0,age)/1000))
+}
 function showFacts(c){
  const f=c.facts,el=$('results')
  if(!f)return false
@@ -280,6 +283,19 @@ function showFacts(c){
     '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast):
     '<div class="needed">'+g.requirements.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'+row('획득처',g.location)
    el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준')+'</small></section>'
+   if(skill&&typeof skillClock!=='undefined'&&skillClock?.request===seq){
+    const clock=skillClock,base=parseFloat(g.seconds),value=el.querySelector('.timing b')
+    const initial=remainingSeconds(base,clock.seconds,0)
+    $('desc').textContent='기본 '+g.seconds+'　·　질문 시 '+initial+'초 남음　·　가속·초기화 제외'
+    el.querySelector('.timing span').textContent='예상 남은 시간'
+    function tick(){
+     if(!value.isConnected||skillClock!==clock||clock.request!==seq)return
+     const left=remainingSeconds(base,clock.seconds,Date.now()-clock.at)
+     value.textContent=left?left+'초':'사용 가능 예상'
+     if(left)setTimeout(tick,1000)
+    }
+    tick()
+   }
    const img=el.querySelector('img')
    if(img)img.onerror=()=>img.remove()
    return true

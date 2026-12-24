@@ -68,7 +68,7 @@ const patterns=[
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
  [/관문별|관문마다|각관문|더보기.*골드/,"관문별 골드"],
  [/궁(?:극기)?(?:이|은)?(?:몇포인트|포인트몇|몇구슬)/,'궁극기 포인트'],
- [/쿨다운|쿨타임|재사용대기시간|쿨몇초/,'쿨타임'],
+ [/쿨다운|쿨타임|재사용대기시간|쿨몇초|쿨얼마나남/,'쿨타임'],
  [/능력치|스탯|스텟/,'필요 능력치'],
  [/헤드샷|피해량|데미지|대미지|성공확률/,'능력치'],
  [/드[롭랍]|뭐줘|뭐주|확률|보상|뭘줘|떨구/,'드롭'],
@@ -174,13 +174,13 @@ function turn(q,spoken){
  const heading=(!title&&q.match(/^(.{2,38}?)에서\s+(.{2,})$/))||q.match(/^(?:(?:야|나|우리|자|그럼|오늘은|지금|이제)\s*)*([가-힣a-zA-Z0-9 :'-]{2,40}?)\s*(?:해\s?보자|시작하자|하자|할\s?거야|하는데|[을를]?\s?하고\s?있는데|플레이\s?중|게임\s?시작|로\s?바꿔|로\s?전환)(.*)$/)
  const userTurn=++runId;routing=true
  routeTimeout=setTimeout(()=>{if(runId===userTurn){discard();nextTurn()}},65000)
- function submit(query,view,subject){
+ function submit(query,view,subject,clock=null){
   if(userTurn!==runId||held||spoken&&!active)return nextTurn()
   if(!query||spoken&&!safe(query))return nextTurn()
   if(spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
   lastAt=Date.now();lastAuto=query
   remember(subject||query)
-  lookup(query,false,view)
+  lookup(query,false,view,clock)
   nextTurn()
  }
  function selectGame(proposal,rest){
@@ -514,13 +514,14 @@ function turn(q,spoken){
   })
  }
  const use=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +(?:(?:쓰려면|사용하려면|장착하려면|끼려면|착용하려면) +)?(?:필요 |요구 )?(?:능력치|스탯|스텟)(?:가|는|이|은)? *(?:얼마|필요|몇|뭐|알려|[?]|$)/)
- const timerQuery=q.trim().match(/^([가-힣A-Za-z0-9'-]+ +[가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:쿨타임|재사용 *대기 *시간|쿨)(?:이|은|은요)? *(?:몇|얼마|뭐|알려|[?]|$)/)
+ const elapsed=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){1,3}?) +(?:쓴|사용한|빠진|던진) *지 *(\d{1,3}) *초 *(?:됐는데|지났는데|됐어|지났어)?[, ]*(?:쿨(?:타임|다운)?|재사용 *대기 *시간) *(?:몇 *초|얼마나) *남/)
+ const timerQuery=elapsed||q.trim().match(/^([가-힣A-Za-z0-9'-]+ +[가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:쿨타임|재사용 *대기 *시간|쿨)(?:이|은|은요)? *(?:몇|얼마|뭐|알려|[?]|$)/)
  const focused=use||timerQuery
  if(title&&spoken&&!follow&&focused&&safe(focused[1])&&!digest(focused[1]).includes(digest(title))){
   const subject=focused[1]
   return think(promptFor('Copy just the Korean name of the equipment or the character and skill from the question. Omit verbs and stats. If unrelated to a game return 0.',q),20,raw=>{
    if(!raw||raw==='0'||!digest(q).includes(digest(raw))||!(digest(raw).startsWith(digest(subject))||subject.split(/ +/).some(word=>digest(word)===digest(raw))||digest(subject).endsWith(digest(raw))))return classify()
-   submit(subject+(use?' 필요 능력치':' 쿨타임'),'guide',subject)
+   submit(subject+(use?' 필요 능력치':' 쿨타임'),'guide',subject,elapsed?{at:now,seconds:+elapsed[2]}:null)
   })
  }
  const targeted=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +((?:승급|돌파|각성|진화|한계돌파|강화|승격|초월)\s*(?:재료|소재)|약점(?:\s*(?:속성|원소))?|(?:속성|원소)\s*약점)(?:이|가|은|는|를|을)?\s*(?:뭐|어떤|얼마|알려|어떻|필요|몇|추천|[?]|$)/)

@@ -244,10 +244,15 @@ final class Evidence {
  static boolean skillPage(Document d,String game,String subject){
   String skill=ability(subject),title=norm(d.title());
   if(skill.isEmpty()||!title.startsWith(norm(owner(subject))))return false;
+  if(title.matches(".*"+Pattern.quote(norm(game))+"[0-9].*"))return false;
   if(title.contains(norm(game)))return true;
   String family=norm(game).replaceFirst("[0-9]+$","");
   if(family.length()<2||!title.contains(family)||family.equals(norm(game)))return false;
-  // A series page must identify the requested edition inside this ability's section.
+  // A dated roster entry may establish that the character debuted in this edition.
+  for(Element li:d.select("li")){
+   String entry=norm(li.text());
+   if(entry.matches("[0-9]{4}년[0-9]{1,2}월[0-9]{1,2}일"+Pattern.quote(norm(game)+norm(owner(subject)))+"추가"))return true;
+  }
   boolean here=false;
   for(Element part:d.select("h2,h3,h4,h5,li")){
    if(part.tagName().startsWith("h"))here=norm(part.text()).contains(norm(skill));
@@ -259,15 +264,30 @@ final class Evidence {
   String skill=ability(subject);
   if(!skillPage(d,game,subject))return;
   boolean here=false;
-  for(Element block:d.select("h2,h3,h4,h5,table")){
+  for(Element block:d.select("h2,h3,h4,h5,table,strong,b")){
+   if(block.tagName().matches("strong|b")){
+    if(!here)continue;
+    Matcher inline=Pattern.compile("^(?:재사용 *대기시간|쿨타임) *([0-9]{1,3}(?:[.][0-9]+)?초)$").matcher(block.text());
+    if(!inline.matches())continue;
+    Element box=block.parent();
+    for(int level=0;box!=null&&level<7&&box.text().length()<650;level++,box=box.parent()){
+     Element icon=box.selectFirst("img[alt][src]");
+     if(icon==null||!norm(icon.attr("alt")).endsWith(norm(skill)))continue;
+     String photo=icon.absUrl("src");
+     guide=new JSONObject().put("seconds",inline.group(1)).put("image",Visuals.usable(photo)?photo:"");
+     return;
+    }
+    continue;
+   }
    if(!block.tagName().equals("table")){
-    String text=block.text().replaceFirst("[(（].*$","").trim();
+    String text=block.text().replace("[편집]","").replaceFirst("[(（].*$","").trim();
     here=norm(text).endsWith(norm(skill))&&!text.matches(".*(패치|변경|과거|역사|삭제).*");
     continue;
    }
-   if(!here||block.selectFirst("td table")!=null)continue;
+   if(!here)continue;
    String seconds="",duration="",cast="";
    for(Element field:block.select("strong,b")){
+    if(field.closest("table")!=block)continue;
     String label=norm(field.text());
     if(!(field.nextSibling() instanceof TextNode))continue;
     String value=((TextNode)field.nextSibling()).text().replaceFirst("^\\s*[:：]\\s*","").trim();
