@@ -51,6 +51,16 @@ function showFacts(c){
    el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
    return true
   }
+  if(g.phaseHP||g.removedGold){
+   const hp=!!g.phaseHP
+   $('tag').innerHTML=I('layers')+(hp?'페이즈별 체력':'클리어 보상 변경')
+   $('title').textContent=g.mode+' '+c.subject+'　·　'+(hp?g.stage+' '+g.trillions+'조':'골드 보상 삭제')
+   $('desc').textContent=hp?'보스 체력　'+g.phaseHP:g.removedGold+' 업데이트 기준　·　위키 기록'
+   const rows=hp?[['최대 제한 시간',g.timer],['초당 평균 피해',g.perSecond?'약 '+g.perSecond.toLocaleString('ko-KR')+'억 이상':null],['물리 방어',g.armor]]:
+    [['클리어 골드','0 골드'],['유지된 보상',g.kept]]
+   el.innerHTML='<section class="fieldList pity">'+rows.filter(([,v])=>v).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　'+(hp?'제한 시간 전체 기준 · 전투 지연과 회복 제외':'최신 공지 미확인')+'</small></section>'
+   return true
+  }
   if(g.guaranteed){
    const fmt=n=>n.toLocaleString('ko-KR'),count=g.guaranteed,cost=count*g.unit
    $('tag').innerHTML=I('layers')+'한정 캐릭터　/　픽업 확정'

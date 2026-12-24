@@ -546,6 +546,59 @@ final class Evidence {
   }
   return false;
  }
+ static boolean phaseHP(String q){return q.endsWith("페이즈 체력");}
+ static boolean clearGold(String q){return q.endsWith(" 클리어 골드");}
+ void phaseStats(Document d,String game,String topic,String q)throws JSONException{
+  Matcher match=Pattern.compile(" (이지|노멀|노말|하드|익스트림|헬) ([1-9])페이즈 체력$").matcher(q);
+  if(!match.find()||!norm(d.title()).startsWith(norm(topic))||!Research.belongs(d,game)||sequel(d.title(),game))return;
+  String mode=match.group(1),stage=match.group(2)+"페이즈",heading="";
+  JSONObject result=null;
+  for(Element el:d.select("h2,h3,h4,h5,h6,table")){
+   if(!el.tagName().equals("table")){heading=norm(el.text().replaceFirst("^(?:[0-9]+[.])+ +","").replace("[편집]",""));continue;}
+   if(!heading.equals(norm(stage))&&!heading.equals(norm(stage+mode+"전용")))continue;
+   Element first=el.selectFirst("tr");
+   if(first==null||!norm(first.text()).endsWith(norm(topic)))continue;
+   String hp="",timer="",armor="";
+   for(Element row:el.select("tr")){
+    if(row.childrenSize()!=2)continue;
+    String k=norm(row.child(0).text()),v=row.child(1).text();
+    if(k.equals("hp")||k.equals("체력"))hp=v;
+    if(k.equals("제한시간")&&v.matches("[1-9][0-9]{0,2} *(분|초)"))timer=v;
+    if(k.equals("물리방어")&&v.matches("[0-9]{1,4}%"))armor=v;
+   }
+   String prefix=heading.equals(norm(stage))?"(?:^| )"+mode+" *: *":"^";
+   Matcher m=Pattern.compile(prefix+"([1-9][0-9]{0,2}(?:,[0-9]{3}){4,5}) *[(]([0-9]+)조(?: *([0-9]{1,4})억)?[)]").matcher(hp);
+   if(!m.find())continue;
+   long n=Long.parseLong(m.group(1).replace(",",""));
+   long units=n/100000000L;
+   if(n%100000000L!=0||!Long.toString(units/10000).equals(m.group(2))||units%10000!=(m.group(3)==null?0:amount(m.group(3)))||result!=null)return;
+   result=new JSONObject().put("phaseHP",m.group(1)).put("trillions",java.math.BigDecimal.valueOf(units,4).stripTrailingZeros().toPlainString())
+     .put("mode",mode).put("stage",stage).put("timer",timer).put("armor",armor);
+   if(timer.endsWith("초"))result.put("perSecond",Math.ceil(units/Double.parseDouble(timer.replaceAll("[^0-9]",""))));
+  }
+  guide=result;
+ }
+ void removedGold(Document d,String game,String topic,String q)throws JSONException{
+  String desc=norm(d.select("meta[property=og:description]").attr("content"));
+  if(!desc.contains(norm(game+topic))||sequel(d.title(),game)||!d.body().text().contains(topic))return;
+  String mode=q.substring(topic.length()).trim().split(" ")[0];
+  Pattern removal=Pattern.compile("(20[0-9]{2}[.][01][0-9][.][0-3][0-9]) [^.]{0,24}(?:업데이트|패치)[^.,]{0,15}, *([가-힣]{1,8} 보상(?:과 [가-힣]{1,8} 보상)?)을 제외한 모든 보상이 (?:삭제|제거)되었다[.]");
+  boolean rewards=false;
+  for(Element el:d.select("h2,h3,h4,div:has(> br)")){
+   if(!el.tagName().equals("div")){rewards=editionName(el).endsWith("보상");continue;}
+   if(!rewards)continue;
+   String s=el.ownText();
+   if(!s.contains("골드")||!s.contains(mode)||s.length()>3500)continue;
+   Matcher m=removal.matcher(s);
+   if(!m.find()||m.group(2).contains("골드")||!s.substring(m.end()).trim().isEmpty()||
+      m.group().matches(".*(싱글|하드|노말|노멀|일부|예정|예상|루머).*"))continue;
+   java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy.MM.dd",Locale.ROOT);
+   fmt.setLenient(false);
+   try{if(fmt.parse(m.group(1)).after(new Date()))continue;}catch(java.text.ParseException bad){continue;}
+   guide=new JSONObject().put("removedGold",m.group(1)).put("kept",m.group(2)).put("mode",mode);
+   return;
+  }
+ }
  void gates(Document d,String q)throws Exception{
   Matcher mode=gateIntent.matcher(q);if(!mode.find())return;
   String difficulty=mode.group(1);
@@ -2143,7 +2196,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return attachment(q)||shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return phaseHP(q)||clearGold(q)||attachment(q)||shop(q)||months(q)||budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

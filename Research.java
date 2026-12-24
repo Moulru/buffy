@@ -125,6 +125,14 @@ class Research {
    try{p.facts.typeChart(d,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
+  if(Evidence.phaseHP(q)||Evidence.clearGold(q)){
+   try{
+    if(Evidence.phaseHP(q))p.facts.phaseStats(d,game,topic,q);
+    else p.facts.removedGold(d,game,topic,q);
+   }catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   return p;
+  }
   if(Evidence.attachment(q)){
    try{p.facts.attachmentGuide(d,game,topic,q);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
@@ -437,6 +445,8 @@ class Research {
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
+  if(Evidence.phaseHP(q)){terms=topic+" 체력";alt=q;}
+  if(Evidence.clearGold(q)){terms=topic+" 골드";alt=topic+" 보상 삭제";}
   if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
   if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
   if(Evidence.months(q)){terms=topic+" 북반구";alt=topic+" 남반구 도감";}
@@ -459,6 +469,8 @@ class Research {
   if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
    try{
     Page retry=webResults(game,q,topic,alt);
+    if(Evidence.clearGold(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())
+     return webResults(game,q.replace("클리어 골드","관문별 골드"),topic,topic+" 골드 보상");
     if(Evidence.combo(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())
      return webResults(game,q,topic,topic+" 진화 조건");
     if(first==null||retry.facts.guide!=null||retry.score>first.score||first.rows.isEmpty())return retry;
@@ -519,6 +531,12 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.phaseHP(q)||Evidence.clearGold(q)){
+     if(line.contains(norm(topic))&&(Evidence.phaseHP(q)?norm(a.text()).startsWith(norm(topic+game)):
+        Web.host(url).contains("wiki")&&preview.contains("골드")))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.attachment(q)){
      if(Evidence.itemName(a.text(),topic)&&norm(a.text()).startsWith(norm(topic)))
       checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
