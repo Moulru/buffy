@@ -1505,7 +1505,87 @@ final class Evidence {
   guide=new JSONObject().put("metrics",fields).put("category",rarity?"희귀도":"배치 비용")
     .put("condition",game+"　·　기본 정보").put("image",image);
  }
- static boolean focusedArticle(String q){return unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean special(String q){return q.endsWith(" 기술 목록");}
+ static String castName(String title,String game){
+  Matcher m=Pattern.compile("^([^()/]{2,32})\\(([^()]+)\\)$").matcher(title.split(" [-|–] ")[0].trim());
+  return m.matches()&&norm(m.group(2)).equals(norm(game))?m.group(1).trim():"";
+ }
+ // Allow one similar vowel or initial glide in a unique same-game name.
+ static boolean closeName(String a,String b){
+  String x=norm(a),y=norm(b);
+  if(x.equals(y))return true;
+  if(x.length()!=y.length()||x.length()<2)return false;
+  int changes=0;
+  for(int i=0;i<x.length();i++){
+   int l=x.charAt(i)-0xac00,r=y.charAt(i)-0xac00;
+   if(l==r)continue;
+   if(l<0||r<0||l>11171||r>11171||l%28!=r%28||++changes>1)return false;
+   int v=l/28%21,w=r/28%21;
+   boolean glide=i==0&&((l/588==11&&(v==3||v==7))||(r/588==11&&(w==3||w==7)));
+   if(l/588!=r/588&&!glide)return false;
+   if(!(v==1||v==3||v==5||v==7)||!(w==1||w==3||w==5||w==7))return false;
+  }
+  return changes==1;
+ }
+ void specialGuide(Document d,String game,String topic,String q)throws JSONException{
+  String name=castName(d.title(),game);
+  if(name.isEmpty())return;
+  if(!closeName(name,topic)){
+   if(!topic.matches("[A-Za-z '-]+"))return;
+   boolean confirmed=false;
+   for(Element cell:d.select("tr:first-child > td,tr:first-child > th")){
+    String text=norm(cell.text());
+    if(text.equals(norm(topic+name))||text.equals(norm("The "+topic+name))||text.equals(norm(name+topic))){confirmed=true;break;}
+   }
+   if(!confirmed)return;
+  }
+  String kind=q.endsWith("고유 기술 목록")?"고유":"특수";
+  boolean active=false;
+  for(Element el:d.select("h2,h3,table")){
+   if(!el.tagName().equals("table")){
+    active=el.text().replaceAll("[0-9. ]|\\[편집\\]","").matches(kind+"(기술|능력|스킬)");
+    continue;
+   }
+   if(!active||el.select("table").size()!=1)continue;
+   JSONArray fields=new JSONArray();
+   String caption=closeName(name,topic)&&!norm(name).equals(norm(topic))?"검색된 이름　·　"+name:kind+" 기술";
+   List<Element> rows=el.select("tr");
+   if(rows.size()==1&&rows.get(0).childrenSize()>=2&&rows.get(0).childrenSize()<=4){
+    Set<String> seen=new HashSet<>();
+    for(Element cell:rows.get(0).children()){
+     Element detail=cell.selectFirst("details");
+     if(detail==null)return;
+     Element head=cell.clone();head.select("details").remove();
+     String label=head.text().split(" [A-Z]")[0].trim();
+     if(!label.matches("[가-힣0-9 ]{1,18}")||!seen.add(label))return;
+     fields.put(pair("기술 "+seen.size(),label));
+     Matcher unlock=Pattern.compile("([가-힣]+ 레벨 [0-9]+)을 달성하여 (.{1,15}) 잠금 해제").matcher(detail.text());
+     if(unlock.find())caption=unlock.group(1)+" 기준　·　"+unlock.group(2)+"에게 기술 공유";
+    }
+   }else{
+    Matcher skill=Pattern.compile("^"+kind+" (?:기술|능력|스킬) (.{1,26}?) *\\([^)]{1,60}\\) ([^.!?]{4,60}[.!?])").matcher(el.text());
+    if(!skill.find())continue;
+    fields.put(pair("명칭",skill.group(1).trim())).put(pair("효과",skill.group(2)));
+    Matcher stat=Pattern.compile("(개수|[가-힣]+ 횟수|[가-힣]+ 시간|사거리) *: *([0-9.]+(?:개|회|초|m))").matcher(el.text());
+    while(stat.find()&&fields.length()<5)fields.put(pair(stat.group(1),stat.group(2)));
+   }
+   String image=d.select("meta[property=og:image]").attr("abs:content");
+   // Prefer a matching character thumbnail over the site's generic social card.
+   if(topic.matches("[A-Za-z '-]{3,}")){
+    Pattern token=Pattern.compile("(?i)(?:^| )"+Pattern.quote(topic)+"(?: |$)");
+    for(Element img:d.select("img[alt][src]")){
+     String alt=img.attr("alt"),src=img.absUrl("src");
+     if(token.matcher(alt).find()&&alt.toLowerCase(Locale.ROOT).matches(".*(portrait|select|character).*")&&Visuals.usable(src)){
+      image=src;break;
+     }
+    }
+   }
+   guide=new JSONObject().put("metrics",fields).put("skillOwner",name).put("condition",caption)
+    .put("category",kind+" 기술").put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

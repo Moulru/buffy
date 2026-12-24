@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
  [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
  [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)/,'캐릭터 정보'],
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
@@ -195,6 +196,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const special=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(고유|특수) *(?:능력|기술|스킬)(?:이|은|가|는)? *뭐/)
+ if(title&&!follow&&special){
+  const phrase=special[1].trim()
+  return think(promptFor('Copy the character name exactly as spoken in Korean, removing only topic particles.',phrase),14,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+' '+special[2]+' 기술 목록','guide',subject)
+  })
+ }
  const bossHP=q.trim().match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +(?:(\d{1,2}) *회차 +)?(?:체력|피통|HP)(?:이|은)? *(?:얼마야|얼마지|몇이야|몇이지)/i)
  const bounty=q.trim().match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +(?:잡으면|처치하면) +([가-힣]{1,8}?) *(?:얼마나|얼마|몇)/)
  if(title&&!follow&&(bossHP||bounty)){

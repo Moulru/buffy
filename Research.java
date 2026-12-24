@@ -107,9 +107,10 @@ class Research {
   if(Evidence.focusedArticle(q)){
    if(Evidence.ammo(q)){
     if(!Evidence.inventoryPage(d,game,topic))return p;
-   }else if(!Evidence.unitQuery(q)&&!Evidence.bossQuery(q)&&(!belongs(d,game)||Evidence.sequel(d.title(),game)))return p;
+   }else if(!Evidence.special(q)&&!Evidence.unitQuery(q)&&!Evidence.bossQuery(q)&&(!belongs(d,game)||Evidence.sequel(d.title(),game)))return p;
    try{
-    if(Evidence.unitQuery(q))p.facts.unitGuide(d,game,topic,q);
+    if(Evidence.special(q))p.facts.specialGuide(d,game,topic,q);
+    else if(Evidence.unitQuery(q))p.facts.unitGuide(d,game,topic,q);
     else if(Evidence.bossQuery(q))p.facts.bossGuide(d,game,topic,q);
     else if(Evidence.abilityQuery(q))p.facts.abilityGuide(d,game,topic,q);
     else if(Evidence.profile(q))p.facts.profileGuide(d,topic,q);
@@ -349,6 +350,10 @@ class Research {
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
   if(Evidence.placement(q)||Evidence.food(q)){terms=topic;alt=topic+(Evidence.food(q)?" 레시피":" 건설 조건");}
+  if(Evidence.special(q)){
+   terms=topic+(game.matches("[A-Za-z0-9 ':.-]+")?" 나무위키":"");
+   alt=terms;
+  }
   if(Evidence.unitQuery(q)){terms=topic;alt=topic+(q.endsWith("비용")?" 비용":" 희귀도");}
   if(Evidence.bossQuery(q)){terms=topic;alt=topic+(q.endsWith("체력")?" 체력":" 보상");}
   if(Evidence.abilityQuery(q)){terms=topic;alt=topic+(q.endsWith("포인트")?" 궁극기 비용":" 재사용 대기시간");}
@@ -403,6 +408,12 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.special(q)){
+     String candidate=Evidence.castName(a.text(),game);
+     if(!candidate.isEmpty()&&(Evidence.closeName(candidate,topic)||topic.matches("[A-Za-z '-]+")))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.unitQuery(q)){
      String title=norm(a.text().split(" [-|–] ")[0]);
      if(title.equals(norm(topic))||title.equals(norm(topic+game)))checkMeta.add(new String[]{a.text(),preview,url});
@@ -492,6 +503,17 @@ class Research {
   List<Callable<Page>> reads=new ArrayList<>();
   Set<String> seen=new HashSet<>();
   List<String[]> candidates=new ArrayList<>(p.rows);
+  if(Evidence.special(q)&&!topic.matches("[A-Za-z '-]+")){
+   boolean exact=false;
+   Set<String> names=new HashSet<>();
+   for(String[] hit:checkMeta){
+    String name=norm(Evidence.castName(hit[0],game));
+    names.add(name);
+    if(name.equals(norm(topic)))exact=true;
+   }
+   if(exact)checkMeta.removeIf(hit->!norm(Evidence.castName(hit[0],game)).equals(norm(topic)));
+   else if(names.size()>1)return null;
+  }
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    String name=norm(r[0]);
