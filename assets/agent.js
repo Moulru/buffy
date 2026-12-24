@@ -196,6 +196,16 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const natural=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +자연 *(?:스폰|생성|소환|출현) *조건/)
+ const height=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +([가-힣]{1,12})에서 *몇 *(?:층|블록|높이)/)
+ if(title&&!follow&&(natural||height)){
+  const phrase=(natural||height)[1].trim()
+  return think(promptFor('Copy only the creature name in Korean. Preserve spelling and remove topic particles.',phrase),18,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+(height?' '+height[2]+' 생성 고도':' 자연 생성 조건'),'guide',subject)
+  })
+ }
  const special=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +(고유|특수) *(?:능력|기술|스킬)(?:이|은|가|는)? *뭐/)
  if(title&&!follow&&special){
   const phrase=special[1].trim()

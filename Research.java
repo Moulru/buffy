@@ -104,6 +104,23 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
+  if(Evidence.spawn(q)){
+   if(!linked||!Evidence.exactTitle(d.title(),topic))return p;
+   try{
+    if(q.endsWith("고도"))p.facts.altitude(d,topic,q);
+    else{
+     Element en=d.selectFirst("a[hreflang=en][data-title]");
+     if(en==null||!Web.host(en.absUrl("href")).equals(Web.host(d.location())))return p;
+     Document source=Web.doc(en.absUrl("href"));
+     String name=en.attr("data-title");
+     if(name.length()<2||!Web.host(source.location()).equals(Web.host(d.location()))||!Evidence.exactTitle(source.title(),name))return p;
+     p=new Page(source.location());
+     p.facts.naturalSpawn(source,name);
+    }
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   }catch(Exception ignored){}
+   return p;
+  }
   if(Evidence.focusedArticle(q)){
    if(Evidence.ammo(q)){
     if(!Evidence.inventoryPage(d,game,topic))return p;
@@ -354,6 +371,7 @@ class Research {
    terms=topic+(game.matches("[A-Za-z0-9 ':.-]+")?" 나무위키":"");
    alt=terms;
   }
+  if(Evidence.spawn(q)){terms=topic;alt=topic+" 위키";}
   if(Evidence.unitQuery(q)){terms=topic;alt=topic+(q.endsWith("비용")?" 비용":" 희귀도");}
   if(Evidence.bossQuery(q)){terms=topic;alt=topic+(q.endsWith("체력")?" 체력":" 보상");}
   if(Evidence.abilityQuery(q)){terms=topic;alt=topic+(q.endsWith("포인트")?" 궁극기 비용":" 재사용 대기시간");}
@@ -408,6 +426,10 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.spawn(q)){
+     if(Web.host(url).contains("wiki")&&Evidence.exactTitle(a.text(),topic))checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.special(q)){
      String candidate=Evidence.castName(a.text(),game);
      if(!candidate.isEmpty()&&(Evidence.closeName(candidate,topic)||topic.matches("[A-Za-z '-]+")))
@@ -574,7 +596,7 @@ class Research {
      if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
      return frame;
     });
-   }else if(Evidence.habitat(q)&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
+   }else if((Evidence.spawn(q)||Evidence.habitat(q))&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
     wikiPending=true;
     reads.add(0,()->{
      Document page=Web.doc(link);

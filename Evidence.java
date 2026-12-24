@@ -1614,7 +1614,59 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean spawn(String q){return q.endsWith(" 자연 생성 조건")||q.endsWith(" 생성 고도");}
+ void altitude(Document d,String topic,String q)throws JSONException{
+  String zone=q.substring(topic.length(),q.length()-" 생성 고도".length()).trim();
+  if(!zone.matches("[가-힣]{1,12}"))return;
+  for(Element p:d.select("p")){
+   String text=p.text();
+   if(!text.startsWith(topic)||!text.contains(zone))continue;
+   Matcher m=Pattern.compile("Y *좌표 *(-?\\d+) *[~–-] *(-?\\d+),? *밝기 *(\\d+) *(이하|미만)").matcher(text);
+   if(!m.find()||Integer.parseInt(m.group(2))<=Integer.parseInt(m.group(1))||!text.substring(0,m.start()).contains(zone))continue;
+   JSONArray rows=new JSONArray().put(pair("Y",m.group(1)+" ~ "+m.group(2))).put(pair("밝기",m.group(3)+" "+m.group(4)));
+   Matcher phase=Pattern.compile("([가-힣]{2,6})일 때 (?:더욱 |더 )?많이 생성").matcher(text);
+   if(phase.find())rows.put(pair("출현 증가",phase.group(1)));
+   phase=Pattern.compile("([가-힣]{2,6})일 때(?:에는|는)? 생성되지 않").matcher(text);
+   if(phase.find())rows.put(pair("출현 안 함",phase.group(1)));
+   String image=d.select("meta[property=og:image]").attr("abs:content");
+   guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","생성 높이").put("condition",zone+" 기준").put("image",Visuals.usable(image)?image:"");
+   return;
+  }
+ }
+ void naturalSpawn(Document d,String name)throws JSONException{
+  for(Element p:d.select("p")){
+   String intro=p.text();
+   if(!intro.contains("spawn naturally"))continue;
+   Matcher time=Pattern.compile("\\((\\d{1,2}:\\d\\d [AP]M)\\)").matcher(intro);
+   Element list=p.nextElementSibling();
+   if(!time.find()||list==null||!list.tagName().equals("ul")||list.nextElementSibling()==null)continue;
+   String rules=list.text(),result=list.nextElementSibling().text();
+   Matcher chance=Pattern.compile("([0-9]+/[0-9]+) \\(([0-9.]+%)\\) chance for (?:the )?"+Pattern.quote(name)+" to spawn",Pattern.CASE_INSENSITIVE).matcher(result);
+   if(!chance.find())continue;
+   JSONArray rows=new JSONArray().put(pair("자연 출현",chance.group(1)+" ("+chance.group(2)+")"));
+   Matcher stats=Pattern.compile("at least (\\d+) maximum health and at least (\\d+) defense").matcher(rules);
+   if(stats.find())rows.put(pair("한 명 이상","최대 체력 ≥ "+stats.group(1)+"　방어력 ≥ "+stats.group(2)));
+   Matcher npc=Pattern.compile("At least (\\w+) town NPCs").matcher(rules);
+   if(npc.find()){
+    String n=npc.group(1);
+    int index=Arrays.asList("zero","one","two","three","four","five","six","seven","eight","nine","ten").indexOf(n);
+    if(index>0||n.matches("[0-9]+"))rows.put(pair("마을 NPC",(index>0?String.valueOf(index):n)+"명 이상"));
+   }
+   if(rules.contains("No boss is already alive"))rows.put(pair("다른 보스","생존 중이면 불가"));
+   if(rules.contains("Time is not being accelerated"))rows.put(pair("시간 가속","사용 중이면 불가"));
+   if(rows.length()<3)continue;
+   String[] fraction=chance.group(1).split("/");
+   double rate=Double.parseDouble(chance.group(2).replace("%",""));
+   double ratio=100*Double.parseDouble(fraction[0])/Double.parseDouble(fraction[1]);
+   if(!Double.isFinite(ratio)||rate>100||Math.abs(rate-ratio)>0.01)continue;
+   String scope=rules.contains("has not yet been defeated in the current world")?"미처치 월드 · ":"";
+   if(rules.contains("None of the following events are active"))rows.put(pair("일부 이벤트","진행 중이면 불가"));
+   guide=new JSONObject().put("metrics",rows).put("category","자연 출현").put("spawnRate",rate)
+    .put("condition",scope+time.group(1)+" 판정 · 주요 조건만 표시");
+   return;
+  }
+ }
+ static boolean focusedArticle(String q){return spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }
