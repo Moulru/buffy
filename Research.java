@@ -424,6 +424,7 @@ class Research {
   Map<String,String> itemIndexes=new LinkedHashMap<>();
   List<String> supplemental=new ArrayList<>();
   List<String[]> checkMeta=new ArrayList<>();
+  String bossIndex="";
   Page p=new Page(d.location());p.note="검색 결과 발췌 · 원문 확인 필요";p.score=25;
   for(Element item:d.select(".result:not(.result--ad)")){
    Element a=item.selectFirst("a.result__a");if(a==null)continue;
@@ -453,7 +454,12 @@ class Research {
      continue;
     }
     if(Evidence.bossQuery(q)){
-     if(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic)))checkMeta.add(new String[]{a.text(),preview,url});
+     String boss=a.text().split(" [-|–] ")[0];
+     if(bossIndex.isEmpty()&&Web.host(url).contains("wiki")&&!preview.contains(topic))bossIndex=url;
+     if(norm(boss).equals(norm(game))&&Web.host(url).contains("wiki"))bossIndex=url;
+     else if(norm(boss).equals(norm(topic))||Web.host(url).contains("wiki")&&boss.endsWith(" "+topic)&&topic.length()>=3||
+        Web.host(url).contains("wiki")&&line.contains(norm(game))&&preview.contains(topic)&&preview.matches(".*(불린|부른|별명|통칭|약칭).*"))
+      checkMeta.add(new String[]{boss,preview,url});
      continue;
     }
     if(Evidence.abilityQuery(q)||Evidence.profile(q)||Evidence.placement(q)||Evidence.food(q)){
@@ -546,6 +552,18 @@ class Research {
    }
    if(exact)checkMeta.removeIf(hit->!norm(Evidence.castName(hit[0],game)).equals(norm(topic)));
    else if(names.size()>1)return null;
+  }
+  if(Evidence.bossQuery(q)&&!bossIndex.isEmpty()&&checkMeta.size()==1&&!norm(checkMeta.get(0)[0]).equals(norm(topic))){
+   String name=checkMeta.get(0)[0],index=bossIndex;
+   reads.add(()->{
+    Document hub=Web.doc(index);
+    for(Element a:hub.select("a[title][href]")){
+     String target=a.absUrl("href");
+     if(name.equals(a.attr("title"))&&Web.safe(target)&&Web.host(target).equals(Web.host(index)))
+      return article(Web.doc(target),game,topic,q,false);
+    }
+    return null;
+   });
   }
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{

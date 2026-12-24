@@ -80,9 +80,19 @@ function showFacts(c){
    if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
    if(g.cardPair)$('title').textContent=c.subject+'　·　'+label.split(' ')[0]+' '+answer+' / 피해 '+metrics[1][1]
    const rows=metrics.slice(g.cardPair?2:list||g.paired?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   const cycle=g.category==='보스 체력'&&metrics.find(([key])=>key==='다음 회차')
    const rate=g.spawnRate
    const visual=Number.isFinite(rate)&&rate>=0&&rate<=100?'<span class="chanceDial" style="--rate:'+rate+'%"><strong>'+rate+'%</strong></span>':picture(g.image)
    el.innerHTML='<section class="fieldGuide">'+calendar+visual+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   if(cycle){
+    const currentHP=Number(answer.replace(/,/g,'')),nextHP=Number(cycle[1].split('·').pop().replace(/,/g,''))
+    if(currentHP>0&&nextHP>0){
+     const panel=el.querySelector('.fieldList'),last=panel.querySelector('div:last-of-type')
+     const max=Math.max(currentHP,nextHP)
+     const bar=n=>'<i style="width:'+100*n/max+'%"></i>'
+     last.innerHTML='<span>회차별 체력</span><section class="cycles"><div>'+bar(currentHP)+esc(g.condition.split(' ')[0])+'　'+esc(answer)+'</div><div>'+bar(nextHP)+esc(cycle[1].replace(/ *· */,'　'))+'</div></section>'
+    }
+   }
    if(g.points){
     const bars=Array.from(el.querySelectorAll('.fieldList>div')).slice(1)
     const values=bars.map(row=>Number(row.querySelector('b').textContent))

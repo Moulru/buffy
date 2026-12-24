@@ -1548,7 +1548,13 @@ final class Evidence {
   return String.format(Locale.US,"%,d",Integer.parseInt(text.replace(",","")));
  }
  void bossGuide(Document d,String game,String topic,String q)throws JSONException{
-  if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||sequel(d.title(),game))return;
+  String full=d.title().split(" [-|–] ")[0];
+  if(sequel(d.title(),game)||norm(topic).length()<2)return;
+  if(!norm(full).equals(norm(topic))){
+   boolean shortName=full.endsWith(" "+topic)&&norm(topic).length()>=3;
+   String desc=d.select("meta[property=og:description]").attr("content");
+   if(!shortName&&!Pattern.compile("(?<![가-힣])"+Pattern.quote(topic)+"(?: *[(][^)]{1,24}[)])? *(?:으)?로 *(?:불린|부른)").matcher(desc).find())return;
+  }
   boolean match=false;
   for(Element a:d.select("a[href]")){
    String[] path=a.text().split("/");
@@ -1559,13 +1565,22 @@ final class Evidence {
   String[] words=q.split(" ");
   if(words.length<4)return;
   String requested=words[words.length-3];
+  String phase=words[words.length-4];
+  if(!phase.matches("[1-9]페이즈"))phase="";
+  Map<Element,String> headings=new IdentityHashMap<>();
+  String heading="";
+  if(health)for(Element node:d.select("h2,h3,h4,h5,table")){
+   if(node.tagName().equals("table"))headings.put(node,heading);
+   else heading=norm(node.text().replaceFirst("^[0-9.]+ +","").replace("[편집]",""));
+  }
+  boolean mainFight=phase.isEmpty()&&headings.values().stream().anyMatch("보스전"::equals);
   String hp="",next="",weak="",item="",area="",reward="",gain="";
   for(Element table:d.select("table")){
    if(table.select("table").size()!=1)continue;
    List<Element> rows=table.select("tr");
    if(rows.isEmpty())continue;
    String header=norm(rows.get(0).text());
-   if(header.startsWith(norm(topic))){
+   if(header.startsWith(norm(full))){
     for(Element r:rows){
      if(r.childrenSize()!=2)continue;
      String k=norm(r.child(0).text()),v=r.child(1).text();
@@ -1586,7 +1601,9 @@ final class Evidence {
    boolean payout=currency.matches();
    if(!health||rows.size()<3||(!payout&&!header.matches("hp|체력|생명력")))continue;
    List<String> levels=rows.get(1).children().eachText(),values=rows.get(2).children().eachText();
+   if(!payout&&(!phase.isEmpty()||mainFight)&&!(mainFight?"보스전":phase).equals(headings.get(table)))continue;
    int i=column(levels,requested);
+   if(i<0&&!levels.isEmpty()&&levels.get(0).equals("1주차"))i=column(levels,requested.replace("회차","주차"));
    if(i<0||levels.size()!=values.size()||levels.size()!=rows.get(1).childrenSize()||values.size()!=rows.get(2).childrenSize())continue;
    if(payout){
     String value=numberCell(values.get(i));
@@ -1596,10 +1613,10 @@ final class Evidence {
    if(!hp.isEmpty())return;
    hp=numberCell(values.get(i));
    if(hp.isEmpty()||!requested.matches("[1-9][0-9]?회차"))return;
-   if(i+1<levels.size()&&levels.get(i+1).equals((Integer.parseInt(requested.replace("회차",""))+1)+"회차")&&!numberCell(values.get(i+1)).isEmpty())
-    next=levels.get(i+1)+"  ·  "+numberCell(values.get(i+1));
+   if(i+1<levels.size()&&levels.get(i+1).replace("주차","회차").equals((Integer.parseInt(requested.replace("회차",""))+1)+"회차")&&!numberCell(values.get(i+1)).isEmpty())
+    next=levels.get(i+1).replace("주차","회차")+"  ·  "+numberCell(values.get(i+1));
    for(int j=3;j+2<rows.size();j++){
-    if(!norm(rows.get(j).text()).equals("감소율"))continue;
+    if(!norm(rows.get(j).text()).matches("감소율|경감률"))continue;
     Element keys=rows.get(j+1),rates=rows.get(j+2);
     if(keys.childrenSize()!=rates.childrenSize())continue;
     for(int k=0;k<keys.childrenSize();k++){
@@ -1626,7 +1643,7 @@ final class Evidence {
   }
   String image=d.select("meta[property=og:image]").attr("abs:content");
   guide=new JSONObject().put("metrics",fields).put("category",health?"보스 체력":"처치 보상")
-   .put("condition",health?requested+" 기준":"원문 보상 표　·　회차 미표기").put("image",Visuals.usable(image)?image:"");
+   .put("condition",health?requested+" 기준"+(mainFight?" · 보스전":phase.isEmpty()?"":" · "+phase)+(full.equals(topic)?"":" · "+full):"원문 보상 표　·　회차 미표기").put("image",Visuals.usable(image)?image:"");
  }
  static boolean unitQuery(String q){return q.endsWith(" 희귀도 정보")||q.endsWith(" 배치 비용");}
  void unitGuide(Document d,String game,String topic,String q)throws JSONException{
