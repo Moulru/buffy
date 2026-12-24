@@ -141,9 +141,27 @@ function showFacts(c){
   if(g.habitat){
    $('tag').innerHTML=I('map-pin')+'출현 조건'
    $('title').textContent=c.subject
-   $('desc').textContent='장소와 시간 · 포획 조건'
+   $('desc').textContent='장소와 시간 · 포획 조건　·　최신 패치 미확인'
    el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
-   showDetail(c)
+   const map=g.locationMap
+   if(map&&photoURL(map.src)&&localStorage.images5!=='off'){
+    const frame=document.createElement('figure'),img=new Image()
+    frame.className='catchMap'
+    img.referrerPolicy='no-referrer'
+    img.alt=c.subject+' 출현 지도'
+    img.onload=()=>{
+     if(!frame.isConnected)return
+     for(const [x,y] of map.pins){
+      const pin=document.createElement('i')
+      pin.style.left=x*100+'%';pin.style.top=y*100+'%'
+      frame.append(pin)
+     }
+    }
+    img.onerror=()=>frame.remove()
+    frame.append(img)
+    el.querySelector('.catchInfo').prepend(frame)
+    img.src=map.src
+   }else showDetail(c)
    return true
   }
   if(g.requirements||g.seconds){

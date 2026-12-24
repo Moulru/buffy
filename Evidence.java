@@ -153,6 +153,7 @@ final class Evidence {
     Element cell=row.child(1).clone();cell.select("p").before(" │ ");cell.select("br").before(" ");
     String v=cell.text().replaceFirst("^│ *","");
     if(v.isEmpty()||v.length()>95)continue;
+    if(k.contains("시간"))v=clockRange(v);
     where|=k.matches("위치|장소|서식지|출현장소");when|=k.contains("시간")||k.equals("계절");
     fields.put(new JSONArray(Arrays.asList(k,v)));
    }
@@ -1480,10 +1481,41 @@ final class Evidence {
    return;
   }
  }
+ static String clockRange(String text){
+  Matcher m=Pattern.compile("(?i)\\b(1[0-2]|[1-9])(?::([0-5][0-9]))? *(am|pm)\\b").matcher(text);
+  StringBuffer out=new StringBuffer();
+  while(m.find()){
+   int hour=Integer.parseInt(m.group(1))%12+("pm".equalsIgnoreCase(m.group(3))?12:0);
+   m.appendReplacement(out,String.format(Locale.ROOT,"%02d:%s",hour,m.group(2)==null?"00":m.group(2)));
+  }
+  return m.appendTail(out).toString();
+ }
+ static int pixels(Element e,String property){
+  Matcher m=Pattern.compile("(?:^|;)\\s*"+property+"\\s*:\\s*([0-9]{1,4})px\\s*(?:;|$)").matcher(e.attr("style"));
+  return m.find()?Integer.parseInt(m.group(1)):-1;
+ }
+ static JSONObject locationMap(Document d,String topic)throws JSONException{
+  if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||d.select(".mapcontainer").size()!=1)return null;
+  Element map=d.selectFirst(".mapcontainer");
+  int w=pixels(map,"width"),h=pixels(map,"height");
+  if(w<150||h<100||w>2048||h>2048)return null;
+  Element base=map.selectFirst("img[width="+w+"][height="+h+"]");
+  if(base==null||!Visuals.usable(base.absUrl("src")))return null;
+  JSONArray pins=new JSONArray();
+  for(Element pin:map.select(".maplocation")){
+   Element img=pin.selectFirst("img[width][height]");
+   int x=pixels(pin,"left"),y=pixels(pin,"top");
+   if(img==null||x<0||y<0||!img.attr("width").matches("[0-9]{1,2}")||!img.attr("height").matches("[0-9]{1,2}"))return null;
+   int dx=Integer.parseInt(img.attr("width")),dy=Integer.parseInt(img.attr("height"));
+   if(x+dx>w||y+dy>h||pins.length()>=16)return null;
+   pins.put(new JSONArray().put((x+dx/2.0)/w).put((y+dy/2.0)/h));
+  }
+  return pins.length()==0?null:new JSONObject().put("src",base.absUrl("src")).put("pins",pins);
+ }
  JSONObject guide;
  void guide(Document d,String q,String topic)throws Exception{
   if(habitat(q)){
-   if(conditions.length()>0)guide=new JSONObject().put("habitat",conditions);
+   if(conditions.length()>0)guide=new JSONObject().put("habitat",conditions).put("locationMap",locationMap(d,topic));
    return;
   }
   if(structuredRequest(q)){details(d,q,topic);return;}

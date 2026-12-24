@@ -194,3 +194,6 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .frames .fieldList .plus{color:#6befbe}
 .fieldGuide.frames img{width:40%;max-height:34vh}
 #desc kbd{display:inline-block;padding:.12em .46em;border:1px solid #648693;border-radius:.38em;background:#10222e;color:#99ffe4;font:700 1.13em system-ui}
+.catchMap{position:relative;flex:0 0 39%;margin:0}
+.fieldGuide .catchMap img{display:block;width:100%;max-height:none;border-radius:10px}
+.catchMap i{position:absolute;transform:translate(-50%,-50%);width:1.3vw;aspect-ratio:1;background:#ff4a58;border:2px solid white;border-radius:50%;box-shadow:0 0 0 2px #47101c,0 2px 8px #0009}

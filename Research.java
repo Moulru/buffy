@@ -276,6 +276,59 @@ class Research {
    return matches.size()>=2;
   }catch(Exception ignored){return false;}
  }
+ static Document koreanResults(String terms)throws Exception{
+  return Web.doc("https://search.naver.com/search.naver?query="+Web.enc(terms));
+ }
+ static boolean wikiHost(Document results,String host){
+  for(Element a:results.select("a[href^=https]")){
+   String url=a.absUrl("href");
+   if(!Web.host(url).equals(host))continue;
+   if(url.endsWith("/")||norm(a.text()).endsWith("wiki")||a.text().endsWith("위키"))return true;
+  }
+  return false;
+ }
+ static Page koreanGuide(String game,String q,String topic)throws Exception{
+  Document results=koreanResults(game+" "+topic);
+  Map<String,Integer> links=new LinkedHashMap<>();
+  for(Element a:results.select("a[href^=https]")){
+   String url=a.absUrl("href"),title=norm(a.text()),host=Web.host(url);
+   if(!Web.safe(url)||host.equals(Web.host(results.location()))||a.text().length()>110||
+      !title.contains(norm(topic))||Evidence.sequel(a.text(),game))continue;
+   boolean wiki=host.contains("wiki")&&title.startsWith(norm(topic));
+   if(!wiki&&!title.contains(norm(game)))continue;
+   int priority=wiki?0:title.startsWith(norm(game+topic))&&title.matches(".*(날씨|시간|위치|조건|장소).*")?1:
+    title.startsWith(norm(game+topic))?2:3;
+   links.merge(url,priority,Math::min);
+  }
+  Set<String> hosts=new HashSet<>();
+  CompletionService<Page> ready=new ExecutorCompletionService<>(readers);
+  List<Future<Page>> pending=new ArrayList<>();
+  List<String> urls=new ArrayList<>(links.keySet());
+  urls.sort(Comparator.comparingInt(links::get));
+  for(String url:urls){
+   String host=Web.host(url);
+   if(!hosts.add(host))continue;
+   pending.add(ready.submit(()->{
+    Document d=Web.doc(url);
+    if(!host.equals(Web.host(d.location()))||Evidence.sequel(d.title(),game))return null;
+    boolean linked=false;
+    if(!belongs(d,game)){
+     if(links.get(url)!=0||!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic)))return null;
+     linked=wikiHost(koreanResults(game+" 위키"),host);
+     if(!linked)return null;
+    }
+    return article(d,game,topic,q,linked);
+   }));
+   if(pending.size()==3)break;
+  }
+  try{
+   for(int i=0;i<pending.size();i++)try{
+    Page page=ready.take().get();
+    if(page!=null&&page.facts.guide!=null)return page;
+   }catch(ExecutionException ignored){}
+  }finally{for(Future<Page> f:pending)f.cancel(true);}
+  return null;
+ }
  static Page web(String game,String q,String topic)throws Exception{
   String terms=Evidence.searchTerms(q);
   String alt=Evidence.metric(q)?(terms.equals(q)?topic+" 확률":q):q.replaceFirst(" (추천|최적|종결|선마|마스터) "," ");
@@ -310,7 +363,12 @@ class Research {
   if(Evidence.materialType.matcher(q).find())alt=q.replaceFirst("재료$","소재");
   Page first=null;
   try{first=webResults(game,q,topic,terms);}
-  catch(java.io.IOException failure){if(alt.equals(terms))throw failure;}
+  catch(java.io.IOException failure){
+   if(Evidence.structuredRequest(q)&&topic.matches(".*[가-힣].*")){
+    try{Page local=koreanGuide(game,q,topic);if(local!=null)return local;}catch(java.io.IOException ignored){}
+   }
+   if(alt.equals(terms))throw failure;
+  }
   if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
    try{
     Page retry=webResults(game,q,topic,alt);
@@ -453,6 +511,7 @@ class Research {
    if(Evidence.pity(q))return name.contains("픽업")?0:1;
    if(Evidence.processQuery(q)||Evidence.unlock(q))return name.contains(norm(game))&&name.contains(norm(topic))?(name.contains("표")?0:1):2;
    if(Evidence.gates(q))return norm(r[0].split(" [-|] ")[0]).endsWith(norm(topic))?0:1;
+   if(Evidence.habitat(q)&&Web.host(r[2]).contains("wiki")&&name.startsWith(norm(topic)))return -1;
    if(Evidence.habitat(q))return name.contains(norm(topic))&&name.matches(".*(날씨|위치|시간|장소).*")?0:1;
    if(Evidence.needsStats(q))return name.contains(norm(topic))&&name.matches(".*(요구|능력치|스탯).*")?0:1;
    if(!name.startsWith(norm(topic)))return 2;
@@ -465,6 +524,7 @@ class Research {
    if(title.contains("확률")&&title.contains("성공"))return 1;
    return 2;
   }));
+  boolean wikiPending=false;
   for(String[] row:candidates){
    // These guides require a matching title. Skip unrelated results before opening the page.
    if((Evidence.processQuery(q)||Evidence.unlock(q))&&(!norm(row[0]).contains(norm(game))||!norm(row[0]).contains(norm(topic))))continue;
@@ -478,6 +538,15 @@ class Research {
      if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
      return frame;
     });
+   }else if(Evidence.habitat(q)&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
+    wikiPending=true;
+    reads.add(0,()->{
+     Document page=Web.doc(link);
+     if(!host.equals(Web.host(page.location()))||Evidence.sequel(page.title(),game)||
+        !norm(page.title().split(" [-|–] ")[0]).equals(norm(topic)))return null;
+     if(!belongs(page,game)&&!wikiHost(koreanResults(game+" 위키"),host))return null;
+     return article(page,game,topic,q,true);
+    });
    }else reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
    if((Evidence.focusedArticle(q)||Evidence.equipment(q)||Evidence.production(q)||Evidence.discovery(q))&&reads.size()>=3)break;
    if(reads.size()>=(gear(q)||place(q)||sequence(q)||Evidence.metric(q)||Evidence.structuredRequest(q)?6:3))break;
@@ -485,7 +554,7 @@ class Research {
   List<Page> docs=new ArrayList<>();
   // Respect result order, but stop waiting for the remaining pages on a complete match.
   Page rulePage=null,artPage=null;
-  Page metricPage=null;
+  Page metricPage=null,habitatPage=null;
   List<Future<Page>> pending=new ArrayList<>();
   long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
   try{
@@ -534,6 +603,13 @@ class Research {
        }));
        for(String[] option:references)if(norm(option[0]).contains(norm(topic))&&option[0].matches(".*(재료|육성|승급|소재).*"))page.materialPages.add(option[2]);
       }
+      if(data.has("habitat")&&wikiPending&&!data.has("locationMap")){
+       if(habitatPage==null){
+        habitatPage=page;
+        end=Math.min(end,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(3600));
+       }
+       continue;
+      }
       if(!data.has("metrics"))return page;
       if(metricPage==null){
        metricPage=page;
@@ -551,6 +627,7 @@ class Research {
    }
   }finally{for(Future<Page> f:pending)f.cancel(true);}
   if(rulePage!=null)return rulePage;
+  if(habitatPage!=null)return habitatPage;
   if(metricPage!=null)return metricPage;
   Page best=p;
   for(Page page:docs)if(!page.rows.isEmpty()&&page.score>best.score)best=page;
