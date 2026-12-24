@@ -1049,6 +1049,76 @@ final class Evidence {
    return;
   }
  }
+ static boolean raidEntry(String q){return q.endsWith(" 입장 명성")||q.matches(".+ (하드|노말|이지|익스트림|헬) 입장 레벨");}
+ static String raidTitle(String title){
+  return title.split(" [-–—|] ",2)[0].split("/",2)[0].replaceFirst("^.{1,30}? *[:：] *","").trim();
+ }
+ static boolean linkedGame(Document d,String game){
+  if(sequel(d.title(),game))return false;
+  if(Research.belongs(d,game))return true;
+  for(Element a:d.select("a[title]"))
+   if(norm(a.attr("title").split("/",2)[0]).equals(norm(game)))return true;
+  return false;
+ }
+ static String admission(String text){
+  String clean=text.replaceAll("\\[[0-9]+\\]","");
+  Matcher m=Pattern.compile("입장 명성 *[:：] *([0-9][0-9,]*(?: *→ *[0-9][0-9,]*)*)").matcher(clean);
+  if(!m.find())return "";
+  String rest=clean.substring(m.end()).trim();
+  if(rest.startsWith("→")||rest.startsWith("~")||rest.startsWith("이하"))return "";
+  String value=m.group(1).replaceFirst("^.*→ *","");
+  if(!value.matches("[1-9][0-9]{0,6}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}")||m.find())return "";
+  return value;
+ }
+ void raidGuide(Document wiki,Document manual,String game,String topic,String mode)throws JSONException{
+  if(!linkedGame(wiki,game)||!norm(raidTitle(wiki.title())).equals(norm(topic)))return;
+  String text=wiki.body().text();
+  String image=wiki.select("meta[property=og:image]").attr("abs:content");
+  JSONArray rows=new JSONArray();
+  String note;
+  if(mode.isEmpty()){
+   if(wiki.title().split(" [-–—|] ",2)[0].contains("/"))return;
+   String fame=admission(text);
+   if(fame.isEmpty())return;
+   rows.put(pair("입장 명성",fame));
+   Matcher level=Pattern.compile("입장 레벨 *: *(\\d{1,3}) 참여 인원 *: *(최대 )?(\\d{1,2})인 입장 명성").matcher(text);
+   if(!level.find())return;
+   rows.put(pair("입장 레벨",level.group(1))).put(pair("참여 인원",(level.group(2)==null?"":level.group(2))+level.group(3)+"인"));
+   Matcher weekly=Pattern.compile("주간 입장 제한 (\\d+회),? 주간 보상 제한 (\\d+회)").matcher(text);
+   if(weekly.find()){
+    rows.put(pair("주간 제한","입장 "+weekly.group(1)+" · 보상 "+weekly.group(2)));
+    if(text.substring(weekly.end(),Math.min(text.length(),weekly.end()+110)).matches(".*실패 *시 주간 입장 횟수 복구.*"))
+     rows.put(pair("실패 시","주간 입장 횟수 복구"));
+   }
+   note="기본 모드 기준　·　다른 난이도 제외";
+  }else{
+   if(manual==null||!norm(manual.select("h1").text()).equals(norm(topic)))return;
+   Matcher level=Pattern.compile("입장 가능 레벨 ([0-9]{1,3}) 출현 지역 ([가-힣 ]{1,20}?) 주요 보상").matcher(text);
+   if(!level.find())return;
+   boolean verified=false;
+   for(Element table:manual.select("table")){
+    Element head=table.selectFirst("tr");
+    if(head==null||head.childrenSize()!=2||!Arrays.asList(head.child(1).text().split(" */ *")).contains(mode))continue;
+    for(Element tr:table.select("tr")){
+     if(tr.childrenSize()!=2||!tr.child(0).text().equals("최저 입장 가능 레벨"))continue;
+     if(!tr.child(1).text().equals(level.group(1)))return;
+     verified=true;
+    }
+   }
+   if(!verified)return;
+   rows.put(pair("최소 레벨",level.group(1))).put(pair("출현 지역",level.group(2)));
+   String guideText=manual.body().text();
+   Matcher quest=Pattern.compile("선행 퀘스트 *- *'([^']{1,32})'").matcher(guideText);
+   if(quest.find())rows.put(pair("선행 퀘스트",quest.group(1)));
+   Matcher count=Pattern.compile("([가-힣/]+) *: *각각 일일 최대 (\\d+회) 입장 가능").matcher(guideText);
+   if(count.find()&&Arrays.asList(count.group(1).split("/")).contains(mode))rows.put(pair("일일 입장","최대 "+count.group(2)));
+   Matcher clear=Pattern.compile("처치 가능 횟수 *- *([가-힣/]+) *: *한 *달 *동안 (\\d+회) 클리어 가능").matcher(guideText);
+   if(clear.find()&&Arrays.asList(clear.group(1).split("/")).contains(mode))rows.put(pair("월간 클리어",clear.group(2)+" · "+clear.group(1)));
+   note=mode+"　·　"+Web.host(manual.location())+" 대조";
+  }
+  guide=new JSONObject().put("category","입장 조건").put("metrics",rows).put("profile",true)
+   .put("condition",note).put("image",Visuals.usable(image)?image:"");
+ }
  static boolean entry(String q){return q.endsWith(" 입장 레벨");}
  static boolean entryTitle(String title,String topic){
   String first=title.split(" [-–—|] ",2)[0];

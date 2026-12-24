@@ -49,7 +49,7 @@ const patterns=[
  [/(?:잡으면|처치하면|잡고)[가-힣]{1,8}(?:얼마|몇)|(?:체력|피통|HP)(?:이|은)?(?:얼마야|얼마지|몇이야|몇이지)/,'보스 정보'],
  [/(?:허기|포만감|체력|정신력)(?:를|을|가|이)?(?:얼마나|몇|회복량)/,'음식 회복량'],
  [/(막히면|가드|발동|발생).*프레임/,'프레임'],
- [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장)|입장레벨/,'입장 레벨'],
+ [/몇(?:렙|레벨)(?:부터|에).*(?:들어|입장|갈수)|입장(?:레벨|명성)/,'입장 레벨'],
  [/(?:[1-9]성|[a-z]{1,5})(?:기본)?확률/i,'등급 확률'],
  [/(무슨|어떤|뭔)탄|탄약종류|사용탄약/,'사용 탄약'],
  [/(강화|업그레이드).*방어도/,'강화 방어도'],
@@ -268,7 +268,16 @@ function turn(q,spoken){
    submit(subject+(/막히면|가드/.test(frames[3])?' 가드 프레임':' 발동 프레임'),'guide',subject)
   })
  }
- const entry=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:들어|입장)|입장 *레벨)/)
+ const raid=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:(하드|노말|이지|익스트림|헬) *(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:갈|들어|입장)|입장 *레벨)|입장 *명성)/)
+ if(title&&spoken&&!follow&&raid&&safe(raid[1])){
+  const phrase=raid[1].trim()
+  return think(promptFor('Copy the Korean boss or raid name exactly. Drop only a trailing topic particle.',phrase),20,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   submit(subject+(raid[2]?' '+raid[2]+' 입장 레벨':' 입장 명성'),'guide',subject)
+  })
+ }
+ const entry=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:들어|입장|갈 *수)|입장 *레벨)/)
  if(title&&spoken&&!follow&&entry&&safe(entry[1])){
   return think(promptFor('Extract only the dungeon name and any stated difficulty. Remove only conversational fillers or a trailing topic particle.',entry[1]),16,raw=>{
    const name=raw.trim(),phrase=entry[1].trim()

@@ -828,8 +828,36 @@ class Research {
    }finally{for(Future<?> job:pending)job.cancel(true);}
   }finally{if(titles!=null)titles.cancel(true);}
  }
+ static Page raid(String game,String q,String topic)throws Exception{
+  String mode=q.substring(topic.length(),q.lastIndexOf(" 입장 ")).trim();
+  Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+q));
+  Future<Document> wiki=null,manual=null;
+  try{
+   for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+    String url=destination(a);
+    if(!Web.safe(url)||!norm(Evidence.raidTitle(a.text())).equals(norm(topic)))continue;
+    if(Web.host(url).contains("wiki")){
+     if(wiki==null)wiki=readers.submit(()->Web.doc(url));
+    }else if(!mode.isEmpty()&&manual==null&&norm(a.text()).equals(norm(topic)))
+     manual=readers.submit(()->Web.doc(url));
+   }
+   if(wiki==null)return null;
+   Document d=wiki.get();
+   Page p=new Page(d.location());
+   Document reference=manual==null?null:manual.get();
+   p.facts.raidGuide(d,reference,game,topic,mode);
+   if(p.facts.guide==null)return null;
+   p.add(topic,q,p.url);
+   if(reference!=null)p.add(topic,q,reference.location());
+   return p;
+  }finally{
+   if(wiki!=null)wiki.cancel(true);
+   if(manual!=null)manual.cancel(true);
+  }
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(Evidence.raidEntry(q)&&q.startsWith(topic+" "))return raid(game,q,topic);
   if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);
   if(q.endsWith(" 제작법 재료")){
