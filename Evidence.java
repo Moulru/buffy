@@ -601,6 +601,49 @@ final class Evidence {
   }
   guide=new JSONObject().put("catalog",rows).put("label",label).put("note",note);
  }
+ static boolean budget(String q){return q.endsWith(" 천장 재화");}
+ static int amount(String s){return Integer.parseInt(s.replace(",",""));}
+ void budgetGuide(Document doc,String game,String currency)throws JSONException{
+  String text=doc.body().text(),title=doc.title();
+  String intro=text.substring(0,Math.min(750,text.length()));
+  if(!title.contains("천장")||sequel(title,game)||text.length()>250000||
+     !text.contains("픽업")||!text.contains("교환")||sequel(intro,game)||
+     (!norm(title).contains(norm(game))&&!norm(intro).contains(norm(game)))||
+     !currency.matches("[가-힣A-Za-z]{2,12}"))return;
+  String token=Pattern.quote(currency),num="([1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|[1-9][0-9]{0,6})";
+  String pull="(?:회|연차|뽑|연)(?: *(?:모집|뽑기|소환))?";
+  Pattern single=Pattern.compile("(?<![0-9])1"+pull+" *[=:] *"+token+" *"+num+" *개");
+  Pattern total=Pattern.compile("천장 *[=:]? *([1-9][0-9]{1,3})"+pull+" *[=:] *"+token+" *"+num+" *개");
+  Pattern bundle=Pattern.compile("(?<![0-9,])([1-9][0-9]{1,3})"+pull+"[^.!?]{0,85}(?:픽업|확정)[^.!?]{0,65}교환[^.!?]{0,24}[.]? *(?:필요한 )?"+token+" *[:=] *"+num+" *개 *[(]1"+pull+" *= *"+num+" *개[)]");
+  int unit=0,count=0,sum=0;
+  for(Element el:doc.select("p,li")){
+   String s=el.text();
+   if(s.length()>400||!s.contains(currency)||s.matches(".*(변경 전|할인|기존에는|예상|가정|루머|유출|아닙니다).*"))continue;
+   Matcher a=single.matcher(s),b=total.matcher(s);
+   while(a.find()){
+    int n=amount(a.group(1));if(unit!=0&&unit!=n)return;unit=n;
+   }
+   while(b.find()){
+    int n=amount(b.group(1)),t=amount(b.group(2));
+    if(count!=0&&(count!=n||sum!=t))return;
+    count=n;sum=t;
+   }
+  }
+  Matcher combined=bundle.matcher(text);
+  while(combined.find()){
+   String context=text.substring(Math.max(0,combined.start()-120),combined.end());
+   if(!context.contains("천장")||context.matches(".*(변경 전|할인|기존에는|예상|가정|루머|유출|아닙니다).*"))continue;
+   int n=amount(combined.group(1)),t=amount(combined.group(2)),u=amount(combined.group(3));
+   if((count!=0&&(count!=n||sum!=t))||(unit!=0&&unit!=u))return;
+   count=n;sum=t;unit=u;
+  }
+  if(count==0||unit==0||(long)count*unit!=sum)return;
+  String scope=text.contains("한국 서버 기준")?"한국 서버 자료":"서버 미확인";
+  if(text.contains("AI 자동 번역"))scope+=" · 자동 번역문";
+  guide=new JSONObject().put("pulls",count).put("unit",unit).put("currency",currency).put("scope",scope);
+  if(Pattern.compile("기간이 지나면 [^.]{1,55}천장 카운트는 초기화됩니다").matcher(text).find())
+   guide.put("reset","모집 기간 종료 시");
+ }
  static boolean pity(String q){return q.matches("한정 (무기|캐릭터|장비|동료|카드) 천장 확률");}
  // Keep the rate conditional on the rare roll. Require a guarantee in the same paragraph.
  void pityGuide(Document d,String game,String q)throws JSONException{
@@ -1790,7 +1833,7 @@ final class Evidence {
    return;
   }
  }
- static boolean focusedArticle(String q){return spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean focusedArticle(String q){return budget(q)||spawn(q)||special(q)||unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }

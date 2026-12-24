@@ -42,6 +42,16 @@ function showFacts(c){
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
+  if(g.pulls&&g.unit){
+   const fmt=n=>n.toLocaleString('ko-KR')
+   $('tag').innerHTML=I('layers')+'픽업 천장'
+   $('title').textContent=g.currency+'　'+fmt(g.pulls*g.unit)+'개'
+   $('desc').textContent=g.scope+'　·　무료 뽑기 및 할인 제외'
+   const bars=[...new Set([g.pulls,Math.floor(g.pulls*.75),Math.floor(g.pulls/2),Math.floor(g.pulls/4)])].map(n=>'<div><b>'+n+'회</b><span><i style="width:'+100*n/g.pulls+'%"></i></span><strong>'+fmt(n*g.unit)+'</strong></div>').join('')
+   const rows=[['1회 비용',fmt(g.unit)+'개'],['10회 환산',fmt(10*g.unit)+'개'],['천장까지',fmt(g.pulls)+'회'],...(g.reset?[['천장 초기화',esc(g.reset)]]:[])].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide odds budget"><div class="rateBars">'+bars+'</div><div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+   return true
+  }
   if(g.distribution){
    const [rank,rate]=g.distribution[0]
    $('tag').innerHTML=I('layers')+'등급별 기본 확률'

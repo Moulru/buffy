@@ -199,6 +199,15 @@ function turn(q,spoken){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
+ if(title&&spoken&&!follow&&budget&&safe(budget[1])){
+  const currency=budget[1]
+  return think(promptFor('Copy just the currency name from this game question. Preserve original spelling.',q),16,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','이','가','은','는'].some(p=>name+p===currency)?name:currency
+   submit(subject+' 천장 재화','guide',subject)
+  })
+ }
  const natural=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +자연 *(?:스폰|생성|소환|출현) *조건/)
  const height=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +([가-힣]{1,12})에서 *몇 *(?:층|블록|높이)/)
  if(title&&!follow&&(natural||height)){

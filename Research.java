@@ -104,6 +104,11 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
+  if(Evidence.budget(q)){
+   try{p.facts.budgetGuide(d,game,topic);}catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
+   return p;
+  }
   if(Evidence.spawn(q)){
    if(!linked||!Evidence.exactTitle(d.title(),topic))return p;
    try{
@@ -363,6 +368,7 @@ class Research {
   if(Evidence.combo(q))alt=topic+" 진화 조건";
   if(Evidence.unlockRule(q))alt=topic+" 잠금 해제";
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
+  if(Evidence.budget(q)){terms="천장 "+topic;alt=topic+" 픽업 천장";}
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");
   if(Evidence.gates(q))alt=q.replace("관문별 골드","골드 보상");
@@ -426,6 +432,11 @@ class Research {
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
    if(!Web.safe(url))continue;
    if(Evidence.focusedArticle(q)){
+    if(Evidence.budget(q)){
+     if(a.text().contains("천장")&&line.contains(norm(game))&&line.contains(norm(topic))&&!Evidence.sequel(a.text(),game))
+      checkMeta.add(new String[]{a.text(),preview,url});
+     continue;
+    }
     if(Evidence.spawn(q)){
      if(Web.host(url).contains("wiki")&&Evidence.exactTitle(a.text(),topic))checkMeta.add(new String[]{a.text(),preview,url});
      continue;
