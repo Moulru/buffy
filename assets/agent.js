@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
  [/(?:무슨|어떤)(?:무기|속성)|(?:무기종류|속성뭐)/,'캐릭터 정보'],
  [/어디(?:에|다|다가)?(?:지어|지을|건설|배치)|배치조건|건설조건/,'배치 조건'],
  [/(?:잡으면|처치하면|잡고)[가-힣]{1,8}(?:얼마|몇)|(?:체력|피통|HP)(?:이|은)?(?:얼마야|얼마지|몇이야|몇이지)/,'보스 정보'],
@@ -285,6 +286,17 @@ function turn(q,spoken){
    const name=safe(clean)&&clean.length>=2&&[clean,clean+'를',clean+'을','혹시 '+clean,'그 '+clean].includes(phrase)?clean:phrase
    const subject=crop?name:name+' '+cost[2]
    submit(subject+(crop?' 성장 기간':' '+cost[3]+' 소모량'),'guide',subject)
+  })
+ }
+ const grade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:(?:무슨|어떤) *(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)? *뭐)/)
+ const unitCost=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +([가-힣]{2,8}?) *(?:몇 *(?:개 *)?(?:들어|드냐|드니))/)
+ if(title&&!follow&&(grade||unitCost)){
+  const phrase=(grade||unitCost)[1].trim()
+  return think(promptFor('Copy only the full name, keeping the original spelling and spaces. Remove topic particles.',phrase),18,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
+   const field=grade?'희귀도 정보':unitCost[2].replace(/(.{2,})[이가은는]$/,'$1')+' 배치 비용'
+   submit(subject+' '+field,'guide',subject)
   })
  }
  const gear=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([가-힣]{2,8}) +(몇 *칸|누구한테|누구에게)/)

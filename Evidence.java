@@ -1432,7 +1432,80 @@ final class Evidence {
   guide=new JSONObject().put("metrics",fields).put("category",health?"보스 체력":"처치 보상")
    .put("condition",health?requested+" 기준":"원문 보상 표　·　회차 미표기").put("image",Visuals.usable(image)?image:"");
  }
- static boolean focusedArticle(String q){return bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
+ static boolean unitQuery(String q){return q.endsWith(" 희귀도 정보")||q.endsWith(" 배치 비용");}
+ void unitGuide(Document d,String game,String topic,String q)throws JSONException{
+  String title=norm(d.title().split(" [-|–] ")[0]),key=norm(topic);
+  if(sequel(d.title(),game)||(!title.equals(key)&&!title.equals(norm(topic+game))))return;
+  boolean linked=title.equals(norm(topic+game));
+  if(!linked)for(Element link:d.select("a[href]")){
+   String[] path=link.text().split("/");
+   if(path.length>1&&norm(path[0]).equals(norm(game))){linked=true;break;}
+  }
+  if(!linked||key.length()<2)return;
+  boolean rarity=q.endsWith("희귀도 정보");
+  String[] tokens=q.split(" ");
+  if(tokens.length<3)return;
+  String resource=tokens[tokens.length-3];
+  String image="",unlock="";
+  Map<String,String> values=new LinkedHashMap<>();
+  for(Element table:d.select("table")){
+   if(table.select("table").size()!=1)continue;
+   List<Element> rows=table.select("tr");
+   if(rows.size()<2)continue;
+   if(norm(rows.get(0).text()).startsWith(key)){
+    for(Element img:table.select("img[alt]")){
+     if(!norm(img.attr("alt")).matches(Pattern.quote(key)+"(프로필이미지|아이콘|초상화)?"))continue;
+     String src=img.absUrl(img.hasAttr("data-src")?"data-src":"src");
+     if(Visuals.usable(src)){image=src;break;}
+    }
+    for(int i=1;i<rows.size();i++){
+     if(rows.get(i-1).text().contains("잠금 해제")&&rows.get(i).text().length()<=26)unlock=rows.get(i).text();
+     if(!rarity)continue;
+     for(Element labels:rows.get(i).select("div")){
+      Element data=labels.nextElementSibling();
+      if(data==null||labels.childrenSize()<2||labels.childrenSize()!=data.childrenSize())continue;
+      for(int j=0;j<labels.childrenSize();j++){
+       String label=norm(labels.child(j).text()),value=data.child(j).text();
+       if(!label.matches("희귀도|역할군|등급|직업")||!value.matches("[가-힣A-Za-z ]{1,18}"))continue;
+       if(values.containsKey(label)&&!values.get(label).equals(value))return;
+       values.put(label,value);
+      }
+     }
+    }
+   }
+   if(rows.size()!=2||rows.get(0).childrenSize()!=rows.get(1).childrenSize())continue;
+   List<String> labels=rows.get(0).children().eachText();
+   if(labels.size()!=rows.get(0).childrenSize()||!labels.contains("희귀도"))continue;
+   for(int i=0;i<labels.size();i++){
+    String label=norm(labels.get(i)),value=rows.get(1).child(i).text();
+    if(!label.equals(resource+"비용")&&!label.matches("희귀도|유형|공격대상|공격속도|사정거리"))continue;
+    if(value.isEmpty()||value.length()>16)continue;
+    if(values.containsKey(label)&&!values.get(label).equals(value)){
+     if(label.equals(resource+"비용")||label.equals("희귀도"))return;
+     continue;
+    }
+    values.put(label,value);
+   }
+  }
+  String answer=values.get(rarity?(values.containsKey("희귀도")?"희귀도":"등급"):resource+"비용");
+  if(answer==null||(!rarity&&!answer.matches("[0-9]{1,4}")))return;
+  JSONArray fields=new JSONArray().put(pair(rarity?"희귀도":"소모량",rarity?answer:resource+" "+answer));
+  if(!rarity&&!unlock.isEmpty())fields.put(pair("잠금 해제",unlock));
+  if(!rarity&&values.containsKey("희귀도")&&values.containsKey("유형"))
+   fields.put(pair("분류",values.remove("희귀도")+" · "+values.remove("유형")));
+  for(String label:new String[]{"역할군","직업","희귀도","유형","공격대상","공격속도","사정거리"}){
+   if(!values.containsKey(label)||rarity&&label.equals("희귀도")||fields.length()>=5)continue;
+   fields.put(pair(label.replace("공격","공격 "),values.get(label)));
+  }
+  if(rarity)for(Element h:d.select("h2,h3,h4")){
+   Matcher m=Pattern.compile("^(?:[0-9.]+ *)?((?:일반|기본|특수) 공격|궁극기) *[-–] *([가-힣A-Za-z0-9 ]{2,22})$").matcher(h.text().split("\\[")[0].trim());
+   if(m.matches()&&fields.length()<5)fields.put(pair(m.group(1),m.group(2)));
+  }
+  if(fields.length()<2)return;
+  guide=new JSONObject().put("metrics",fields).put("category",rarity?"희귀도":"배치 비용")
+    .put("condition",game+"　·　기본 정보").put("image",image);
+ }
+ static boolean focusedArticle(String q){return unitQuery(q)||bossQuery(q)||abilityQuery(q)||profile(q)||placement(q)||food(q)||frames(q)||entry(q)||draw(q)||ammo(q)||harvest(q)||skillCost(q)||upgrade(q);}
  static boolean exactTitle(String title,String topic){
   return norm(title.split("\\s*[(（|•]|\\s+[-–—·]\\s+",2)[0]).equals(norm(topic));
  }
