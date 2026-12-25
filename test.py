@@ -98,6 +98,18 @@ if __name__=='__main__':
   assert E("$('results').textContent.includes('5탄창 + 0발')")
   E("heard('SM-2 파랑 탄창으로 예비탄 60발이면 몇 탄창 나와?',true);inferred(ai[0],'SM-2')")
   assert E("$('title').textContent.includes('잔여 0발')")
+  E("heard('SM-2 파랑 탄창에 예비탄 57발인데 세 탄창 채우려면 몇 발 더 필요해?',true)")
+  assert E("!ai[1].includes('57')&&!ai[1].includes('세 탄창')")
+  E("inferred(ai[0],'SM-2')")
+  assert E("queryContext.goal===3&&$('title').textContent.includes('3탄창 3발 더 필요')")
+  assert E("$('results').scrollHeight<=$('results').clientHeight")
+  assert E("document.querySelector('.magazine .chosen b').textContent==='60발'&&$('results').textContent.includes('12발 남음')")
+  assert E("!JSON.stringify(cache).includes('57발')")
+  E("heard('SM-2 파란 탄창으로 예비탄 60발인데 3탄창 채울 수 있어?',true);inferred(ai[0],'SM-2')")
+  assert E("$('title').textContent.includes('정확히 충족')")
+  E("heard('SM-2 파란 탄창으로 예비탄 61발인데 3탄창 채울 수 있어?',true);inferred(ai[0],'SM-2')")
+  assert E("$('title').textContent.includes('1발 남음')")
+
   E("lookup(current.q)")
   assert E("!queryContext&&!$('title').textContent.includes('잔여')")
   assert not errors,errors

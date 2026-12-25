@@ -153,12 +153,15 @@ function spokenAmount(text){
  return low===undefined?group(high):(high?group(high):1)*10000+group(low)
 }
 // Keep balances out of prompts, history, web queries and persistent result cards.
+function spokenCount(value){
+ const index=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열','열한','열두'].indexOf(value)
+ return index>0?index:spokenAmount(value)
+}
 function pullBalance(q){
  const ticket=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:이?랑|하고|와|,|에) *(10 *연차?|십 *연차?|단챠|단차|1 *회|단일) *(?:티켓|뽑기권|모집권) *(\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,6}) *장 *(?:이면|있으면|있는데) *천장 *(?:돼|되나|가능해|가능할까|갈 수 있어|찍을 수 있어)[?! ]*$/)
  if(ticket){
   const used=spokenAmount(ticket[1]),balance=spokenAmount(ticket[3])
-  const cards=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열'].indexOf(ticket[5])
-  const count=cards>0?cards:spokenAmount(ticket[5])
+  const count=spokenCount(ticket[5])
   const size=/^(10|십)/.test(ticket[4])?10:1
   return used<=999&&balance<=9999999&&count>0&&count<=999?{used,currency:ticket[2],balance,count,size}:null
  }
@@ -339,15 +342,16 @@ function turn(q,spoken,wallet=null){
   })
  }
  const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)
- const reserve=loadout?.[3].match(/^(?:으로|끼고|달고|끼면|쓰면|기준)? *예비 *탄(?:약)?(?:이|은)? *([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *발(?:이면|로|인데|가지고|남았는데)? *몇 *탄창/)
+ const reserve=loadout?.[3].match(/^(?:으로|에|끼고|달고|끼면|쓰면|기준)? *예비 *탄(?:약)?(?:이|은)? *([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *발(?:이면|로|인데|가지고|남았는데)? *(?:몇 *탄창|([1-9]\d?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열한|열두|열|[일이삼사오육칠팔구십]{1,3}) *탄창(?:을)? *(?:채우려면|채울|분량|만들려면|확보하려면))/)
  if(title&&loadout&&!follow&&safe(loadout[1])&&(reserve||/^(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/.test(loadout[3]))){
   const phrase=loadout[1].trim(),tier=loadout[2].replace(/^파란/,'파랑').match(/^(보라|흰|파랑)/)?.[1]||'대용량'
   const rounds=reserve?spokenAmount(reserve[1]):null
-  if(reserve&&!Number.isInteger(rounds))return nextTurn()
+  const goal=reserve?.[2]?spokenCount(reserve[2]):null
+  if(reserve&&(!Number.isInteger(rounds)||goal!==null&&!(goal>=1&&goal<=99)))return nextTurn()
   return think(promptFor('Copy only the exact item name, preserving digits and punctuation.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' '+tier+' 탄창 장탄수','guide',target,null,null,reserve?{rounds}:null)
+   submit(target+' '+tier+' 탄창 장탄수','guide',target,null,null,reserve?{rounds,goal}:null)
   })
  }
  const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)

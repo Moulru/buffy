@@ -376,7 +376,8 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'장탄수 비교'
    $('title').textContent=c.subject+'　·　'+g.tiers[g.selected]+' 탄창 '+n+'발'
    $('desc').textContent='기본 '+base+'발 대비 +'+(n-base)+'발'+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
-   const rounds=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.rounds:null
+   const request=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const rounds=request?.rounds
    const planning=Number.isInteger(rounds)&&rounds>=0&&g.capacity.every(v=>Number.isInteger(v)&&v>0)
    if(planning){
     const full=Math.floor(rounds/n),extra=rounds%n
@@ -384,8 +385,20 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+full+'탄창'+(extra?' + '+extra+'발':'　·　잔여 0발')
     $('desc').textContent=g.tiers[g.selected]+' 탄창 '+n+'발　·　한 탄창 더 채우려면 '+(n-extra)+'발 필요'+(g.ammo?'　·　'+g.ammo:'')+(g.season?'　·　시즌 '+g.season:'')
    }
-   const rows=g.capacity.map((v,i)=>'<div class="'+(i===g.selected?'chosen':'')+'"><span>'+esc(g.tiers[i])+'</span><i style="--fill:'+Math.round(v*100/Math.max(...g.capacity))+'%"></i><b>'+v+'발</b>'+(planning?'<strong>'+Math.floor(rounds/v)+'탄창 + '+rounds%v+'발</strong>':'')+'</div>').join('')
-   el.innerHTML='<section class="fieldGuide magazine">'+picture(g.image||'')+'<div class="fieldList">'+rows+'<small>'+esc([c.label,g.verifiedBy].filter(Boolean).join(' · '))+'　·　최신 패치 미확인</small></div></section>'
+   const goal=planning&&Number.isInteger(request.goal)&&request.goal>0?request.goal:0
+   if(goal){
+    const total=n*goal,delta=rounds-total
+    $('title').textContent=c.subject+'　·　'+goal+'탄창 '+(delta<0?Math.abs(delta)+'발 더 필요':delta?'충족 · '+delta+'발 남음':'정확히 충족')
+    $('desc').textContent=g.tiers[g.selected]+' 탄창　'+n+'발 × '+goal+' = '+total+'발'+(g.ammo?'　·　'+g.ammo:'')+(g.season?'　·　시즌 '+g.season:'')
+   }
+   const rows=g.capacity.map((v,i)=>{
+    const target=v*goal,diff=rounds-target
+    const fill=goal?Math.min(100,100*rounds/target):100*v/Math.max(...g.capacity)
+    const result=goal?(diff<0?-diff+'발 부족':diff?diff+'발 남음':'수량 일치'):planning?Math.floor(rounds/v)+'탄창 + '+rounds%v+'발':''
+    return '<div class="'+(i===g.selected?'chosen':'')+'"><span>'+esc(g.tiers[i])+'</span><i style="--fill:'+fill+'%"></i><b>'+(goal?target:v)+'발</b>'+(planning?'<strong>'+result+'</strong>':'')+'</div>'
+   }).join('')
+   const caption=goal?'<section class="magCaption">등급별 '+goal+'탄창 필요량　·　막대는 예비탄 충족률</section>':''
+   el.innerHTML='<section class="fieldGuide magazine">'+picture(g.image||'')+'<div class="fieldList">'+caption+rows+'<small>'+esc([c.label,g.verifiedBy].filter(Boolean).join(' · '))+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
