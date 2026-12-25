@@ -19,6 +19,10 @@ class Extraction46 {
   String rows="<section><div><div>북반구</div><div>11월 - 2월</div></div>"
    +"<div><div>남반구</div><div>5월 - 8월</div></div></section>";
   check(season(loc+rows,"물고기").getJSONArray("habitat").length()==3);
+  String times="<div><div>시작 시간</div><div>4pm</div></div><div><div>종료 시간</div><div>9am</div></div>";
+  check(season(loc+rows.replace("</section>",times+"</section>"),"물고기").toString().contains("16:00 - 09:00"));
+  check(Evidence.clock24("12am").equals("00:00")&&Evidence.clock24("12:30 PM").equals("12:30"));
+  check(Evidence.clock24("13pm").isEmpty()&&Evidence.clock24("9am, 2pm").isEmpty());
   check(season(loc+rows,"새우")==null&&season(loc+rows+rows,"물고기")==null);
   check(season(loc+rows.replace("11월","13월"),"물고기")==null);
   check(season(rows,"물고기")==null&&season(loc+loc+rows,"물고기")==null);

@@ -600,6 +600,12 @@ final class Evidence {
    .put("attack",attack).put("bonus",rows).put("image",image).put("patch",patch);
  }
  static boolean months(String q){return q.endsWith(" 월별 출현 시간 장소");}
+ static String clock24(String value){
+  Matcher m=Pattern.compile("(?i)^(1[0-2]|[1-9])(?::([0-5][0-9]))? *(am|pm)$").matcher(value);
+  if(!m.matches())return "";
+  int hour=Integer.parseInt(m.group(1))%12+("pm".equalsIgnoreCase(m.group(3))?12:0);
+  return String.format(Locale.ROOT,"%02d:%s",hour,m.group(2)==null?"00":m.group(2));
+ }
  void seasonalGuide(Document d,String game,String topic)throws JSONException{
   if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||!Research.belongs(d,game)||sequel(d.title(),game))return;
   String range="(?:1[0-2]|[1-9])월 *(?:-|~|–) *(?:1[0-2]|[1-9])월";
@@ -622,6 +628,10 @@ final class Evidence {
    if(place==null||place.length()>30||place.isEmpty()||north==null||south==null||!north.matches(range)||!south.matches(range))continue;
    JSONArray rows=new JSONArray().put(pair("장소",place)).put(pair("북반구",north)).put(pair("남반구",south));
    if("하루종일".equals(data.get("시작시간"))&&"하루종일".equals(data.get("종료시간")))rows.put(pair("시간","하루 종일"));
+   else{
+    String from=clock24(data.getOrDefault("시작시간","")),to=clock24(data.getOrDefault("종료시간",""));
+    if(!from.isEmpty()&&!to.isEmpty()&&!from.equals(to))rows.put(pair("시간",from+" - "+to));
+   }
    guide=new JSONObject().put("habitat",rows);
    for(Element img:d.select("img[alt][src]"))if(norm(img.attr("alt")).equals(norm(topic))&&Visuals.usable(img.absUrl("src"))){
     guide.put("portrait",img.absUrl("src"));break;

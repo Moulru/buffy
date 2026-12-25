@@ -53,7 +53,33 @@ function materialPlan(rows,ctx){
 }
 function catchWindow(rows,context){
  if(!context)return null
- const {month,region,minute}=context
+ const {month,region,minute,season,weather}=context
+ if((month||season)&&Number.isInteger(minute)){
+  const time=catchWindow(rows,{minute})
+  const checks=Object.create(null)
+  const date=month?catchWindow(rows,{month,region}):null
+  if(date)checks[date.key]=date.inside
+  if(time)checks[time.key]=time.inside
+  const conditions=[]
+  if(month)conditions.push(date?.inside)
+  for(const [key,value] of [['계절',season],['날씨',weather]]){
+   if(!value)continue
+   const lines=rows.filter(row=>row[0]===key)
+   if(lines.length===1){
+    const areas=lines[0][1].split('│').map(s=>s.split(':').pop().split(/[•,·]/).map(x=>x.trim()))
+    if(areas.every(list=>list.includes(value)))checks[key]=true
+    else if(areas.length===1&&areas[0].every(x=>/^(봄|여름|가을|겨울|비|눈|맑음)$/.test(x)))checks[key]=false
+   }
+   conditions.push(checks[key])
+  }
+  const label=(month?region+' '+month+'월':season+(weather?' · '+weather:''))+' '+Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')
+  const missing=conditions.some(x=>x===undefined)||!time
+  const outside=conditions.includes(false)
+  const status=outside?'출현 조건 불일치':time&&!time.inside?'출현 시간 밖':missing?'일부 조건 미확인':'조건 충족'
+  const hint=outside?date?.hint||'계절·날씨 확인':!time?'시간 확인 필요':conditions.includes(undefined)?'추가 조건 확인 필요':time.hint
+  const countdown=!outside&&!missing&&time.wait&&time.wait<=60?' ('+time.wait+'분 후 '+(time.inside?'종료':'시작')+')':''
+  return {checks,text:label+'　·　'+status,hint:hint+countdown}
+ }
  const matches=rows.filter(([k])=>region?k===region:/^(시간|시간대)$/.test(k))
  if(matches.length!==1)return null
  const range=matches[0][1].trim()
@@ -65,13 +91,14 @@ function catchWindow(rows,context){
   return {key:region,inside,text:region+' '+month+'월　·　'+(inside?'출현 기간':'비출현 기간'),hint:inside?end+'월까지 출현':start+'월부터 출현'}
  }
  if(!Number.isInteger(minute))return null
+ if(range==='하루 종일')return {key:matches[0][0],inside:true,text:'하루 종일',hint:'시간 제한 없음'}
  const m=range.match(/^([01]?\d|2[0-3]):([0-5]\d) *[-~–] *([01]?\d|2[0-3]):([0-5]\d)$/)
  if(!m)return null
  const start=+m[1]*60+Number(m[2]),end=+m[3]*60+Number(m[4])
  if(start===end||minute===end)return null
  const inside=(minute-start+1440)%1440<(end-start+1440)%1440
  const time=Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')
- return {key:matches[0][0],inside,text:time+'　·　'+(inside?'시간 조건 충족':'출현 시간 밖'),hint:inside?'게임 시각 '+m[3]+':'+m[4]+'까지':m[1]+':'+m[2]+'부터 출현'}
+ return {key:matches[0][0],inside,text:time+'　·　'+(inside?'시간 조건 충족':'출현 시간 밖'),hint:inside?'게임 시각 '+m[3]+':'+m[4]+'까지':m[1]+':'+m[2]+'부터 출현',wait:inside?(end-minute+1440)%1440:(start-minute+1440)%1440}
 }
 function directHit(g,target){
  if(!target||!Number.isInteger(target.hp)||target.hp<1)return null
@@ -462,7 +489,8 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+check.text
     $('desc').textContent=check.hint+'　·　'+(g.habitat.find(([k])=>/^(장소|위치)$/.test(k))?.[1]||'포획 조건')+'　·　최신 패치 미확인'
    }
-   el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div class="'+(check?.key===k?(check.inside?'inRange':'outRange'):'')+'"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
+   const rowState=k=>check?.checks?.[k]??(check?.key===k?check.inside:undefined)
+   el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div class="'+(rowState(k)===undefined?'':rowState(k)?'inRange':'outRange')+'"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
    const box=el.querySelector('.catchInfo')
    const maps=[g.locationMap,g.secondMap].filter(m=>m&&photoURL(m.src))
    if(!maps.length||localStorage.images5==='off'){

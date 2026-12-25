@@ -22,17 +22,22 @@ function shopBalance(q){
  return {gold,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
 function catchQuestion(q){
- const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월|(오전|오후) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?) *(?:에|에도|엔|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
- if(!m)return null
- const subject=m[1].trim()
+ const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월(?:에)? *|(봄|여름|가을|겨울)(?:에|인데)? *(?:(비|눈) *(?:가|이)? *(?:오는데|올 때|오는 날) *)?)?(?:(오전|오후|밤|새벽) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?)? *(?:에도|에|엔|이면|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
+ if(!m||!m[2]&&!m[6])return null
+ const result={subject:m[1].trim()}
  if(m[2]){
   const month=spokenAmount(m[3])
-  return month>=1&&month<=12?{subject,region:m[2],month}:null
+  if(!(month>=1&&month<=12))return null
+  Object.assign(result,{region:m[2],month})
  }
- const hour=Number(m[5])||['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열','열한','열두'].indexOf(m[5])
- if(hour<1||hour>12)return null
- const minutes=m[6]==='반'?30:parseInt(m[6])||0
- return {subject,minute:(hour%12+(m[4]==='오후'?12:0))*60+minutes}
+ if(m[4])Object.assign(result,{season:m[4],weather:m[5]})
+ if(!m[6])return result
+ const hour=spokenCount(m[7])
+ if(!(hour>=1&&hour<=12)||m[6]==='밤'&&hour<6||m[6]==='새벽'&&hour>6&&hour!==12)return null
+ const minutes=m[8]==='반'?30:parseInt(m[8])||0
+ const pm=m[6]==='오후'||m[6]==='밤'&&hour!==12
+ result.minute=(hour%12+(pm?12:0))*60+minutes
+ return result
 }
 let taskId=0,callback=null,installing=false,installed=false,percent=0,held=false,lastAuto='',lastAt=0,previous='',pendingSubject='',subjectAt=0,autoRefresh=0,subjectTimer=0
 const ready=()=>installed&&window.Device&&Device.heat()<3
@@ -82,7 +87,7 @@ const patterns=[
  [/(?:잡을때|상대로|상대할때|잡으려면|한테).{3,24}중(?:에|에서)?(?:뭐|어느|어떤).*(?:세|강|좋|잘들어|유리)/,'약점 속성'],
  [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
  [/가격구매가능/,'상점 가격'],
- [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
+ [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|이면|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
  [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
  [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],

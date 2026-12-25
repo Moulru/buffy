@@ -554,7 +554,22 @@ class Research {
   if(Evidence.clearGold(q)){terms=topic+" 골드";alt=topic+" 보상 삭제";}
   if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
   if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
-  if(Evidence.months(q)){terms=topic+" 북반구";alt=topic+" 남반구 도감";}
+  if(Evidence.months(q)){
+   terms=topic+" 북반구";alt=topic+" 남반구 도감";
+   try{
+    Document hits=koreanResults(game+" "+topic+" 아이템 검색");
+    for(Element link:hits.select("a[href^=https]")){
+     String url=link.absUrl("href");
+     if(!Web.safe(url)||!norm(link.text().split(" [-|–] ")[0]).equals(norm(topic))
+       ||!norm(link.text()).contains(norm(game)))continue;
+     Document record=Web.doc(url);
+     if(!Web.host(record.location()).equals(Web.host(url)))break;
+     Page match=article(record,game,topic,q,false);
+     if(match.facts.guide!=null)return match;
+     break;
+    }
+   }catch(java.io.IOException ignored){}
+  }
   if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
   if(Evidence.affinity(q)){terms=topic+" 약점";alt=topic+" 약점 속성";}
