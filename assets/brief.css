@@ -259,3 +259,6 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .pullProgress span{color:#a4cfff}
 .magazine .fieldList strong{min-width:9em;text-align:right;white-space:nowrap}
 .magazine .chosen strong{color:var(--mint)}
+.catchInfo .fieldList .inRange{box-shadow:inset 4px 0 #74efd2;background:#153835}
+.catchInfo .fieldList .outRange{box-shadow:inset 4px 0 #ffc875;background:#362d23}
+.catchInfo .outRange span{color:#ffc875}

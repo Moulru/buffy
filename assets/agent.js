@@ -1,3 +1,16 @@
+function catchQuestion(q){
+ const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월|(오전|오후) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?) *(?:에|에도|엔|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
+ if(!m)return null
+ const subject=m[1].trim()
+ if(m[2]){
+  const month=spokenAmount(m[3])
+  return month>=1&&month<=12?{subject,region:m[2],month}:null
+ }
+ const hour=Number(m[5])||['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열','열한','열두'].indexOf(m[5])
+ if(hour<1||hour>12)return null
+ const minutes=m[6]==='반'?30:parseInt(m[6])||0
+ return {subject,minute:(hour%12+(m[4]==='오후'?12:0))*60+minutes}
+}
 let taskId=0,callback=null,installing=false,installed=false,percent=0,held=false,lastAuto='',lastAt=0,previous='',pendingSubject='',subjectAt=0,autoRefresh=0,subjectTimer=0
 const ready=()=>installed&&window.Device&&Device.heat()<3
 function agentLabel(t){$('agent').textContent=t;$('agent').className=active?'on':''}
@@ -42,6 +55,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
  [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
  [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
@@ -529,13 +543,14 @@ function turn(q,spoken,wallet=null){
   return think(promptFor('Copy only the Korean target name at the start of this game question. Remove grammatical particles. No explanation.',q),18,resolveName)
  }
  const payout=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(관문별|관문마다|각 관문) *(?:보상 )?골드/)
- const fishing=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:낚|잡)(?:으려면|으려는데|고 싶은데|을 때) *(?:몇 *(시|월)|언제|어디)/)
+ const windowQuery=catchQuestion(q.trim())
+ const fishing=windowQuery?[q,windowQuery.subject,windowQuery.month?'월':'시']:q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:낚|잡)(?:으려면|으려는데|고 싶은데|을 때) *(?:몇 *(시|월)|언제|어디)/)
  if(title&&fishing&&!follow&&safe(fishing[1])){
   const subject=fishing[1].trim()
   return think(promptFor('Copy the creature name exactly as given, removing only a final Korean object particle.',subject),12,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===subject)?name:subject
-   submit(target+(fishing[2]==='월'?' 월별':'')+' 출현 시간 장소','guide',target)
+   submit(target+(fishing[2]==='월'?' 월별':'')+' 출현 시간 장소','guide',target,null,null,windowQuery)
   })
  }
  const habitat=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:언제 ?어디|어디서 ?언제).*(?:잡|낚|나와|출현|나오|찾)/)

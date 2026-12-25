@@ -1,3 +1,25 @@
+function catchWindow(rows,context){
+ if(!context)return null
+ const {month,region,minute}=context
+ const matches=rows.filter(([k])=>region?k===region:/^(시간|시간대)$/.test(k))
+ if(matches.length!==1)return null
+ const range=matches[0][1].trim()
+ if(month){
+  const m=range.match(/^(1[0-2]|[1-9])월 *[-~–] *(1[0-2]|[1-9])월$/)
+  if(!m)return null
+  const start=Number(m[1]),end=Number(m[2])
+  const inside=(month-start+12)%12<=(end-start+12)%12
+  return {key:region,inside,text:region+' '+month+'월　·　'+(inside?'출현 기간':'비출현 기간'),hint:inside?end+'월까지 출현':start+'월부터 출현'}
+ }
+ if(!Number.isInteger(minute))return null
+ const m=range.match(/^([01]?\d|2[0-3]):([0-5]\d) *[-~–] *([01]?\d|2[0-3]):([0-5]\d)$/)
+ if(!m)return null
+ const start=+m[1]*60+Number(m[2]),end=+m[3]*60+Number(m[4])
+ if(start===end||minute===end)return null
+ const inside=(minute-start+1440)%1440<(end-start+1440)%1440
+ const time=Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')
+ return {key:matches[0][0],inside,text:time+'　·　'+(inside?'시간 조건 충족':'출현 시간 밖'),hint:inside?'게임 시각 '+m[3]+':'+m[4]+'까지':m[1]+':'+m[2]+'부터 출현'}
+}
 function directHit(g,target){
  if(!target||!Number.isInteger(target.hp)||target.hp<1)return null
  const [first,second]=g.metrics||[]
@@ -173,7 +195,7 @@ function showFacts(c){
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
    if(g.cardPair)$('title').textContent=c.subject+'　·　'+label.split(' ')[0]+' '+answer+' / 피해 '+metrics[1][1]
-   const target=typeof combatContext!=='undefined'&&combatContext?.request===seq?combatContext:null
+   const target=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const hit=directHit(g,target)
    if(hit){
     const {damage,left}=hit
@@ -252,7 +274,7 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'장탄수 비교'
    $('title').textContent=c.subject+'　·　'+g.tiers[g.selected]+' 탄창 '+n+'발'
    $('desc').textContent='기본 '+base+'발 대비 +'+(n-base)+'발'+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
-   const rounds=typeof combatContext!=='undefined'&&combatContext?.request===seq?combatContext.rounds:null
+   const rounds=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.rounds:null
    const planning=Number.isInteger(rounds)&&rounds>=0&&g.capacity.every(v=>Number.isInteger(v)&&v>0)
    if(planning){
     const full=Math.floor(rounds/n),extra=rounds%n
@@ -312,7 +334,12 @@ function showFacts(c){
    $('tag').innerHTML=I('map-pin')+'출현 조건'
    $('title').textContent=c.subject
    $('desc').textContent='장소와 시간 · 포획 조건　·　최신 패치 미확인'
-   el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
+   const check=catchWindow(g.habitat,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
+   if(check){
+    $('title').textContent=c.subject+'　·　'+check.text
+    $('desc').textContent=check.hint+'　·　'+(g.habitat.find(([k])=>/^(장소|위치)$/.test(k))?.[1]||'포획 조건')+'　·　최신 패치 미확인'
+   }
+   el.innerHTML='<section class="fieldGuide catchInfo"><div class="fieldList">'+g.habitat.map(([k,v])=>'<div class="'+(check?.key===k?(check.inside?'inRange':'outRange'):'')+'"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'</small></div></section>'
    const box=el.querySelector('.catchInfo')
    const maps=[g.locationMap,g.secondMap].filter(m=>m&&photoURL(m.src))
    if(!maps.length||localStorage.images5==='off'){

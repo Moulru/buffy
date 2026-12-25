@@ -77,21 +77,21 @@ if __name__=='__main__':
   E=t.evaluate
   E("identify('연습장');heard('상대 피 십일 남았는데 돌팔매 한 장으로 킬각 나와?',true)")
   E("inferred(ai[0],'돌팔매')")
-  assert E("args[2]==='돌팔매 비용 피해'&&combatContext.hp===11")
+  assert E("args[2]==='돌팔매 비용 피해'&&queryContext.hp===11")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['돌팔매','효과']],facts:{guide:{category:'카드',cardPair:true,metrics:[['기력 비용','2'],['피해','9']]}}})""")
   assert E("$('title').textContent.includes('체력 2 남음')")
   E("heard('적 체력 9 남았는데 돌팔매 한 장으로 잡을 수 있어?',true);inferred(ai[0],'돌팔매')")
   assert E("$('title').textContent.includes('처치 가능')")
   E("lookup(current.q)")
-  assert E("!combatContext&&!$('title').textContent.includes('처치 가능')")
+  assert E("!queryContext&&!$('title').textContent.includes('처치 가능')")
   assert E("!directHit({metrics:[['강화 피해','4 → 8'],['강화 후','피해를 8 줍니다. 두 번 반복합니다.']]},{hp:10,upgraded:true})")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
   E("identify('연습장');heard('SM-2 파란 탄창으로 예비탄 칠십오 발이면 몇 탄창 나와?',true)")
   E("inferred(ai[0],'SM-2')")
-  assert E("args[2]==='SM-2 파랑 탄창 장탄수'&&combatContext.rounds===75")
+  assert E("args[2]==='SM-2 파랑 탄창 장탄수'&&queryContext.rounds===75")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['SM-2','비교']],facts:{guide:{capacity:[15,18,20,25],tiers:['기본','흰','파랑','보라'],selected:2}}})""")
   assert E("$('title').textContent.includes('3탄창 + 15발')&&$('desc').textContent.includes('5발 필요')")
@@ -99,5 +99,25 @@ if __name__=='__main__':
   E("heard('SM-2 파랑 탄창으로 예비탄 60발이면 몇 탄창 나와?',true);inferred(ai[0],'SM-2')")
   assert E("$('title').textContent.includes('잔여 0발')")
   E("lookup(current.q)")
-  assert E("!combatContext&&!$('title').textContent.includes('잔여')")
+  assert E("!queryContext&&!$('title').textContent.includes('잔여')")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("catchQuestion('은어 오전 열두 시 반에 잡혀?').minute===30")
+  assert E("catchQuestion('은어 오후 열두 시에 낚여?').minute===720")
+  assert E("!catchQuestion('은어 오후 13시에 낚여?')")
+  assert E("catchWindow([['시간','21:30 – 05:00']],{minute:120}).inside")
+  assert E("!catchWindow([['시간','21:30 – 05:00']],{minute:300})")
+  assert E("!catchWindow([['시간','밤']],{minute:600})")
+  assert E("!catchWindow([['북반구','10월 - 2월']],{region:'남반구',month:1})")
+  E("identify('연습장');heard('은어 북반구 팔월에 잡을 수 있어?',true)")
+  E("inferred(ai[0],'은어')")
+  assert E("args[2]==='은어 월별 출현 시간 장소'&&queryContext.month===8")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['은어','장소']],facts:{guide:{habitat:[['장소','강'],['북반구','10월 - 2월'],['남반구','4월 - 8월']]}}})""")
+  assert E("$('title').textContent.includes('비출현')&&$('desc').textContent.includes('10월부터')")
+  E("heard('은어 남반구 8월에 잡혀?',true);inferred(ai[0],'은어')")
+  assert E("$('title').textContent.includes('남반구 8월')&&$('desc').textContent.includes('8월까지')")
+  E("lookup(current.q)")
+  assert E("!queryContext&&$('title').textContent==='은어'")
   assert not errors,errors

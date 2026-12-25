@@ -125,17 +125,17 @@ class Research {
    try{p.facts.typeChart(d,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
+  if(linked&&(Evidence.sale(q)||Evidence.habitat(q))){
+   String[] parts=d.title().split(" [-|–] ");
+   if(parts.length==2&&parts[1].matches("[A-Za-z0-9 ]{3,46} Wiki")&&
+      Arrays.asList(p.label.split("[.]")).contains(norm(parts[1]))){
+    p.artTitle=parts[1].replaceFirst(" Wiki$","");
+   }
+  }
   if(Evidence.sale(q)){
    try{
     if(linked||belongs(d,game))p.facts.qualityPrices(d,topic);
     if(p.facts.guide==null)p.facts.catchPrice(d,game,topic);
-    else if(linked){
-     String[] parts=d.title().split(" [-|–] ");
-     if(parts.length==2&&parts[1].matches("[A-Za-z0-9 ]{3,46} Wiki")&&
-        Arrays.asList(p.label.split("[.]")).contains(norm(parts[1]))){
-      p.artTitle=parts[1].replaceFirst(" Wiki$","");
-     }
-    }
    }catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
    return p;
