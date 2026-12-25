@@ -284,3 +284,4 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .frames .fieldList{gap:.65vh}
 .frames .fieldList>div{padding-block:.65vh}
 .frames .fieldList small{margin-top:.3vh}
+.fieldList.bossHits>div:first-child{background:linear-gradient(90deg,#21443e var(--left),#16232c var(--left));box-shadow:inset 0 -3px 0 #65e7c53a}

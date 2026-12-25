@@ -195,8 +195,23 @@ function unitBalance(q){
  const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|있으면|있는데|으로) +([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)/)
  return m&&safe(m[3])?{query:m[3]+' 생산 비용',resources:[Number(m[1]),Number(m[2])]}:null
 }
+function bossHits(q){
+ if(!/몇 *대/.test(q))return null
+ const parts=q.match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +((?:한 *대에|한 *방에|체력|피통|피 |HP ).{5,90})$/i)
+ if(!parts)return null
+ const text=parts[2].replace(/[ ,?!]/g,'')
+ const hp=text.match(/(?:체력|피통|피|HP)(?:이|가|는|은)?(절반|반|(?:100|[1-9]\d?)(?:퍼센트|퍼|%))남(?:았어|았는데|았으면|으면|은상태)/i)
+ const hit=text.match(/한(?:대|방)에([1-9]\d{0,5})(?:씩)?(?:뜨는데|나오는데|넣으면|들어가면|들어가는데|뜨면)/)
+ if(!hp||!hit)return null
+ const rest=text.replace(hp[0],'').replace(hit[0],'')
+ if(!/^(?:지금)?몇대(?:더)?(?:(?:때리면|치면)(?:잡아|돼|죽어)|(?:쳐야|때려야)(?:돼|해)|필요해)(?:지금)?$/.test(rest))return null
+ const percent=hp[1].endsWith('반')?50:parseInt(hp[1],10)
+ return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
+}
 function resolve(s,spoken,wallet=null){
  let q=s.normalize('NFC').trim()
+ const fight=!wallet&&bossHits(q)
+ if(fight){q=fight.query;wallet={strike:fight.strike}}
  if(spoken&&!wallet){
   wallet=pullBalance(q)
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'

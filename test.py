@@ -224,6 +224,22 @@ if __name__=='__main__':
   assert E("!compareElements([['빛','—'],['물','★']],queryContext.elements)")
   assert E("!compareElements([['물','×2']],queryContext.elements)")
   assert not errors,errors
+  assert E("remainingHits('1,001',{percent:50,damage:250}).hits===3")
+  assert E("remainingHits('1,000',{percent:50,damage:250}).last===250")
+  assert E("!remainingHits('1,00',{percent:50,damage:250})&&!remainingHits('100',{percent:101,damage:250})")
+  assert E("!bossHits('시험룡 피 10퍼 남았는데 한 대에 0씩 넣으면 몇 대 더 쳐야 돼?')")
+  E("heard('시험룡 2페 피 25퍼 남았는데 한 대에 1234씩 넣으면 몇 대 더 쳐야 돼?',true)")
+  assert E("!ai[1].includes('1234')")
+  E("inferred(ai[0],'시험룡')")
+  assert E("args[2]==='시험룡 2페이즈 1회차 보스 체력'&&queryContext.strike.percent===25")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['시험룡','체력']],facts:{guide:{category:'보스 체력',condition:'1회차 · 2페이즈',metrics:[['체력','10,000']]}}})""")
+  assert E("$('title').textContent.includes('약 3대 더')&&$('results').textContent.includes('2,500 / 10,000')")
+  E("heard('시험룡 2페 한 대에 500씩 뜨는데 몇 대 더 때리면 잡아? 지금 피 절반 남았어',true);inferred(ai[0],'시험룡')")
+  assert E("$('title').textContent.includes('약 10대 더')&&!JSON.stringify(cache).includes('1234씩')")
+  E("lookup(current.q)")
+  assert E("!document.querySelector('.bossHits')")
+  assert not errors,errors
   E("heard('샘 회전차기 막고 12프레임이랑 13프레임 중에 뭐가 확정이야?',true);inferred(ai[0],'샘 회전차기')")
   assert E("args[2]==='샘 회전차기 12F 반격 가드 프레임'&&queryContext.other===13")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],

@@ -110,7 +110,7 @@ function render(c,status){
 }
 let skillClock=null,gearStats=null,pullFunds=null,queryContext=null
 function lookup(q,force=false,view='',clock=null,stats=null,wallet=null,target=null){
- if(wallet?.resources||wallet?.entry||Number.isInteger(wallet?.gold)){target=wallet;wallet=null}
+ if(wallet?.strike||wallet?.resources||wallet?.entry||Number.isInteger(wallet?.gold)){target=wallet;wallet=null}
  queryContext=target&&{...target,request:seq+1}
  pullFunds=wallet&&{...wallet,request:seq+1}
  gearStats=stats&&{stats,request:seq+1}

@@ -149,6 +149,13 @@ function pullPlan(pulls,unit,used,balance,count=0,size=1){
  const cost=paid*unit,available=Math.floor(balance/unit)+count*size
  return {remaining,cost,available,cards,tickets,paid,delta:balance-cost,short:Math.max(0,remaining-available)}
 }
+function remainingHits(value,strike){
+ if(!strike||!/^([1-9]\d*|[1-9]\d{0,2}(,\d{3})+)$/.test(value))return null
+ const {percent,damage}=strike,full=Number(value.replaceAll(',',''))
+ if(!Number.isSafeInteger(full*100)||!Number.isInteger(percent)||percent<1||percent>100||!Number.isSafeInteger(damage)||damage<1)return null
+ const hp=Math.ceil(full*percent/100),hits=Math.ceil(hp/damage)
+ return {hp,hits,last:hp-(hits-1)*damage}
+}
 function frameVerdict(speed,windowSize){
  const delta=windowSize-speed
  return speed+'F '+(delta<0?'불가 · '+(-delta)+'F 부족':delta?'가능 · '+delta+'F 여유':'가능 · 여유 없음')
@@ -347,6 +354,20 @@ function showFacts(c){
    if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
    if(g.cardPair)$('title').textContent=c.subject+'　·　'+label.split(' ')[0]+' '+answer+' / 피해 '+metrics[1][1]
    const target=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const strike=target?.strike
+   const fight=g.category==='보스 체력'&&label==='체력'&&remainingHits(answer,strike)
+   if(fight){
+    const fmt=n=>n.toLocaleString('ko-KR')
+    $('tag').innerHTML=I('swords')+'남은 체력 기준 · 예상 타수'
+    $('title').textContent=c.subject+'　·　약 '+fmt(fight.hits)+'대 더'
+    $('desc').textContent=g.condition+'　·　매 타격 피해 동일, 회복 제외'
+    const details=[['남은 체력 '+strike.percent+'%',fmt(fight.hp)+' / '+answer],['한 대당 피해',fmt(strike.damage)],['마지막 타격에 필요한 피해',fmt(fight.last)]]
+    const tip=metrics.find(([key])=>key==='피해 감소율')
+    if(tip)details.push(tip)
+    el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList bossHits">'+details.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　체력 비율은 추정값 · 최신 패치 미확인</small></div></section>'
+    el.querySelector('.bossHits>div').style.setProperty('--left',strike.percent+'%')
+    return true
+   }
    const hit=directHit(g,target)
    if(hit){
     const {damage,left}=hit
