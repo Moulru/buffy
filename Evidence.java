@@ -1168,21 +1168,52 @@ final class Evidence {
   String[] words=img.attr("alt").toLowerCase(Locale.ROOT).split(" +");
   return words.length>1&&words[1].matches("[a-z]{3,20}")?words[1]:"";
  }
+ static Map<String,String> resourceLabels(Document d){
+  Map<String,String> labels=new HashMap<>();
+  for(Element img:d.select("a[title] img[alt]")){
+   String kind=resource(img.closest("a[title]").attr("title")),term=iconTerm(img);
+   if(!kind.isEmpty()&&!term.isEmpty()){
+    if(labels.containsKey(term)&&!labels.get(term).equals(kind))return null;
+    labels.put(term,kind);
+   }
+  }
+  return labels;
+ }
  void productionGuide(Document d,String game,String topic)throws JSONException{
+  productionGuide(d,game,topic,Collections.emptyMap());
+ }
+ void productionGuide(Document d,String game,String topic,Map<String,String> glossary)throws JSONException{
   String base=norm(game),key=norm(topic);
+  String title=norm(d.title().split(" [-|] ")[0]);
+  String roster="",image="";
+  // Bind the current page to a unit list and an edition, even on pages with a longer title.
+  for(Element self:d.select("table a.wiki-self-link[title]")){
+   if(!norm(self.attr("title")).equals(title))continue;
+   boolean matched=false;
+   for(Element part:self.getAllElements())for(TextNode word:part.textNodes())if(norm(word.text()).equals(key))matched=true;
+   if(!matched)continue;
+   Element table=self.closest("table");
+   while(table.parent()!=null&&table.parent().closest("table")!=null)table=table.parent().closest("table");
+   Element gameLink=table.selectFirst("a[title]");
+   if(gameLink==null||!norm(table.text()).matches(".{1,45}의유닛.{0,10}목록.*"))continue;
+   String edition=norm(gameLink.attr("title"));
+   if(edition.isEmpty()||(!base.equals(edition)&&!base.equals(edition+"리마스터")))continue;
+   if(!roster.isEmpty()&&!roster.equals(edition))return;
+   roster=edition;
+   Element icon=self.selectFirst("img[src]");
+   if(icon!=null&&Visuals.usable(icon.absUrl("src")))image=icon.absUrl("src");
+  }
   boolean named=norm(d.title().split(" [-|] ")[0]).equals(key);
   for(Element r:d.select("tr")){
    if(named)break;
    if(r.childrenSize()==2&&r.child(0).text().length()<10&&r.child(0).text().matches("음역|별칭|영문명|원명")&&norm(r.child(1).text()).equals(key))named=true;
   }
-  if(!named)return;
-  Map<String,String> labels=new HashMap<>();
-  for(Element img:d.select("a[title] img[alt]")){
-   String kind=resource(img.closest("a[title]").attr("title")),term=iconTerm(img);
-   if(!kind.isEmpty()&&!term.isEmpty()){
-    if(labels.containsKey(term)&&!labels.get(term).equals(kind))return;
-    labels.put(term,kind);
-   }
+  if(!named&&roster.isEmpty())return;
+  Map<String,String> labels=resourceLabels(d);
+  if(labels==null)return;
+  for(Map.Entry<String,String> item:glossary.entrySet()){
+   if(labels.containsKey(item.getKey())&&!labels.get(item.getKey()).equals(item.getValue()))return;
+   labels.put(item.getKey(),item.getValue());
   }
   boolean original=false,active=false;
   boolean hasExact=false;
@@ -1192,9 +1223,12 @@ final class Evidence {
     String section=editionName(el);
     original=!hasExact&&!section.isEmpty()&&base.equals(section+"리마스터");
     active=section.equals(base)||original;
+    if(!hasExact&&!roster.isEmpty()&&section.matches("성능|능력치|유닛정보")){
+     active=true;original=!base.equals(roster);
+    }
     continue;
    }
-   if(!active||!el.text().startsWith("기본 정보")||el.text().length()>1600)continue;
+   if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 "))||el.text().length()>1600)continue;
    Map<String,String> cost=new LinkedHashMap<>();
    String building="",requires="",hotkey="",timing="";
    for(Element tr:el.select("tr")){
@@ -1218,7 +1252,7 @@ final class Evidence {
        cost.put(kind,v);
       }
      }else if(k.matches("(생산|소환|훈련) 건물"))building=cell.text();
-     else if(k.matches("필요 건물|요구사항"))requires=cell.text();
+     else if(k.matches("필요 건물|요구사항|요구 조건"))requires=cell.text();
      else if(k.endsWith("단축키"))hotkey=cell.text();
     }
    }
@@ -1228,7 +1262,7 @@ final class Evidence {
    rows.put(pair("생산 건물",building+(hotkey.matches("[A-Z]")?"　·　"+hotkey:"")));
    if(!requires.isEmpty()&&requires.length()<30)rows.put(pair("선행 조건",requires));
    if(!timing.isEmpty())rows.put(pair("생산 시간 · 초",timing));
-   guide=new JSONObject().put("production",rows).put("note",original?"원작 자료 기준 · 리마스터 별도 검증 필요":"유닛 1기 기준");
+   guide=new JSONObject().put("production",rows).put("unitIcon",image).put("note",original?"원작 자료 기준 · 리마스터 별도 검증 필요":"유닛 1기 기준");
    return;
   }
  }

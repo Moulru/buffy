@@ -179,11 +179,17 @@ function showFacts(c){
   }
   if(g.production){
    $('tag').innerHTML=I('layers')+'생산 비용'
-   $('title').textContent=c.subject
-   $('desc').textContent=g.note
+   const count=Number(c.q?.match(/ ([1-9]\d{0,2})기 생산 비용$/)?.[1])||1
+   $('title').textContent=c.subject+'　·　'+count+'기'
+   $('desc').textContent=count>1?(g.note.includes('원작')?g.note:'유닛 생산 합계 · 건물 비용 제외'):g.note
    const metric=([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>'
-   const costs=g.production.filter(([,v])=>/^\d+$/.test(v))
-   el.innerHTML='<section class="unitCost"><div class="resources">'+costs.map(metric).join('')+'</div><div class="fieldList">'+g.production.filter(row=>!costs.includes(row)).map(metric).join('')+'</div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
+   const costs=g.production.filter(([k,v])=>['광물','가스','인구수'].includes(k)&&/^\d+$/.test(v))
+   const totals=costs.map(([k,v])=>[k,(count*Number(v)).toLocaleString('ko-KR')])
+   const details=g.production.filter(row=>!costs.includes(row)).map(([k,v])=>[k.startsWith('생산 시간')?'1기 '+k:k,v])
+   if(count>1)details.unshift(['1기 기준',costs.map(([k,v])=>k+' '+v).join('　')])
+   el.innerHTML='<section class="unitCost"><div class="resources">'+totals.map(metric).join('')+'</div><div class="unitDetails">'+picture(g.unitIcon)+'<div class="fieldList">'+details.map(metric).join('')+'</div></div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
+   const icon=el.querySelector('img')
+   if(icon)icon.onerror=()=>icon.remove()
    return true
   }
   if(g.pity){

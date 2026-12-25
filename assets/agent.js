@@ -448,14 +448,15 @@ function turn(q,spoken){
    submit(name+(evolveItem?' 진화 조합':' 해금 조건'),'guide',name)
   })
  }
- const unit=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
+ const squad=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([1-9]\d{0,2}) *(?:대|기|마리|명)(?:를|을)? *(?:뽑으려면|뽑는 *데|생산하려면|생산할 *때|생산 *비용)/)
+ const unit=squad||q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
  if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){
-  return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',q),12,raw=>{
+  return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',squad?unit[1]:q),12,raw=>{
    const name=raw.trim()
    const grounded=safe(name)&&name.length>=2&&unit[1].split(' ').some((_,i,words)=>words.slice(i).join(' ')===name)
    if(!grounded&&!/(광물|미네랄).*가스/.test(z))return classify()
    const subject=grounded?name:unit[1]
-   submit(subject+' 생산 비용','guide',subject)
+   submit(subject+(squad?' '+squad[2]+'기':'')+' 생산 비용','guide',subject)
   })
  }
  const banner=q.trim().match(/^(?:이번 *)?(?:한정|픽업) *(무기|캐릭터|장비|동료|카드) *(?:배너 *)?(?:천장|확정)(?:은|이|까지)? *(?:몇|얼마|알려|어떻게)/)

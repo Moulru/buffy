@@ -234,8 +234,35 @@ class Research {
    return p;
   }
   if(Evidence.production(q)){
-   try{p.facts.productionGuide(d,game,topic);}catch(JSONException ignored){}
-   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
+   try{
+    p.facts.productionGuide(d,game,topic);
+    if(p.facts.guide==null&&norm(d.title().split(" [-|–] ")[0]).equals(key)){
+     // Disambiguation pages can link to separate unit sheets for each edition.
+     Set<String> paths=new LinkedHashSet<>();
+     for(Element a:d.select("a[title][href]")){
+      String url=a.absUrl("href"),name=norm(a.attr("title"));
+      if(name.length()>key.length()+14||!name.endsWith(key)||name.equals(key)||url.contains("#"))continue;
+      if(Web.safe(url)&&Web.host(url).equals(p.label))paths.add(url);
+      if(paths.size()==3)break;
+     }
+     Map<String,String> labels=new HashMap<>();
+     List<Document> sheets=new ArrayList<>();
+     for(String path:paths)try{
+      Document sheet=Web.doc(path);
+      if(!Web.host(sheet.location()).equals(p.label)||!norm(sheet.title().split(" [-|–] ")[0]).endsWith(key))continue;
+      Map<String,String> names=Evidence.resourceLabels(sheet);
+      if(names==null)return p;
+      for(String term:names.keySet())if(labels.containsKey(term)&&!labels.get(term).equals(names.get(term)))return p;
+      labels.putAll(names);sheets.add(sheet);
+     }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return p;}
+     for(Document sheet:sheets){
+      Page match=new Page(sheet.location());
+      match.facts.productionGuide(sheet,game,topic,labels);
+      if(match.facts.guide!=null){p=match;d=sheet;break;}
+     }
+    }
+   }catch(JSONException ignored){}
+   if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;Followup.findArtwork(p,d,game);}
    return p;
   }
   if(Evidence.pity(q)){

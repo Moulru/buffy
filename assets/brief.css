@@ -241,3 +241,6 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .drawSplit b,.drawSplit+.odds .rateBars>div:first-of-type{color:#68edd3}
 .drawSplit i{grid-column:1/-1;height:1.3vh;border-radius:2vh;background:linear-gradient(to right,#68edd3 var(--hit),#51687e var(--hit))}
 .drawSplit+.odds .rateBars>div:first-of-type i{background:#68edd3}
+.unitDetails{display:flex;gap:2vw;align-items:center}
+.unitDetails img{width:16%;max-height:20vh;object-fit:contain;border-radius:12px}
+.unitDetails .fieldList{flex:1;min-width:0}
