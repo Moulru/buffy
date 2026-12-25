@@ -57,3 +57,4 @@ with sync_playwright() as p:
  print('layout',E("[$('results').scrollHeight-$('results').clientHeight,document.body.scrollHeight-innerHeight,Array.from(document.images).map(i=>[i.naturalWidth,i.naturalHeight])]"))
  t.screenshot(path='/workspace/shared/'+tag+'.png')
 model.terminate()
+model.wait()

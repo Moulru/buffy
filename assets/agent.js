@@ -42,6 +42,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
  [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
  [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
@@ -208,13 +209,13 @@ function turn(q,spoken,wallet=null){
  const heading=(!title&&q.match(/^(.{2,38}?)에서\s+(.{2,})$/))||q.match(/^(?:(?:야|나|우리|자|그럼|오늘은|지금|이제)\s*)*([가-힣a-zA-Z0-9 :'-]{2,40}?)\s*(?:해\s?보자|시작하자|하자|할\s?거야|하는데|[을를]?\s?하고\s?있는데|플레이\s?중|게임\s?시작|로\s?바꿔|로\s?전환)(.*)$/)
  const userTurn=++runId;routing=true
  routeTimeout=setTimeout(()=>{if(runId===userTurn){discard();nextTurn()}},65000)
- function submit(query,view,subject,clock=null,stats=null){
+ function submit(query,view,subject,clock=null,stats=null,target=null){
   if(userTurn!==runId||held||spoken&&!active)return nextTurn()
   if(!query||spoken&&!safe(query))return nextTurn()
-  if(!stats&&!wallet&&spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
+  if(!target&&!stats&&!wallet&&spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
   lastAt=Date.now();lastAuto=query
   remember(subject||query)
-  lookup(query,false,view,clock,stats,wallet)
+  lookup(query,false,view,clock,stats,wallet,target)
   nextTurn()
  }
  function selectGame(proposal,rest){
@@ -427,6 +428,15 @@ function turn(q,spoken,wallet=null){
    const phrase=ammo[1].trim(),name=raw.trim()
    const subject=safe(name)&&name.length>=2&&[name+'은',name+'는','그 '+name,'혹시 '+name].includes(phrase)?name:phrase
    submit(subject+' 사용 탄약','guide',subject)
+  })
+ }
+ const finish=q.trim().match(/^(?:적|상대|보스)(?:가|이)? *(?:체력|피|HP)(?:이|가)? *([1-9][0-9]{0,2}|[일이삼사오육칠팔구십백]{1,5}) *(?:남았는데|남은데|인데|남았어)[, ]+(강화(?:된)? +)?([가-힣A-Za-z0-9 '-]{2,24}?) +한 *장으로 *(?:잡|킬각|처치|끝낼|죽일)/i)
+ if(title&&spoken&&!follow&&finish&&spokenAmount(finish[1])>0&&safe(finish[3])){
+  const subject=finish[3].trim(),upgraded=!!finish[2]
+  return think(promptFor('Copy the Korean card name only. Preserve spelling.',subject),12,raw=>{
+   const name=raw.trim()
+   const card=safe(name)&&name.length>=2&&['그 '+name,'혹시 '+name].includes(subject)?name:subject
+   submit(card+(upgraded?' 강화 피해':' 비용 피해'),'guide',card,null,null,{hp:spokenAmount(finish[1]),upgraded})
   })
  }
  const upgrade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,30}?) +(?:강화|업그레이드)(?:하면|했을 때| 후|시| 시)? *(피해|데미지|대미지|방어도)/)

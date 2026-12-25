@@ -1,3 +1,12 @@
+function directHit(g,target){
+ if(!target||!Number.isInteger(target.hp)||target.hp<1)return null
+ const [first,second]=g.metrics||[]
+ const damage=target.upgraded
+  ?first?.[0]==='강화 피해'&&g.metrics.find(([k])=>k==='강화 후')?.[1].match(/^피해를 ([1-9][0-9]{0,3}) 줍니다[.]$/)?.[1]
+  :g.cardPair&&second?.[0]==='피해'&&second[1]
+ if(!damage||!/^[1-9][0-9]{0,3}$/.test(damage))return null
+ return {damage:Number(damage),left:target.hp-Number(damage)}
+}
 function terrainMap(c,panel,main){
  const f=c.facts,m=f.terrain
  if(!photoURL(m.base)||!(m.u>0&&m.v>0&&m.u<1&&m.v<1))return
@@ -164,6 +173,17 @@ function showFacts(c){
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
    if(g.cardPair)$('title').textContent=c.subject+'　·　'+label.split(' ')[0]+' '+answer+' / 피해 '+metrics[1][1]
+   const target=typeof cardTarget!=='undefined'&&cardTarget?.request===seq?cardTarget:null
+   const hit=directHit(g,target)
+   if(hit){
+    const {damage,left}=hit
+    $('title').textContent=c.subject+'　·　'+(left>0?'체력 '+left+' 남음':'한 장으로 처치 가능')
+    $('desc').textContent=(g.edition?g.edition+'　·　':'')+'방어·피해 보정 없음　·　사용 비용 충족 시'
+    const info=[['공격 전 체력',target.hp],[target.upgraded?'강화 피해':'직접 피해',damage],
+      [left>0?'추가 피해 필요':'초과 피해',Math.abs(left)],...metrics.filter(([k])=>k.endsWith('비용'))]
+    el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+info.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(String(v))+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+    return true
+   }
    const rows=metrics.slice(g.cardPair?2:list||g.paired?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    const cycle=g.category==='보스 체력'&&metrics.find(([key])=>key==='다음 회차')
    const rate=g.spawnRate

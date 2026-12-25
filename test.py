@@ -73,3 +73,17 @@ if __name__=='__main__':
   assert E("prev===args&&!routing")
   assert not errors,errors
   print('PASS')
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("identify('연습장');heard('상대 피 십일 남았는데 돌팔매 한 장으로 킬각 나와?',true)")
+  E("inferred(ai[0],'돌팔매')")
+  assert E("args[2]==='돌팔매 비용 피해'&&cardTarget.hp===11")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['돌팔매','효과']],facts:{guide:{category:'카드',cardPair:true,metrics:[['기력 비용','2'],['피해','9']]}}})""")
+  assert E("$('title').textContent.includes('체력 2 남음')")
+  E("heard('적 체력 9 남았는데 돌팔매 한 장으로 잡을 수 있어?',true);inferred(ai[0],'돌팔매')")
+  assert E("$('title').textContent.includes('처치 가능')")
+  E("lookup(current.q)")
+  assert E("!cardTarget&&!$('title').textContent.includes('처치 가능')")
+  assert E("!directHit({metrics:[['강화 피해','4 → 8'],['강화 후','피해를 8 줍니다. 두 번 반복합니다.']]},{hp:10,upgraded:true})")
+  assert not errors,errors

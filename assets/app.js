@@ -108,8 +108,9 @@ function render(c,status){
  if(!c.rows&&c.busy)el.innerHTML='<div class="busy">웹 문서에서 관련 정보를 찾고 있어요…</div>'
  else if(!c.rows)el.insertAdjacentHTML('beforeend',choice('globe','브라우저에서 더 검색','web(current.q)'))
 }
-let skillClock=null,gearStats=null,pullFunds=null
-function lookup(q,force=false,view='',clock=null,stats=null,wallet=null){
+let skillClock=null,gearStats=null,pullFunds=null,cardTarget=null
+function lookup(q,force=false,view='',clock=null,stats=null,wallet=null,target=null){
+ cardTarget=target&&{...target,request:seq+1}
  pullFunds=wallet&&{...wallet,request:seq+1}
  gearStats=stats&&{stats,request:seq+1}
  skillClock=clock&&{...clock,request:seq+1}
@@ -158,6 +159,7 @@ function receive(n,page){
  }
  if(skillClock?.request===seq)skillClock.request++
  if(gearStats?.request===seq)gearStats.request++
+ if(cardTarget?.request===seq)cardTarget.request++
  if(pullFunds?.request===seq)pullFunds.request++
  seq++;idle()
  let q=current.q,hit=stored(q)
