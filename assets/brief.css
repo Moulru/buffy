@@ -273,3 +273,7 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .ticketBudget .fieldList>div{padding:.85vh 1.25vw;font-size:clamp(16px,2.4vh,26px)}
 .magazine .magCaption{color:#b6cbd9;font-size:clamp(16px,2.25vh,24px);padding-bottom:.4vh}
 .magazine .magCaption~div{padding-block:.8vh}
+.shopInfo .shopPlan.short{background:#342c24}
+.shopInfo .shopPlan.short b{color:#ffd39a}
+.shopInfo .shopPlan.enough{background:#153835}
+.shopInfo .shopPlan~div,.shopInfo .fieldList .shopPlan{padding-block:.85vh}

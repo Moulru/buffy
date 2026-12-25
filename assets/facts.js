@@ -177,15 +177,26 @@ function showFacts(c){
    $('title').textContent=c.subject+'　·　'+g.price+' 골드　·　'+stat
    $('desc').textContent=(g.patch?'자료 기준 패치 '+g.patch+'　·　':'')+'최신 패치 미확인'
    const gold=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.gold:null
+   let budget=''
    const price=Number(String(g.price).replaceAll(',',''))
    if(Number.isInteger(gold)&&Number.isSafeInteger(price)&&price>0){
     const diff=gold-price,amount=Math.abs(diff).toLocaleString('ko-KR')
     $('tag').innerHTML=I('layers')+'보유 '+gold.toLocaleString('ko-KR')+' 골드　·　완성가 '+esc(g.price)+' 골드'
     $('title').textContent=c.subject+'　·　'+(diff<0?amount+' 골드 부족':'구매 후 '+amount+' 골드 남음')+'　·　'+stat
+    const keep=queryContext.keep
+    if(Number.isSafeInteger(keep)&&keep>0){
+     const fmt=n=>n.toLocaleString('ko-KR')
+     const gap=price+keep-gold
+     const result=gap>0?fmt(gap)+' 골드 더 필요':'구매 가능 · '+amount+' 골드 남음'
+     $('title').textContent=c.subject+'　·　'+result+'　·　'+stat
+     $('tag').innerHTML=I('layers')+'보유 '+fmt(gold)+'　·　남길 금액 '+fmt(keep)+' 골드'
+     const detail=gap<=0?'목표보다 '+fmt(-gap)+' 여유':diff<0?'아이템만 사도 '+amount+' 부족':'지금 사면 '+amount+' 남음'
+     budget='<div class="shopPlan '+(gap>0?'short':'enough')+'"><span>완성가 '+esc(g.price)+'</span><b>'+detail+'</b></div>'
+    }
     $('desc').textContent='재료 미보유 기준　·　'+$('desc').textContent
    }
    const rows=g.bonus.map(([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')
-   el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
+   el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+budget+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
    return true
   }
   if(g.prices||g.catchName){

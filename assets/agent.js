@@ -12,14 +12,15 @@ function entryCheck(q){
  return {kind,value,weekly:/주간|주에|일주일|매주/.test(rest),query:name+' 입장 '+kind}
 }
 function shopBalance(q){
- const m=q.match(/^(?:(?:지금|나|현재) +){0,2}(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:있는데|있어|모았는데|인데|로)[, ]+([가-힣A-Za-z0-9 '-]{2,28}?) +(?:사려면|사면|살 수|살수|살 때|구매하면|구매하려면) *(?:얼마|몇 *골드|살 *수|있|돼|가능)[가-힣 ?!,]{0,40}$/)
+ const m=q.match(/^(?:(?:지금|나|현재) +){0,2}(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:있는데|있어|모았는데|인데|로)[, ]+(?:(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드(?:는|를|만)? *(?:남겨 *두고|남기고|남겨 *놓고|빼고|아껴 *두고) +)?([가-힣A-Za-z0-9 '-]{2,28}?) +(?:사려면|사면|살 수|살수|살 때|구매하면|구매하려면) *(?:얼마|몇 *골드|살 *수|있|돼|가능)[가-힣 ?!,]{0,40}$/)
  if(!m)return null
- const gold=spokenAmount(m[1]),item=m[2].trim()
+ const gold=spokenAmount(m[1]),keep=m[2]?spokenAmount(m[2]):0,item=m[3].trim()
+ if(!Number.isInteger(keep)||keep<0||keep>999999||/골드|남겨|남기고|빼고/.test(item))return null
  if(!safe(item)||gold<0||gold>999999||!Number.isInteger(gold)||/(?:재료|하위템|조합비|팔고|할인|[두세네몇] *개|[0-9]+ *개|아레나|칼바람)/.test(q.slice(q.indexOf('골드')+2)))return null
  const suffix=q.slice(q.lastIndexOf(item)+item.length)
  const attack=suffix.includes('공격력'),cool=/쿨|재사용/.test(suffix)
  if(attack&&cool)return null
- return {gold,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
+ return {gold,keep,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
 function catchQuestion(q){
  const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월(?:에)? *|(봄|여름|가을|겨울)(?:에|인데)? *(?:(비|눈) *(?:가|이)? *(?:오는데|올 때|오는 날) *)?)?(?:(오전|오후|밤|새벽) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?)? *(?:에도|에|엔|이면|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
@@ -186,8 +187,10 @@ function resolve(s,spoken,wallet=null){
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
   else{
    const purchase=shopBalance(q)
-   if(purchase){q=purchase.query;wallet={gold:purchase.gold}}
+   if(purchase){q=purchase.query;wallet={gold:purchase.gold,keep:purchase.keep}}
    else{
+    // Don't forward ambiguous multi-amount purchase requests to search.
+    if(/골드.*골드/.test(q)&&/살 *수|사려면|사면|구매|남겨|남기고/.test(q))return
     const entry=entryCheck(q)
     if(entry){q=entry.query;wallet={entry}}
     else{
