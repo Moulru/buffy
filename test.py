@@ -201,3 +201,21 @@ if __name__=='__main__':
   assert E("unitCapacity([['광물','100'],['가스','0']],[50,0]).count===0")
   assert E("!unitCapacity([['광물','100']],[300,0])&&!unitCapacity([['광물','0'],['가스','0']],[0,0])")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("pullBalance('한정 15뽑 했고 보석 40개랑 단차 티켓 일곱 장이면 천장 돼?').count===7")
+  assert E("!pullBalance('픽업 30뽑 했는데 보석 500개랑 티켓 두 장이면 천장 돼?')")
+  assert E("pullPlan(90,30,86,0,2,10).cards===1&&pullPlan(90,30,86,0,2,10).tickets===10")
+  assert E("pullPlan(90,30,90,0,2,10).cards===0&&pullPlan(90,30,86,90,1,1).delta===0")
+  assert E("!pullPlan(90,30,86,90,1,0)&&!pullPlan(90,30,86,90,-1,10)")
+  E("identify('연습장');heard('픽업 50뽑 했는데 보석 5432개랑 10연차 티켓 두 장이면 천장 돼?',true)")
+  assert E("!ai[1].includes('5432')&&!ai[1].includes('티켓')")
+  E("inferred(ai[0],'보석')")
+  assert E("args[2]==='보석 천장 재화'&&pullFunds.count===2&&pullFunds.size===10")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['보석','가격']],facts:{guide:{unit:300,pulls:100,currency:'보석',scope:'시험'}}})""")
+  assert E("$('title').textContent==='천장까지 12회 부족　·　보석 3,568개 필요'&&!JSON.stringify(cache).includes('5432')")
+  assert E("document.querySelector('.ticketPlan').textContent.includes('합계 88회')")
+  E("lookup(current.q)")
+  assert E("!pullFunds&&!document.querySelector('.ticketPlan')")
+  assert not errors,errors

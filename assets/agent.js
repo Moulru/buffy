@@ -154,6 +154,14 @@ function spokenAmount(text){
 }
 // Keep balances out of prompts, history, web queries and persistent result cards.
 function pullBalance(q){
+ const ticket=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:이?랑|하고|와|,|에) *(10 *연차?|십 *연차?|단챠|단차|1 *회|단일) *(?:티켓|뽑기권|모집권) *(\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,6}) *장 *(?:이면|있으면|있는데) *천장 *(?:돼|되나|가능해|가능할까|갈 수 있어|찍을 수 있어)[?! ]*$/)
+ if(ticket){
+  const used=spokenAmount(ticket[1]),balance=spokenAmount(ticket[3])
+  const cards=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열'].indexOf(ticket[5])
+  const count=cards>0?cards:spokenAmount(ticket[5])
+  const size=/^(10|십)/.test(ticket[4])?10:1
+  return used<=999&&balance<=9999999&&count>0&&count<=999?{used,currency:ticket[2],balance,count,size}:null
+ }
  const m=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:있는데|있어|남았는데|모았는데)[, ?]*(?:(?:몇 *뽑|몇 *번) *더 *(?:돼|가능해|할 수 있어)[? ]*)?천장까지 *(?:얼마나|얼마|몇 *개) *(?:모자라|남아|부족해|더 *필요해|필요해)[?! ]*$/)
  if(!m)return null
  const used=spokenAmount(m[1]),balance=spokenAmount(m[3])

@@ -113,10 +113,14 @@ function terrainMap(c,panel,main){
 function remainingSeconds(base,elapsed,age){
  return Math.max(0,Math.ceil(base-elapsed-Math.max(0,age)/1000))
 }
-function pullPlan(pulls,unit,used,balance){
+function pullPlan(pulls,unit,used,balance,count=0,size=1){
  if(![pulls,unit,used,balance].every(Number.isSafeInteger)||pulls<=0||unit<=0||used<0||used>pulls||balance<0)return null
- const remaining=pulls-used,cost=remaining*unit,available=Math.floor(balance/unit)
- return {remaining,cost,available,delta:balance-cost,short:Math.max(0,remaining-available)}
+ if(!Number.isSafeInteger(count)||count<0||count>999||![1,10].includes(size))return null
+ const remaining=pulls-used
+ const cards=Math.min(count,Math.ceil(remaining/size))
+ const tickets=cards*size,paid=Math.max(0,remaining-tickets)
+ const cost=paid*unit,available=Math.floor(balance/unit)+count*size
+ return {remaining,cost,available,cards,tickets,paid,delta:balance-cost,short:Math.max(0,remaining-available)}
 }
 function showFacts(c){
  const f=c.facts,el=$('results')
@@ -192,7 +196,7 @@ function showFacts(c){
    const fmt=n=>n.toLocaleString('ko-KR')
    const funds=typeof pullFunds!=='undefined'&&pullFunds?.request===seq&&pullFunds.currency===g.currency?pullFunds:null
    if(funds){
-    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance)
+    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance,funds.count,funds.size)
     $('tag').innerHTML=I('layers')+'픽업 천장　·　'+esc(g.currency)
     $('desc').textContent=g.scope+'　·　같은 모집 기준　·　무료·할인 제외'
     if(!plan){
@@ -201,6 +205,23 @@ function showFacts(c){
      return true
     }
     const {remaining,cost,available,delta,short}=plan
+    if(funds.count){
+     const {cards,tickets,paid}=plan
+     const gap=remaining*g.unit-funds.balance
+     const credited=Math.min(remaining,tickets),cash=Math.min(paid,Math.floor(funds.balance/g.unit))
+     const segment=n=>'<i style="width:'+100*n/g.pulls+'%"></i>'
+     $('title').textContent=!remaining?'이미 천장 도달':short?'천장까지 '+short+'회 부족　·　'+g.currency+' '+fmt(-delta)+'개 필요':'천장 가능　·　'+g.currency+' '+fmt(delta)+'개 남음'
+     $('desc').textContent='같은 픽업에서 티켓이 누적될 때　·　할인 제외　·　'+g.scope
+     const rows=[['보유 재화',fmt(funds.balance)+'개　·　1회 '+fmt(g.unit)+'개'],
+       ['티켓 우선',funds.size+'회권 × '+cards+'장'+(tickets>remaining?'　·　'+(tickets-remaining)+'회 초과':'')],
+       ['필요 재화',paid+'회　·　'+fmt(cost)+'개'],
+       ['티켓 제외 시',gap>0?fmt(gap)+'개 부족':fmt(-gap)+'개 남음']]
+     if(g.reset)rows.push(['초기화',g.reset])
+     else if(g.carry)rows.push(['이월',g.carry])
+     const progress='<div class="pullProgress ticketPlan"><strong>누적 '+funds.used+' / '+g.pulls+'회</strong><div>'+segment(funds.used)+segment(credited)+segment(cash)+'</div><span>티켓 '+credited+'회</span><b>재화 '+cash+'회</b><strong>합계 '+(funds.used+credited+cash)+'회</strong></div>'
+     el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　티켓 적용 및 최신 공지 미확인</small></div></section>'
+     return true
+    }
     $('title').textContent='추가 '+fmt(available)+'뽑 가능　·　'+(delta<0?fmt(-delta)+'개 부족':delta?'천장 후 '+fmt(delta)+'개 남음':'천장 비용과 일치')
     const rows=[['보유량',fmt(funds.balance)+'개'],['1회 비용',fmt(g.unit)+'개'],['천장까지',fmt(remaining)+'회 · '+fmt(cost)+'개']]
     if(g.reset)rows.push(['초기화',g.reset])
