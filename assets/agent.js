@@ -88,8 +88,42 @@ const patterns=[
 function subjectText(s){
  return s.replace(/^(야|아|그럼|근데|그|저기|혹시|우리|이제|아니|저번에|진짜|일단|그거|저거|이거|좀|오늘|자) +/g,'').split(/서식|장비|세팅|편성|어디|어떻|어떡|몇|위치|드[랍롭]|약점|재료|패시브|뭐|공략|알려|만들|만드|잡으|가자|해볼|어떤|구하|얻는|얼마|보상|레시피|빌드/)[0].trim().replace(/(에서|으로|한테|이거|얘가|이나|부터|은|는|이|가|을|를|에|랑|좀)$/,'').trim().split(/ +/).slice(-2).join(' ')
 }
-function resolve(s,spoken){
- let q=s.normalize('NFC').trim(),z=q.replace(/\s/g,'')
+function spokenAmount(text){
+ const s=text.replaceAll(' ','')
+ if(/^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})$/.test(s))return Number(s.replaceAll(',',''))
+ if(!s||s.length>14||s.split('만').length>2)return NaN
+ function group(chars){
+  let sum=0,digit=0,last=10000
+  for(const ch of chars){
+   const value='영일이삼사오육칠팔구'.indexOf(ch)
+   if(value>0){
+    if(digit)return NaN
+    digit=value
+   }else{
+    const unit={십:10,백:100,천:1000}[ch]
+    if(!unit||unit>=last)return NaN
+    sum+=(digit||1)*unit;last=unit;digit=0
+   }
+  }
+  return sum+digit
+ }
+ const [high,low]=s.split('만')
+ return low===undefined?group(high):(high?group(high):1)*10000+group(low)
+}
+// Keep balances out of prompts, history, web queries and persistent result cards.
+function pullBalance(q){
+ const m=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:있는데|있어|남았는데|모았는데)[, ?]*(?:(?:몇 *뽑|몇 *번) *더 *(?:돼|가능해|할 수 있어)[? ]*)?천장까지 *(?:얼마나|얼마|몇 *개) *(?:모자라|남아|부족해|더 *필요해|필요해)[?! ]*$/)
+ if(!m)return null
+ const used=spokenAmount(m[1]),balance=spokenAmount(m[3])
+ return used<=999&&balance<=9999999?{used,currency:m[2],balance}:null
+}
+function resolve(s,spoken,wallet=null){
+ let q=s.normalize('NFC').trim()
+ if(spoken&&!wallet){
+  wallet=pullBalance(q)
+  if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
+ }
+ const z=q.replace(/\s/g,'')
  if(!q)return
  if(spoken&&/마이크꺼|듣기중지/.test(z)){Device.mic();return}
  if(spoken&&$('shade').style.display==='flex')return
@@ -102,9 +136,9 @@ function resolve(s,spoken){
  if(/다음페이지|아래로|더보여/.test(z)){$('results').scrollTop+=$('results').clientHeight*.8;wake();return}
  if(/위로올려|처음으로/.test(z)){$('results').scrollTop=0;wake();return}
  if(spoken&&(/연락처|전화|계좌|번호|비밀|비번|주소|우리집|주민|카톡|로그인|이메일|식사|점심|저녁|택배|출근|퇴근|친구집|학교|회사|밥먹|날씨|여행|택시|주문|병원|엄마|아빠|카드값|송금|약속|메시지|돈빌|배달|잠깐만|고마워|[0-9]{4,}|[.@:/]/.test(z)))return
- if(routing&&spoken){voiceQueue.push(q);voiceQueue=voiceQueue.slice(-2);return}
+ if(routing&&spoken){voiceQueue.push([q,wallet]);voiceQueue=voiceQueue.slice(-2);return}
  if(routing){cancelRoute();discard()}
- turn(q,spoken)
+ turn(q,spoken,wallet)
 }
 const AUTO='게임 자동 인식'
 let history4=[],voiceQueue=[],routing=false,runId=0,routeTimeout
@@ -121,7 +155,7 @@ function remember(term){
 }
 function nextTurn(){
  routing=false;clearTimeout(routeTimeout);idle()
- if(voiceQueue.length&&active&&!held)setTimeout(()=>{if(!routing&&voiceQueue.length&&active)resolve(voiceQueue.shift(),true)},0)
+ if(voiceQueue.length&&active&&!held)setTimeout(()=>{if(!routing&&voiceQueue.length&&active){const [q,wallet]=voiceQueue.shift();resolve(q,true,wallet)}},0)
 }
 function identify(title){
  let i=names.findIndex(x=>digest(x)===digest(title))
@@ -154,7 +188,7 @@ function splitRequest(q){
  if(!/^[가-힣a-zA-Z ]{2,16}$/.test(suffix))return null
  return {name,subject,query:subject+' '+suffix}
 }
-function turn(q,spoken){
+function turn(q,spoken,wallet=null){
  const z=q.replace(/\s/g,''),now=Date.now()
  const title=names[game]===AUTO?'':names[game]
  const history=history4.filter(h=>now-h.time<180000).map(h=>h.term)
@@ -169,7 +203,7 @@ function turn(q,spoken){
  if(gameHint&&(!hint||hint.rest)&&patterns.some(([r])=>r.test(z))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
-  if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken)
+  if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet)
  }
  const heading=(!title&&q.match(/^(.{2,38}?)에서\s+(.{2,})$/))||q.match(/^(?:(?:야|나|우리|자|그럼|오늘은|지금|이제)\s*)*([가-힣a-zA-Z0-9 :'-]{2,40}?)\s*(?:해\s?보자|시작하자|하자|할\s?거야|하는데|[을를]?\s?하고\s?있는데|플레이\s?중|게임\s?시작|로\s?바꿔|로\s?전환)(.*)$/)
  const userTurn=++runId;routing=true
@@ -177,10 +211,10 @@ function turn(q,spoken){
  function submit(query,view,subject,clock=null,stats=null){
   if(userTurn!==runId||held||spoken&&!active)return nextTurn()
   if(!query||spoken&&!safe(query))return nextTurn()
-  if(!stats&&spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
+  if(!stats&&!wallet&&spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
   lastAt=Date.now();lastAuto=query
   remember(subject||query)
-  lookup(query,false,view,clock,stats)
+  lookup(query,false,view,clock,stats,wallet)
   nextTurn()
  }
  function selectGame(proposal,rest){
@@ -277,7 +311,7 @@ function turn(q,spoken){
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
  if(title&&spoken&&!follow&&budget&&safe(budget[1])){
   const currency=budget[1]
-  return think(promptFor('Copy just the currency name from this game question. Preserve original spelling.',q),16,raw=>{
+  return think(promptFor('Copy just the currency name from this game question. Preserve original spelling.',wallet?currency:q),16,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['','이','가','은','는'].some(p=>name+p===currency)?name:currency
    submit(subject+' 천장 재화','guide',subject)

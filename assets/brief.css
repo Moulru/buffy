@@ -250,3 +250,10 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .weaponInfo{display:flex;gap:1.3vw}
 .weaponInfo .extraLine{flex:1;min-width:0}
 .weaponInfo .extraLine b{overflow-wrap:anywhere}
+.pullProgress{display:grid;grid-template-columns:1fr auto;gap:1.8vh;font-size:clamp(16px,2.6vh,28px);font-variant-numeric:tabular-nums}
+.pullProgress strong,.pullProgress div{grid-column:1/-1}
+.pullProgress strong{font-size:3.5vh;color:var(--mint)}
+.pullProgress div{display:flex;border-radius:1em;overflow:hidden;background:#334655;height:2vh}
+.pullProgress i{background:var(--mint)}
+.pullProgress i+i{background:#82bafa}
+.pullProgress span{color:#a4cfff}

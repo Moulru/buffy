@@ -29,6 +29,11 @@ function terrainMap(c,panel,main){
 function remainingSeconds(base,elapsed,age){
  return Math.max(0,Math.ceil(base-elapsed-Math.max(0,age)/1000))
 }
+function pullPlan(pulls,unit,used,balance){
+ if(![pulls,unit,used,balance].every(Number.isSafeInteger)||pulls<=0||unit<=0||used<0||used>pulls||balance<0)return null
+ const remaining=pulls-used,cost=remaining*unit,available=Math.floor(balance/unit)
+ return {remaining,cost,available,delta:balance-cost,short:Math.max(0,remaining-available)}
+}
 function showFacts(c){
  const f=c.facts,el=$('results')
  if(!f)return false
@@ -93,6 +98,28 @@ function showFacts(c){
   }
   if(g.pulls&&g.unit){
    const fmt=n=>n.toLocaleString('ko-KR')
+   const funds=typeof pullFunds!=='undefined'&&pullFunds?.request===seq&&pullFunds.currency===g.currency?pullFunds:null
+   if(funds){
+    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance)
+    $('tag').innerHTML=I('layers')+'픽업 천장　·　'+esc(g.currency)
+    $('desc').textContent=g.scope+'　·　같은 모집 기준　·　무료·할인 제외'
+    if(!plan){
+     $('title').textContent='누적 횟수가 천장 기준을 초과했어요'
+     el.textContent='자료 기준 '+fmt(g.pulls)+'회　·　초기화 여부 미확인　·　'+c.label
+     return true
+    }
+    const {remaining,cost,available,delta,short}=plan
+    $('title').textContent='추가 '+fmt(available)+'뽑 가능　·　'+(delta<0?fmt(-delta)+'개 부족':delta?'천장 후 '+fmt(delta)+'개 남음':'천장 비용과 일치')
+    const rows=[['보유량',fmt(funds.balance)+'개'],['1회 비용',fmt(g.unit)+'개'],['천장까지',fmt(remaining)+'회 · '+fmt(cost)+'개']]
+    if(g.reset)rows.push(['초기화',g.reset])
+    if(g.carry)rows.push(['이월',g.carry])
+    const paid=Math.min(remaining,available)
+    const progress='<div class="pullProgress"><strong>누적 '+fmt(funds.used)+' / '+fmt(g.pulls)+'회</strong>'+
+      '<div><i style="width:'+100*funds.used/g.pulls+'%"></i><i style="width:'+100*paid/g.pulls+'%"></i></div>'+
+      '<span>보유분으로 '+fmt(paid)+'회</span><b>'+(short?fmt(short)+'회 부족':remaining?'천장 도달 가능':'천장 도달')+'</b></div>'
+    el.innerHTML='<section class="fieldGuide">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+    return true
+   }
    $('tag').innerHTML=I('layers')+'픽업 천장'
    $('title').textContent=g.currency+'　'+fmt(g.pulls*g.unit)+'개'
    $('desc').textContent=g.scope+'　·　무료 뽑기 및 할인 제외'

@@ -210,6 +210,20 @@ final class Followup {
    this.game=game;this.data=data;until=System.nanoTime()+(data==null?120L:1800L)*1000000000L;
   }
  }
+ // A matching store listing can supply art when a wiki cover is unavailable.
+ static JSONObject storeArt(Document d,String game)throws JSONException{
+  String url=d.location();
+  if(!url.startsWith("https://play.google.com/store/apps/details?")||!Web.safe(url)
+    ||!norm(d.select("h1").text()).equals(norm(game))
+    ||!norm(d.title().split(" [-–] ")[0]).equals(norm(game)))return null;
+  for(Element image:d.select("img[alt][src]")){
+   if(!image.attr("alt").matches("(?i)(스크린샷|screenshot) +1/[0-9]+"))continue;
+   String src=image.absUrl("src");
+   if(Web.host(src).equals("play-lh.googleusercontent.com")&&Visuals.usable(src))
+    return new JSONObject().put("cover",src).put("url",url).put("game",game);
+  }
+  return null;
+ }
  static JSONObject cover(Research.Page p,String game){
   if(game.length()>60||norm(game).length()<2||Thread.currentThread().isInterrupted())return null;
   CoverEntry known=lastCover;
@@ -229,6 +243,15 @@ final class Followup {
     try{result=artwork(Web.doc(url),title,host);}catch(Exception ignored){}
     if(result!=null)result.put("game",game);
     break;
+   }
+   if(result==null&&!Thread.currentThread().isInterrupted()){
+    for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+     String url=Research.destination(a);
+     if(!url.startsWith("https://play.google.com/store/apps/details?")||!Web.safe(url)||
+        !norm(a.text().split(" [-–] ")[0]).equals(norm(game)))continue;
+     try{result=storeArt(Web.doc(url),game);}catch(Exception ignored){}
+     break;
+    }
    }
    if(result==null&&!Thread.currentThread().isInterrupted()){
     Element home=homeHit(hits,game);

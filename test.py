@@ -54,4 +54,22 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!gearStats&&!$('results').textContent.includes('→')")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("spokenAmount('만 이천 삼백')===12300 && spokenAmount('삼십만 오천')===305000")
+  assert E("Number.isNaN(spokenAmount('백백')) && Number.isNaN(spokenAmount('1,2'))")
+  assert E("pullPlan(100,30,50,1510).delta===10&&pullPlan(100,30,101,10)===null")
+  assert E("pullPlan(100,30,50,1499).short===1&&pullPlan(100,30,50,1500).delta===0")
+  E("identify('연습장');heard('픽업 오십 뽑 했고 보석 12,345개 있는데 천장까지 얼마나 모자라?',true)")
+  assert E("!ai[1].includes('345')&&!ai[1].includes('오십')")
+  E("inferred(ai[0],'보석')")
+  assert E("args[2]==='보석 천장 재화'&&pullFunds.used===50&&pullFunds.balance===12345")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['보석','가격']],facts:{guide:{unit:300,pulls:100,currency:'보석',scope:'시험'}}})""")
+  assert E("$('title').textContent.includes('2,655개 부족')&&!JSON.stringify(cache).includes('12345')")
+  E("lookup(current.q)")
+  assert E("!pullFunds&&!$('title').textContent.includes('부족')")
+  E("window.prev=args;heard('픽업 20뽑 했고 계좌 12345개 있는데 천장까지 얼마나 모자라?',true)")
+  assert E("prev===args&&!routing")
+  assert not errors,errors
   print('PASS')

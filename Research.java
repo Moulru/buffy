@@ -474,7 +474,23 @@ class Research {
   if(Evidence.combo(q))alt="무기 목록";
   if(Evidence.unlockRule(q))alt=topic+" 잠금 해제";
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
-  if(Evidence.budget(q)){terms="천장 "+topic;alt=topic+" 픽업 천장";}
+  if(Evidence.budget(q)){
+   terms="천장 "+topic;alt=topic+" 픽업 천장";
+   try{
+    Document hits=koreanResults(game+" 천장 계산기");
+    Set<String> checked=new HashSet<>();
+    for(Element link:hits.select("a[href^=https]")){
+     String url=link.absUrl("href"),prefix=norm(link.text().split("천장 계산기",2)[0]);
+     if(!link.text().contains("천장 계산기")||prefix.length()<2||!norm(game).startsWith(prefix)
+        ||!Web.safe(url)||!checked.add(url))continue;
+     if(checked.size()>2||Thread.currentThread().isInterrupted())break;
+     Document doc=Web.doc(url);
+     Page p=new Page(doc.location());
+     p.facts.calculatorBudget(doc,game,topic);
+     if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+    }
+   }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return null;}
+  }
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.guarantee(q)){terms="천장";alt=topic+" 천장";}
   if(Evidence.processQuery(q))alt=topic+(q.endsWith("룬 순서")?" 룬워드 재료":" 진화 비용");

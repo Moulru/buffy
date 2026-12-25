@@ -1091,6 +1091,32 @@ final class Evidence {
  }
  static boolean budget(String q){return q.endsWith(" 천장 재화");}
  static int amount(String s){return Integer.parseInt(s.replace(",",""));}
+ void calculatorBudget(Document doc,String game,String currency)throws JSONException{
+  if(!currency.matches("[가-힣A-Za-z]{2,12}")||!doc.title().contains("천장 계산기")||
+     !norm(doc.select("h1").text()).equals(norm(game)+"확률계산기"))return;
+  String text=doc.body().text();
+  if(text.length()>150000||!text.contains("픽업"))return;
+  Matcher rule=Pattern.compile("천장 규칙.{1,120}?최대 ([1-9][0-9]{1,3})회를 넘지 않습니다").matcher(text);
+  int cap=0,price=0;
+  while(rule.find()){
+   int n=amount(rule.group(1));
+   if(cap!=0&&cap!=n||!rule.group().matches(".*(?<![0-9])"+n+"(?:회차|개|연).*"))return;
+   cap=n;
+  }
+  String token=Pattern.quote(currency);
+  Matcher cost=Pattern.compile(token+" [^.!?]{0,55}?기준 1(?:뽑|모집|회) *[(](?:"+token+" *)?([1-9][0-9,]{0,6})개?[)]").matcher(text);
+  while(cost.find()){
+   if(!cost.group(1).matches("[1-9][0-9]{0,5}|[1-9][0-9]{0,2},[0-9]{3}"))return;
+   int n=amount(cost.group(1));
+   if(price!=0&&price!=n)return;
+   price=n;
+  }
+  if(cap==0||price==0)return;
+  guide=new JSONObject().put("pulls",cap).put("unit",price).put("currency",currency).put("scope","계산기 자료 · 서버 미확인");
+  String context=text.substring(0,Math.min(600,text.length()));
+  if(context.contains("다음 같은 종류 모집으로 이월됩니다"))guide.put("carry","같은 종류 모집만");
+  else if(!context.contains("개편 전")&&Pattern.compile("포인트[가는] 배너 종료 시 소멸").matcher(context).find())guide.put("reset","배너 종료 시");
+ }
  void budgetGuide(Document doc,String game,String currency)throws JSONException{
   String text=doc.body().text(),title=doc.title();
   String intro=text.substring(0,Math.min(750,text.length()));
