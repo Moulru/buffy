@@ -229,6 +229,18 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
   assert E("$('title').textContent.includes('가루 8개')&&document.querySelector('.batchMeter').textContent.includes('3개 남음')")
+  assert E("intro('다시 연습장 하는 중이야').name==='연습장'")
+  E("heard('연습 도구 지금 17개 있는데 총 30개 채우려면 재료 얼마나 필요해?',true)")
+  assert E("!ai[1].includes('17')&&!ai[1].includes('30')")
+  E("inferred(ai[0],'연습 도구')")
+  assert E("args[2]==='연습 도구 묶음 제작법 재료'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
+  assert E("$('title').textContent.includes('추가 제작 4회')&&$('desc').textContent.includes('최종 33개')")
+  assert E("$('results').textContent.includes('가루8개')&&document.querySelector('.batchMeter').textContent.includes('부족분 13개')")
+  E("heard('연습 도구 삼십개 남았는데 총 이십개 맞추려면 재료 몇 개 필요해?',true);inferred(ai[0],'연습 도구')")
+  assert E("$('title').textContent.includes('이미 충족')&&!document.querySelector('.batchMeter')&&$('results').textContent.includes('가루0개')")
+  assert E("!JSON.stringify(cache).includes('17개 있는데')")
   assert not errors,errors
   E("identify('연습장');heard('광물 1234에 가스 155이면 정찰선 몇 기까지 뽑아?',true)")
   assert E("!ai[1].includes('1234')")

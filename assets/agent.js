@@ -264,7 +264,7 @@ function inferGenre(fn){
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
 function intro(q){
- const m=q.match(/^(?:(?:나|우리|요즘|어제|지금|오늘|오늘은|이번에|근데|혹시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
+ const m=q.match(/^(?:(?:나|우리|요즘|어제|지금|오늘|오늘은|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
 function splitRequest(q){
@@ -362,6 +362,17 @@ function turn(q,spoken,wallet=null){
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
    submit(target+' 약점 속성','boss',target,null,null,duel?{elements:[duel[2],duel[3]]}:null)
+  })
+ }
+ const refill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z0-9 '-]{2,26}?) +(?:지금 +)?([0-9]{1,4}|[일이삼사오육칠팔구십백천]{1,7}) *개 *(?:있는데|남았는데|가지고 *있는데|있어)[, ]+(?:총 *|전부 *)?([1-9]\d{0,3}|[일이삼사오육칠팔구십백천]{1,7}) *개(?:까지|로|를)? *(?:채우려면|맞추려면|만들려면|제작하려면) *(?:무슨 *|어떤 *)?재료/)
+ if(title&&refill&&!follow&&safe(refill[1])){
+  const owned=spokenAmount(refill[2]),goal=spokenAmount(refill[3])
+  if(!Number.isInteger(owned)||!Number.isInteger(goal)||goal<1)return nextTurn()
+  const item=refill[1].trim()
+  return think(promptFor('Extract the item name without Korean particles.',item),24,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','이','가','은','는','을','를'].some(p=>name+p===item)?name:item
+   submit(subject+' 묶음 제작법 재료','guide',subject,null,null,{refill:{owned,goal}})
   })
  }
  const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)
