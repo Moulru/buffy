@@ -305,6 +305,54 @@ final class Evidence {
    return;
   }
  }
+ // Read adjacent header/value rows only in the requested item's section.
+ boolean itemRequirements(Document d,String game,String subject)throws JSONException{
+  String title=d.title().split(" [-|–] ")[0];
+  if(!norm(title.split("/")[0]).equals(norm(game)))return false;
+  boolean active=false;
+  String image="",ability="",type="";
+  for(Element el:d.select("h2,h3,h4,h5,img,table")){
+   if(el.tagName().startsWith("h")){
+    if(active)break;
+    active=norm(el.text().replaceFirst("^[0-9. ]+","").replaceFirst("\\[.*$","")).equals(norm(subject));
+    continue;
+   }
+   if(!active)continue;
+   if(el.tagName().equals("img")){
+    if(image.isEmpty()&&type.isEmpty()&&Visuals.usable(el.absUrl("src")))image=el.absUrl("src");
+    continue;
+   }
+   List<Element> rows=el.select("tr");
+   for(int i=0;i<rows.size();i++){
+    Element row=rows.get(i);
+    if(row.closest("table")!=el)continue;
+    for(int j=0;j+1<row.childrenSize();j+=2){
+     String label=norm(row.child(j).text()),val=row.child(j+1).text();
+     if(val.length()>24)continue;
+     if(label.equals("전투기술"))ability=val;
+     if(label.equals("무기유형"))type=val;
+    }
+    if(i+2>=rows.size()||row.childrenSize()!=1||!norm(row.text()).matches("(무기|장비)?(착용)?(필요|요구)(능력치|스탯)"))continue;
+    Element names=rows.get(i+1),values=rows.get(i+2);
+    int n=names.childrenSize();
+    if(n<2||n>7||n!=values.childrenSize()||names.closest("table")!=el||values.closest("table")!=el)return false;
+    JSONArray stats=new JSONArray();
+    Set<String> seen=new HashSet<>();
+    for(int k=0;k<n;k++){
+     String name=names.child(k).text(),value=values.child(k).text();
+     if(!name.matches("[가-힣]{1,6}")||!seen.add(name))return false;
+     if(value.matches("[-—]|없음|0"))continue;
+     if(!value.matches("[1-9][0-9]{0,2}"))return false;
+     stats.put(pair(name,value));
+    }
+    if(stats.length()==0)return false;
+    guide=new JSONObject().put("requirements",stats).put("image",image)
+      .put("condition","착용 요구 능력치").put("weaponType",type).put("technique",ability);
+    return true;
+   }
+  }
+  return false;
+ }
  void requirements(Document d,String subject)throws Exception{
   String key=norm(subject),location="",context="",recent="";
   for(Element e:d.select("p,h2,h3,h4,table")){

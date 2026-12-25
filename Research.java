@@ -286,6 +286,13 @@ class Research {
    if(p.facts.guide!=null){p.add(topic,q,d.location());p.score=300;}
    return p;
   }
+  if(Evidence.needsStats(q)){
+   try{
+    if(p.facts.itemRequirements(d,game,topic)){
+     p.add(topic,q,p.url);p.score=300;Followup.findArtwork(p,d,game);return p;
+    }
+   }catch(JSONException ignored){}
+  }
   if(Evidence.cooldown(q)){
    if(!Evidence.skillPage(d,game,topic))return p;
    try{p.facts.skill(d,game,topic);}catch(Exception ignored){}
@@ -688,6 +695,9 @@ class Research {
     if(norm(a.text()).contains(norm(game))&&(line.contains(norm(topic))||line.matches(".*(목록|도감|해금|진화).*")))checkMeta.add(new String[]{a.text(),preview,url});
     continue;
    }
+   if(Evidence.needsStats(q)&&norm(a.text().split("/")[0]).equals(norm(game))&&a.text().matches(".+/(무기|장비|아이템)/.+")){
+    checkMeta.add(new String[]{a.text(),preview,url});continue;
+   }
    if(Evidence.production(q)){
     if(Web.host(url).contains("wiki")||norm(a.text()).contains(norm(topic)))checkMeta.add(new String[]{a.text(),preview,url});
     continue;
@@ -781,6 +791,7 @@ class Research {
    if(Evidence.gates(q))return norm(r[0].split(" [-|] ")[0]).endsWith(norm(topic))?0:1;
    if(Evidence.habitat(q)&&Web.host(r[2]).contains("wiki")&&name.startsWith(norm(topic)))return -1;
    if(Evidence.habitat(q))return name.contains(norm(topic))&&name.matches(".*(날씨|위치|시간|장소).*")?0:1;
+   if(Evidence.needsStats(q)&&r[0].matches(".+/(무기|장비|아이템)/.+"))return -1;
    if(Evidence.needsStats(q))return name.contains(norm(topic))&&name.matches(".*(요구|능력치|스탯).*")?0:1;
    if(!name.startsWith(norm(topic)))return 2;
    return name.matches(".*(약점|재료|소재).*")?0:1;

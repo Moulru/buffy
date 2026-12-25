@@ -108,8 +108,9 @@ function render(c,status){
  if(!c.rows&&c.busy)el.innerHTML='<div class="busy">웹 문서에서 관련 정보를 찾고 있어요…</div>'
  else if(!c.rows)el.insertAdjacentHTML('beforeend',choice('globe','브라우저에서 더 검색','web(current.q)'))
 }
-let skillClock=null
-function lookup(q,force=false,view='',clock=null){
+let skillClock=null,gearStats=null
+function lookup(q,force=false,view='',clock=null,stats=null){
+ gearStats=stats&&{stats,request:seq+1}
  skillClock=clock&&{...clock,request:seq+1}
  warm=null;discard();idle();if(current&&current.q!==q)previous=current.q
  clearTimeout(deadline);let n=++seq,hit=stored(q),stale=hit&&(!hit.version16||!hit.photos||Date.now()-hit.time>1800000)
@@ -155,6 +156,7 @@ function receive(n,page){
   page=current.reserve;delete current.alternative
  }
  if(skillClock?.request===seq)skillClock.request++
+ if(gearStats?.request===seq)gearStats.request++
  seq++;idle()
  let q=current.q,hit=stored(q)
  if(!page||!page.rows.length)return render(hit||{q,view:current.view,genre:current.genre},hit?'갱신 실패 · 마지막 저장 자료를 표시해요.':'검색 결과가 없거나 연결이 제한됐어요.')

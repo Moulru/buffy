@@ -43,4 +43,15 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!skillClock&&document.querySelector('.timing b').textContent==='20초'")
   assert not errors,errors
+  E("""remember('장검')
+    lookup('장검 필요 능력치',false,'guide',null,{'근력':8,'민첩':13})
+    receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['장검','조건']],facts:{guide:{requirements:[['근력','12'],['민첩','11']]}}})""")
+  assert E("$('title').textContent.includes('4포인트 부족')&&$('results').textContent.includes('충족')")
+  assert E("!JSON.stringify(args).includes('근력')&&!JSON.stringify(cache).includes('gearStats')")
+  E("lookup(current.q,false,'guide',null,{'근력':14})")
+  assert E("$('title').textContent.includes('미확인')")
+  E("lookup(current.q)")
+  assert E("!gearStats&&!$('results').textContent.includes('→')")
+  assert not errors,errors
   print('PASS')

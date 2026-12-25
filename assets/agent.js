@@ -69,7 +69,7 @@ const patterns=[
  [/관문별|관문마다|각관문|더보기.*골드/,"관문별 골드"],
  [/궁(?:극기)?(?:이|은)?(?:몇포인트|포인트몇|몇구슬)/,'궁극기 포인트'],
  [/쿨다운|쿨타임|재사용대기시간|쿨몇초|쿨얼마나남/,'쿨타임'],
- [/능력치|스탯|스텟/,'필요 능력치'],
+ [/능력치|스탯|스텟|한손으로.*(?:찍|부족|필요)/,'필요 능력치'],
  [/헤드샷|피해량|데미지|대미지|성공확률/,'능력치'],
  [/드[롭랍]|뭐줘|뭐주|확률|보상|뭘줘|떨구/,'드롭'],
  [/몇층|몇레벨|높이/,'출현 높이'],
@@ -174,13 +174,13 @@ function turn(q,spoken){
  const heading=(!title&&q.match(/^(.{2,38}?)에서\s+(.{2,})$/))||q.match(/^(?:(?:야|나|우리|자|그럼|오늘은|지금|이제)\s*)*([가-힣a-zA-Z0-9 :'-]{2,40}?)\s*(?:해\s?보자|시작하자|하자|할\s?거야|하는데|[을를]?\s?하고\s?있는데|플레이\s?중|게임\s?시작|로\s?바꿔|로\s?전환)(.*)$/)
  const userTurn=++runId;routing=true
  routeTimeout=setTimeout(()=>{if(runId===userTurn){discard();nextTurn()}},65000)
- function submit(query,view,subject,clock=null){
+ function submit(query,view,subject,clock=null,stats=null){
   if(userTurn!==runId||held||spoken&&!active)return nextTurn()
   if(!query||spoken&&!safe(query))return nextTurn()
-  if(spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
+  if(!stats&&spoken&&query===lastAuto&&Date.now()-lastAt<12000)return nextTurn()
   lastAt=Date.now();lastAuto=query
   remember(subject||query)
-  lookup(query,false,view,clock)
+  lookup(query,false,view,clock,stats)
   nextTurn()
  }
  function selectGame(proposal,rest){
@@ -513,6 +513,19 @@ function turn(q,spoken){
   return think(planPrompt(title,last,q),24,raw=>{
    if(!raw||raw==='0'||(!magazine&&!digest(q).includes(digest(raw)))||!digest(raw).startsWith(digest(subject)))return classify()
    submit(subject+(craftGoal?(batch?' '+count+'개':'')+' 제작법 재료':magazine?' 구매 가격 탄창':health?' 필요 체력':levelGoal?' '+levelGoal[2]+'레벨 해금 조건':payout?' '+payout[2]+' 관문별 골드':' 출현 시간 장소'),'guide',subject)
+  })
+ }
+ const checkGear=q.trim().match(/^((?:[가-힣]{1,6} *\d{1,3}(?:에|,|이고|이랑|하고)? *){1,5})(?:인데|인데요|야|이야|이고) +([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? +한 *손(?:으로)? *(?:쓰려면|끼려면|장착하려면|사용하려면).{0,20}(?:찍|부족|필요)/)
+ if(title&&spoken&&!follow&&checkGear&&safe(checkGear[2])){
+  const stats={}
+  for(const [,key,val] of checkGear[1].matchAll(/([가-힣]{1,6}) *(\d{1,3})/g)){
+   if(key in stats)return nextTurn()
+   stats[key]=Number(val)
+  }
+  const item=checkGear[2].trim()
+  return think(promptFor('Copy only the exact equipment name. Keep the original Korean spelling.',item),18,raw=>{
+   if(!raw||raw==='0'||!digest(item).includes(digest(raw)))return nextTurn()
+   submit(item+' 필요 능력치','guide',item,null,stats)
   })
  }
  const use=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +(?:(?:쓰려면|사용하려면|장착하려면|끼려면|착용하려면) +)?(?:필요 |요구 )?(?:능력치|스탯|스텟)(?:가|는|이|은)? *(?:얼마|필요|몇|뭐|알려|[?]|$)/)
