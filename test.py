@@ -121,3 +121,21 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!queryContext&&$('title').textContent==='은어'")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("!shopBalance('지금 1234원 있는데 연습검 사면 얼마 남아?')")
+  assert E("!shopBalance('500골드 있는데 연습검 사려면 얼마 더 모아야 돼? 하위템 있어')")
+  assert E("shopBalance('천 골드 있는데 연습검 사면 몇 골드 남아?').gold===1000")
+  assert E("shopBalance('천이백 골드 있는데 연습검 살 수 있어?').gold===1200")
+  E("identify('연습장');heard('지금 1,145골드 있는데 연습검 사면 얼마 남아? 공격력은?',true)")
+  assert E("!ai[1].includes('145')")
+  E("inferred(ai[0],'연습검')")
+  assert E("args[2]==='연습검 상점 가격 공격력'&&queryContext.gold===1145&&!pullFunds")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['연습검','가격']],facts:{guide:{price:'1,200',verifiedBy:'other.example',stat:'20',attack:true,bonus:[]}}})""")
+  assert E("$('title').textContent.includes('55 골드 부족')&&!JSON.stringify(cache).includes('1,145골드')")
+  E("heard('지금 1250골드 있는데 연습검 사면 얼마 남아? 공격력은?',true);inferred(ai[0],'연습검')")
+  assert E("$('title').textContent.includes('구매 후 50 골드 남음')")
+  E("lookup(current.q)")
+  assert E("!queryContext&&!$('title').textContent.includes('남음')")
+  assert not errors,errors

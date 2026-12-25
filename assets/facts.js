@@ -92,6 +92,14 @@ function showFacts(c){
    const stat=g.attack?'공격력 +'+g.stat:'쿨타임 '+g.stat+'초'
    $('title').textContent=c.subject+'　·　'+g.price+' 골드　·　'+stat
    $('desc').textContent=(g.patch?'자료 기준 패치 '+g.patch+'　·　':'')+'최신 패치 미확인'
+   const gold=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.gold:null
+   const price=Number(String(g.price).replaceAll(',',''))
+   if(Number.isInteger(gold)&&Number.isSafeInteger(price)&&price>0){
+    const diff=gold-price,amount=Math.abs(diff).toLocaleString('ko-KR')
+    $('tag').innerHTML=I('layers')+'보유 '+gold.toLocaleString('ko-KR')+' 골드　·　완성가 '+esc(g.price)+' 골드'
+    $('title').textContent=c.subject+'　·　'+(diff<0?amount+' 골드 부족':'구매 후 '+amount+' 골드 남음')+'　·　'+stat
+    $('desc').textContent='재료 미보유 기준　·　'+$('desc').textContent
+   }
    const rows=g.bonus.map(([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')
    el.innerHTML='<section class="fieldGuide shopInfo">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>가격·수치 대조　'+esc(c.label)+'　·　'+esc(g.verifiedBy)+'</small></div></section>'
    return true

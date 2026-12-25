@@ -509,13 +509,18 @@ final class Evidence {
   }
   magazineData=new JSONObject().put("capacity",values).put("season",version).put("primary",list!=null);
  }
- static boolean shop(String q){return q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
+ static boolean shop(String q){return q.endsWith(" 상점 가격 구매")||q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
  JSONObject listing;
  void shopInfo(Document d,String game,String topic,String q)throws JSONException{
   String title=d.title(),desc=d.select("meta[name=description]").attr("content");
   if(!title.startsWith(topic)||!title.substring(topic.length()).matches("^[ :|—–-].*")||
      (title+" "+desc).matches("(?i).*(arena|아레나|전략적 팀|칼바람|모바일|구버전|패치 전|테스트 서버).*")||
      sequel(title,game)||norm(game).length()<2)return;
+  if(q.endsWith(" 상점 가격 구매")){
+   shopInfo(d,game,topic,topic+" 상점 가격 공격력");
+   if(listing==null)shopInfo(d,game,topic,topic+" 상점 가격 재사용");
+   return;
+  }
   boolean attack=q.endsWith("공격력");
   String name=Pattern.quote(topic),price="",stat="",image="",patch="";
   JSONArray rows=new JSONArray();

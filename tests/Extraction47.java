@@ -27,6 +27,9 @@ class Extraction47 {
    +"<section><h1>연습검</h1><div><img alt=Gold>1234</div><div>"+icon+"</div></section>";
   check(parse("a",html,q).facts.listing.getString("stat").equals("8"));
   check(parse("a",html+icon,q).facts.listing==null);
+  q="연습검 상점 가격 구매";
+  check(Research.confirmShop(parse("a",main,q),parse("b",other,q),"연습검",q));
+  check(!parse("a",html,q).facts.listing.getBoolean("attack"));
   System.out.println("PASS shop identity, mode, paired price and stat, ambiguous cooldown");
  }
 }

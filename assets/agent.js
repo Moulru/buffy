@@ -1,3 +1,13 @@
+function shopBalance(q){
+ const m=q.match(/^(?:(?:지금|나|현재) +){0,2}(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:있는데|있어|모았는데|인데|로)[, ]+([가-힣A-Za-z0-9 '-]{2,28}?) +(?:사려면|사면|살 수|살수|살 때|구매하면|구매하려면) *(?:얼마|몇 *골드|살 *수|있|돼|가능)[가-힣 ?!,]{0,40}$/)
+ if(!m)return null
+ const gold=spokenAmount(m[1]),item=m[2].trim()
+ if(!safe(item)||gold<0||gold>999999||!Number.isInteger(gold)||/(?:재료|하위템|조합비|팔고|할인|[두세네몇] *개|[0-9]+ *개|아레나|칼바람)/.test(q.slice(q.indexOf('골드')+2)))return null
+ const suffix=q.slice(q.lastIndexOf(item)+item.length)
+ const attack=suffix.includes('공격력'),cool=/쿨|재사용/.test(suffix)
+ if(attack&&cool)return null
+ return {gold,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
+}
 function catchQuestion(q){
  const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월|(오전|오후) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?) *(?:에|에도|엔|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
  if(!m)return null
@@ -55,6 +65,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/가격구매가능/,'상점 가격'],
  [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
  [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
  [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
@@ -137,6 +148,10 @@ function resolve(s,spoken,wallet=null){
  if(spoken&&!wallet){
   wallet=pullBalance(q)
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
+  else{
+   const purchase=shopBalance(q)
+   if(purchase){q=purchase.query;wallet={gold:purchase.gold}}
+  }
  }
  const z=q.replace(/\s/g,'')
  if(!q)return
@@ -317,13 +332,13 @@ function turn(q,spoken,wallet=null){
    submit(target+' 전체 '+growth[2]+' 재료','guide',target)
   })
  }
- const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(공격력|쿨타임|쿨|재사용 *대기시간)/)
+ const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)
  if(title&&shop&&!follow&&safe(shop[1])){
   const phrase=shop[1].trim()
   return think(promptFor('Copy only the item name in Korean exactly as given.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' 상점 가격 '+(shop[2]==='공격력'?'공격력':'재사용'),'guide',target)
+   submit(target+' 상점 가격 '+(shop[2]==='공격력'?'공격력':shop[2]==='구매 가능'?'구매':'재사용'),'guide',target)
   })
  }
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
