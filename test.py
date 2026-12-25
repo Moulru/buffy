@@ -184,3 +184,9 @@ if __name__=='__main__':
   assert E("!compareElements([['빛','—'],['물','★']],queryContext.elements)")
   assert E("!compareElements([['물','×2']],queryContext.elements)")
   assert not errors,errors
+  E("heard('연습 도구 13개 필요하면 가루 몇 개 써야 돼?',true);inferred(ai[0],'연습 도구')")
+  assert E("args[2]==='연습 도구 13개 제작법 재료'&&queryContext.ingredient==='가루'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
+  assert E("$('title').textContent.includes('가루 8개')&&document.querySelector('.batchMeter').textContent.includes('3개 남음')")
+  assert not errors,errors

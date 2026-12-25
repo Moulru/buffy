@@ -426,6 +426,7 @@ class Research {
    if(!Web.safe(url)||host.equals(Web.host(results.location()))||a.text().length()>110||
       !title.contains(norm(topic))||Evidence.sequel(a.text(),game))continue;
    boolean wiki=host.contains("wiki")&&title.startsWith(norm(topic));
+   if(q.endsWith(" 제작법 재료")&&!wiki)continue;
    if(!wiki&&!title.contains(norm(game)))continue;
    int priority=wiki?0:title.startsWith(norm(game+topic))&&title.matches(".*(날씨|시간|위치|조건|장소).*")?1:
     title.startsWith(norm(game+topic))?2:3;
@@ -447,6 +448,12 @@ class Research {
      if(links.get(url)!=0||!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic)))return null;
      linked=wikiHost(koreanResults(game+" 위키"),host);
      if(!linked)return null;
+    }
+    if(q.endsWith(" 제작법 재료")){
+     if(!norm(d.select("h1").text()).equals(norm(topic)))return null;
+     Page recipe=new Page(d.location());
+     if(!recipe.facts.craftingGrid(d,topic)&&!recipe.facts.recipeEquation(d,topic))return null;
+     recipe.add(topic,d.title(),recipe.url);recipe.score=300;return recipe;
     }
     return article(d,game,topic,q,linked);
    }));
@@ -1192,6 +1199,10 @@ class Research {
    Page recipe=catalogGuide(game,topic,false);
    boolean batch=!q.equals(topic+" 제작법 재료");
    if(recipe!=null&&(!batch||recipe.facts.guide.has("yieldCount")))return recipe;
+   if(topic.matches(".*[가-힣].*"))try{
+    Page local=koreanGuide(game,q,topic);
+    if(local!=null)return local;
+   }catch(java.io.IOException ignored){}
    Page fallback=query(game,topic+" 제작 재료",topic,id);
    if(fallback!=null&&fallback.facts.guide!=null&&fallback.facts.guide.has("yieldCount"))return fallback;
    return !batch&&fallback!=null&&fallback.facts.ingredients.length()>0?fallback:null;

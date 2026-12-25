@@ -890,6 +890,29 @@ final class Evidence {
   }
   return found;
  }
+ boolean recipeEquation(Document d,String topic)throws JSONException{
+  Pattern term=Pattern.compile("(?:파일:)?([가-힣A-Za-z0-9 ]{1,24}?)(?:\\.png)? +([1-9][0-9]{0,2})개");
+  JSONObject found=null;
+  for(Element cell:d.select("table:has(th:matchesOwn(^(조합법|제작법)$)) td:containsOwn(=)")){
+   String[] sides=cell.text().split(" = ",-1);
+   if(sides.length!=2)continue;
+   Matcher output=term.matcher(sides[1]);
+   if(!output.matches()||!norm(output.group(1)).equals(norm(topic)))continue;
+   String[] inputs=sides[0].split(" \\+ ",-1);
+   if(inputs.length<2||inputs.length>5||found!=null)return false;
+   Set<String> seen=new HashSet<>();
+   JSONArray rows=new JSONArray();
+   for(String input:inputs){
+    Matcher part=term.matcher(input);
+    if(!part.matches()||!seen.add(norm(part.group(1))))return false;
+    rows.put(pair(part.group(1),part.group(2)+"개"));
+   }
+   found=new JSONObject().put("catalog",rows).put("yieldCount",Integer.parseInt(output.group(2))).put("note","조합법 기준");
+  }
+  if(found==null)return false;
+  guide=found;
+  return true;
+ }
  boolean craftingGrid(Element root,String topic){
   for(Element grid:root.select(".mcui-Crafting_Table")){
    Element result=grid.selectFirst(".mcui-output [title]");
@@ -901,7 +924,21 @@ final class Evidence {
    for(Element slot:grid.select(".mcui-input .invslot")){
     if(slot.childrenSize()==0&&slot.text().isEmpty())continue;
     Element item=slot.selectFirst("[title]");
-    if(item==null||slot.select("img").size()!=1||!slot.text().isEmpty())return false;
+    if(item==null||!slot.text().isEmpty())return false;
+    if(slot.hasClass("animated")){
+     Set<String> options=new LinkedHashSet<>();
+     for(Element option:slot.children()){
+      Element link=option.selectFirst("a[title]");
+      if(!option.hasClass("invslot-item")||link==null||link.select("img").size()!=1)return false;
+      String value=link.attr("title").trim();
+      if(value.isEmpty()||!options.add(value))return false;
+     }
+     String group=String.join(" 또는 ",options);
+     if(options.size()<2||group.length()>26)return false;
+     totals.put(group,totals.getOrDefault(group,0)+1);
+     continue;
+    }
+    if(slot.select("img").size()!=1)return false;
     String name=item.attr("title").trim();
     if(name.isEmpty()||name.length()>26)return false;
     totals.put(name,totals.getOrDefault(name,0)+1);
@@ -913,7 +950,7 @@ final class Evidence {
    String photo=img==null?"":img.absUrl("src");
    try{
     guide=new JSONObject().put("catalog",rows).put("yieldCount",Integer.parseInt(count))
-      .put("image",Web.safe(photo)?photo:"").put("note","제작대");
+      .put("image",Web.safe(photo)?photo:"").put("note","조합표 기준");
     return true;
    }catch(JSONException ignored){return false;}
   }

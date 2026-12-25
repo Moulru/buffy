@@ -264,3 +264,6 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .catchInfo .outRange span{color:#ffc875}
 .supplies .guideData .materialFocus{background:#143a36;box-shadow:inset 4px 0 var(--mint)}.supplies .materialFocus span{color:var(--mint)}
 .fieldList .weeklyLimit{box-shadow:inset 4px 0 var(--mint);background:#143a36}
+.batchMeter{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.9vh;margin-top:1vh;font-size:clamp(15px,2.2vh,24px);font-variant-numeric:tabular-nums}
+.batchMeter strong{color:#ffce86}
+.batchMeter:after{content:"";width:100%;height:1vh;border-radius:8px;background:linear-gradient(to right,var(--mint) var(--needed),#ffce86 var(--needed))}

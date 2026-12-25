@@ -78,6 +78,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/\d+개필요하면.{1,15}몇개(?:써|필요|들어)/,'제작 재료'],
  [/(?:잡을때|상대로|상대할때|잡으려면|한테).{3,24}중(?:에|에서)?(?:뭐|어느|어떤).*(?:세|강|좋|잘들어|유리)/,'약점 속성'],
  [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
  [/가격구매가능/,'상점 가격'],
@@ -592,6 +593,15 @@ function turn(q,spoken,wallet=null){
  const habitat=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:언제 ?어디|어디서 ?언제).*(?:잡|낚|나와|출현|나오|찾)/)
  const levelGoal=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +([1-9][0-9]?) *(?:레벨|렙|랭크|단계).{0,14}어디까지 *(?:깨|밀|클리어)/)
  const health=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:뽑|얻|획득|장착|사용).{0,10}(?:체력|하트) *(?:몇|얼마)/)
+ const demand=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +([1-9]\d{0,2}) *개 *필요하면 +([가-힣A-Za-z0-9 -]{1,15}?) +몇 *개 *(?:써|필요|들어)/)
+ if(title&&demand&&!follow&&safe(demand[1])){
+  const item=demand[1].trim()
+  return think(promptFor('Extract the exact item name. Remove only Korean object particles.',item),24,raw=>{
+   const name=raw.trim()
+   const subject=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===item)?name:item
+   submit(subject+' '+demand[2]+'개 제작법 재료','guide',subject,null,null,{ingredient:demand[3].trim()})
+  })
+ }
  const craftGoal=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? *(?:만들려면|제작하려면|조합하려면).{0,14}(?:필요|재료|준비)/)
  const weaponStat=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(?:한 *)?(탄창|장탄수)(?:에|은|이|는|가)? *(?:몇|얼마)|(?:재)?장전 *(?:시간|몇 *초))/)
  if(title&&weaponStat&&!follow){

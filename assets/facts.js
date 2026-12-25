@@ -364,9 +364,17 @@ function showFacts(c){
    const wanted=Number(c.q?.match(/ ([1-9]\d{0,2})개 제작법 재료$/)?.[1])
    const runs=wanted&&g.yieldCount?Math.ceil(wanted/g.yieldCount):0
    const amounts=runs?g.catalog.map(([name,v])=>[name,parseInt(v,10)*runs+'개']):g.catalog
-   $('title').textContent=c.subject+(runs?'　'+wanted+'개 제작':'')
-   $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회　·　':'')+g.note
-   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+amounts.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const ingredient=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.ingredient:null
+   const matches=ingredient?amounts.filter(([name])=>name.split(' 또는 ').includes(ingredient)):[]
+   const focus=matches.length===1?matches[0]:null
+   $('title').textContent=c.subject+(runs?'　'+wanted+'개 목표'+(focus?'　·　'+ingredient+' '+focus[1]:''):'')
+   const total=runs*g.yieldCount
+   const split=runs&&amounts.length<=3
+   const extra=total-wanted
+   const remainder=extra?extra+'개 남음':'목표 수량과 일치'
+   $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회 = '+total+'개　·　'+(split?'':remainder+'　·　'):'')+g.note
+   const meter=split?'<section class="batchMeter" style="--needed:'+100*wanted/total+'%"><span>필요 '+wanted+'개</span><strong>'+remainder+'</strong></section>':''
+   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+amounts.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    const img=el.querySelector('img')
    if(img&&g.yieldCount){
     img.onload=()=>{if(img.naturalWidth<=64)img.style.imageRendering='pixelated'}
