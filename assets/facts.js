@@ -107,7 +107,14 @@ function directHit(g,target){
   ?first?.[0]==='강화 피해'&&g.metrics.find(([k])=>k==='강화 후')?.[1].match(/^피해를 ([1-9][0-9]{0,3}) 줍니다[.]$/)?.[1]
   :g.cardPair&&second?.[0]==='피해'&&second[1]
  if(!damage||!/^[1-9][0-9]{0,3}$/.test(damage))return null
- return {damage:Number(damage),left:target.hp-Number(damage)}
+ const {armor=0,copies=1}=target
+ if(!Number.isInteger(armor)||armor<0||armor>999||!Number.isInteger(copies)||copies<1||copies>10)return null
+ const total=Number(damage)*copies,blocked=Math.min(total,armor)
+ const cost=g.metrics.find(([k])=>k.endsWith('비용'))
+ const costs=String(cost?.[1]??'').split(' → ')
+ const unit=costs[target.upgraded?costs.length-1:0]
+ const price=unit&&/^\d{1,3}$/.test(unit)?[cost[0]+' 합계',Number(unit)*copies]:null
+ return {damage:Number(damage),copies,armor,total,price,left:target.hp-(total-blocked),shield:armor-blocked}
 }
 function terrainMap(c,panel,main){
  const f=c.facts,m=f.terrain
@@ -370,11 +377,15 @@ function showFacts(c){
    }
    const hit=directHit(g,target)
    if(hit){
-    const {damage,left}=hit
-    $('title').textContent=c.subject+'　·　'+(left>0?'체력 '+left+' 남음':'한 장으로 처치 가능')
-    $('desc').textContent=(g.edition?g.edition+'　·　':'')+'방어·피해 보정 없음　·　사용 비용 충족 시'
-    const info=[['공격 전 체력',target.hp],[target.upgraded?'강화 피해':'직접 피해',damage],
-      [left>0?'추가 피해 필요':'초과 피해',Math.abs(left)],...metrics.filter(([k])=>k.endsWith('비용'))]
+    const {damage,left,copies,armor,total,price,shield}=hit
+    const count=copies===1?'한 장':copies+'장'
+    const outcome=left>0?'체력 '+left+' 남음':count+'으로 처치 가능'
+    $('title').textContent=(target.upgraded?'강화 ':'')+c.subject+'　·　'+outcome
+    $('desc').textContent=(g.edition?g.edition+'　·　':'')+'방어도 우선 차감　·　피해 보정 없음　·　비용 충족 시'
+    const info=[['체력 + 방어도',target.hp+' + '+armor+' = '+(target.hp+armor)],
+      ['총 피해',damage+' × '+copies+'장 = '+total],
+      shield?['남은 방어도',shield]:[left>0?'추가 피해 필요':'초과 피해',Math.abs(left)]]
+    if(price)info.push(price)
     el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+info.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(String(v))+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
     return true
    }

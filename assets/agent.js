@@ -104,7 +104,7 @@ const patterns=[
  [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
  [/가격구매가능/,'상점 가격'],
  [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|이면|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
- [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
+ [/(?:한|두|세|네|다섯|[1-9]|10)장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
  [/(?:한|1)마리(?:를|당)?(?:팔면|팔때|판매하면|판매가|가격|얼마)/,"판매가"],
  [/(?:고유|특수)(?:능력|기술|스킬)/,'전용 기술'],
  [/(?:무슨|어떤)(?:등급|희귀도)|(?:희귀도|등급)(?:가|이)?뭐|몇(?:개)?(?:들어|드냐|드니)/,'기본 정보'],
@@ -558,13 +558,15 @@ function turn(q,spoken,wallet=null){
    submit(subject+' 사용 탄약','guide',subject)
   })
  }
- const finish=q.trim().match(/^(?:적|상대|보스)(?:가|이)? *(?:체력|피|HP)(?:이|가)? *([1-9][0-9]{0,2}|[일이삼사오육칠팔구십백]{1,5}) *(?:남았는데|남은데|인데|남았어)[, ]+(강화(?:된)? +)?([가-힣A-Za-z0-9 '-]{2,24}?) +한 *장으로 *(?:잡|킬각|처치|끝낼|죽일)/i)
- if(title&&spoken&&!follow&&finish&&spokenAmount(finish[1])>0&&safe(finish[3])){
-  const subject=finish[3].trim(),upgraded=!!finish[2]
+ const finish=q.trim().match(/^(?:적|상대|보스)(?:가|이)? *(?:체력|피|HP)(?:이|가)? *([1-9][0-9]{0,2}|[일이삼사오육칠팔구십백]{1,5}) *(?:(?:에|이고|,|하고) *방어도(?:가|는)? *([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *)?(?:남았는데|남은데|인데|남았어)[, ]+(강화(?:된)? +)?([가-힣A-Za-z0-9 '-]{2,24}?) +(한|두|세|네|다섯|[1-9]|10) *장으로 *(?:잡|킬각|처치|끝낼|죽일)/i)
+ if(title&&spoken&&!follow&&finish&&spokenAmount(finish[1])>0&&safe(finish[4])){
+  const subject=finish[4].trim(),upgraded=!!finish[3]
+  const armor=finish[2]?spokenAmount(finish[2]):0,copies=spokenCount(finish[5])
+  if(!Number.isInteger(armor)||/장 *[+과와]|장이랑|장하고/.test(subject))return nextTurn()
   return think(promptFor('Copy the Korean card name only. Preserve spelling.',subject),12,raw=>{
    const name=raw.trim()
    const card=safe(name)&&name.length>=2&&['그 '+name,'혹시 '+name].includes(subject)?name:subject
-   submit(card+(upgraded?' 강화 피해':' 비용 피해'),'guide',card,null,null,{hp:spokenAmount(finish[1]),upgraded})
+   submit(card+(upgraded?' 강화 피해':' 비용 피해'),'guide',card,null,null,{hp:spokenAmount(finish[1]),upgraded,armor,copies})
   })
  }
  const upgrade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,30}?) +(?:강화|업그레이드)(?:하면|했을 때| 후|시| 시)? *(피해|데미지|대미지|방어도)/)
