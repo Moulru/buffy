@@ -1294,6 +1294,7 @@ final class Evidence {
  static String editionName(Element heading){
   return norm(heading.text().replaceFirst("^[0-9. ]+","").replace("[편집]",""));
  }
+ String resourcePage="";
  static boolean production(String q){return q.endsWith(" 생산 비용");}
  // Image labels may carry an edition prefix and a faction suffix. Learn the resource
  // vocabulary from linked captions on the same page, never from the order of cells.
@@ -1335,7 +1336,7 @@ final class Evidence {
    Element table=self.closest("table");
    while(table.parent()!=null&&table.parent().closest("table")!=null)table=table.parent().closest("table");
    Element gameLink=table.selectFirst("a[title]");
-   if(gameLink==null||!norm(table.text()).matches(".{1,45}의유닛.{0,10}목록.*"))continue;
+   if(gameLink==null||!norm(table.text()).matches(".{1,45}(?:의)?유닛.{0,10}목록.*"))continue;
    String edition=norm(gameLink.attr("title"));
    if(edition.isEmpty()||(!base.equals(edition)&&!base.equals(edition+"리마스터")))continue;
    if(!roster.isEmpty()&&!roster.equals(edition))return;
@@ -1346,7 +1347,7 @@ final class Evidence {
   boolean named=norm(d.title().split(" [-|] ")[0]).equals(key);
   for(Element r:d.select("tr")){
    if(named)break;
-   if(r.childrenSize()==2&&r.child(0).text().length()<10&&r.child(0).text().matches("음역|별칭|영문명|원명")&&norm(r.child(1).text()).equals(key))named=true;
+   if(r.childrenSize()==2&&r.child(0).text().length()<10&&r.child(0).text().matches("음역|별칭|영문명|원명")&&norm(r.child(1).text().replaceFirst("\\[[0-9]+\\]$","")).equals(key))named=true;
   }
   if(!named&&roster.isEmpty())return;
   Map<String,String> labels=resourceLabels(d);
@@ -1368,7 +1369,7 @@ final class Evidence {
     }
     continue;
    }
-   if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 "))||el.text().length()>1600)continue;
+   if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 ")||named&&el.text().contains("생산 정보 생산 비용 "))||el.text().length()>1600)continue;
    Map<String,String> cost=new LinkedHashMap<>();
    String building="",requires="",hotkey="",timing="";
    for(Element tr:el.select("tr")){
@@ -1392,8 +1393,16 @@ final class Evidence {
        cost.put(kind,v);
       }
      }else if(k.matches("(생산|소환|훈련) 건물"))building=cell.text();
-     else if(k.matches("필요 건물|요구사항|요구 조건"))requires=cell.text();
+     else if(k.matches("필요 건물|요구 ?사항|요구 조건"))requires=cell.text();
      else if(k.endsWith("단축키"))hotkey=cell.text();
+    }
+   }
+   if(cost.containsKey("광물")&&!cost.containsKey("가스")&&!building.isEmpty()&&glossary.isEmpty()){
+    for(Element link:el.select("tr a[title][href]")){
+     if(!building.startsWith(link.text())||link.text().isEmpty())continue;
+     String target=link.absUrl("href");
+     if(Web.safe(target)&&Web.host(target).equals(Web.host(d.location())))resourcePage=target;
+     break;
     }
    }
    if(!cost.containsKey("광물")||!cost.containsKey("가스")||building.isEmpty()||building.length()>28)continue;
@@ -1402,6 +1411,11 @@ final class Evidence {
    rows.put(pair("생산 건물",building+(hotkey.matches("[A-Z]")?"　·　"+hotkey:"")));
    if(!requires.isEmpty()&&requires.length()<30)rows.put(pair("선행 조건",requires));
    if(!timing.isEmpty())rows.put(pair("생산 시간 · 초",timing));
+   if(image.isEmpty()&&el.text().contains("생산 정보 생산 비용 ")){
+    Element first=el.selectFirst("tr");
+    Element icon=first==null?null:first.selectFirst("img[src][alt~=\\b(?i:icon)\\b]");
+    if(icon!=null&&Visuals.usable(icon.absUrl("src")))image=icon.absUrl("src");
+   }
    guide=new JSONObject().put("production",rows).put("unitIcon",image).put("note",original?"원작 자료 기준 · 리마스터 별도 검증 필요":"유닛 1기 기준");
    return;
   }

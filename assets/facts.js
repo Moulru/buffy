@@ -1,3 +1,15 @@
+function unitCapacity(rows,stock){
+ if(!Array.isArray(stock)||stock.length!==2||!stock.every(n=>Number.isSafeInteger(n)&&n>=0))return null
+ const keys=['광물','가스']
+ const prices=keys.map(k=>rows.filter(r=>r[0]===k))
+ if(prices.some(list=>list.length!==1||!/^\d{1,5}$/.test(list[0][1])))return null
+ const costs=prices.map(list=>Number(list[0][1]))
+ const count=Math.min(...costs.map((v,i)=>v?Math.floor(stock[i]/v):Infinity))
+ if(!Number.isFinite(count))return null
+ const left=stock.map((n,i)=>n-costs[i]*count)
+ const missing=keys.map((k,i)=>costs[i]>left[i]?k+' '+(costs[i]-left[i]):'').filter(Boolean)
+ return {count,remain:keys.map((k,i)=>k+' '+left[i]).join(' · '),need:missing.join(' · ')}
+}
 function compareElements(data,pair){
  if(pair.length!==2||pair[0]===pair[1])return null
  const rows=pair.map(name=>data.filter(row=>row[0]===name))
@@ -311,14 +323,20 @@ function showFacts(c){
   }
   if(g.production){
    $('tag').innerHTML=I('layers')+'생산 비용'
-   const count=Number(c.q?.match(/ ([1-9]\d{0,2})기 생산 비용$/)?.[1])||1
+   const cap=unitCapacity(g.production,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.resources:null)
+   const count=cap?.count??(Number(c.q?.match(/ ([1-9]\d{0,2})기 생산 비용$/)?.[1])||1)
    $('title').textContent=c.subject+'　·　'+count+'기'
    $('desc').textContent=count>1?(g.note.includes('원작')?g.note:'유닛 생산 합계 · 건물 비용 제외'):g.note
    const metric=([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>'
    const costs=g.production.filter(([k,v])=>['광물','가스','인구수'].includes(k)&&/^\d+$/.test(v))
    const totals=costs.map(([k,v])=>[k,(count*Number(v)).toLocaleString('ko-KR')])
    const details=g.production.filter(row=>!costs.includes(row)).map(([k,v])=>[k.startsWith('생산 시간')?'1기 '+k:k,v])
-   if(count>1)details.unshift(['1기 기준',costs.map(([k,v])=>k+' '+v).join('　')])
+   if(cap){
+    $('tag').innerHTML=I('layers')+'보유 자원 기준 · 건물 및 인구 제한 제외'
+    $('title').textContent=c.subject+'　최대 '+count+'기　·　한 기 더 뽑으려면 '+cap.need+' 부족'
+    $('desc').textContent='생산 후 남는 자원　'+cap.remain+(g.note.includes('원작')?'　·　원작 기준':'')
+   }
+   if(cap||count>1)details.unshift(['1기 기준',costs.map(([k,v])=>k+' '+v).join('　')])
    el.innerHTML='<section class="unitCost"><div class="resources">'+totals.map(metric).join('')+'</div><div class="unitDetails">'+picture(g.unitIcon)+'<div class="fieldList">'+details.map(metric).join('')+'</div></div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
    const icon=el.querySelector('img')
    if(icon)icon.onerror=()=>icon.remove()

@@ -14,6 +14,14 @@ class Extraction59 {
   return e.guide;
  }
  public static void main(String[] args)throws Exception{
+  String page="<title>정식 명칭 - 자료</title><table><tr><td>음역</td><td>전투기[2]</td></tr></table>"
+    +Extraction21.section("연습",110).replace("기본 정보","생산 정보");
+  Evidence alias=new Evidence();
+  alias.productionGuide(Jsoup.parse(page),"연습 리마스터","전투기");
+  if(alias.guide==null||!alias.guide.getString("note").contains("원작"))throw new AssertionError();
+  alias=new Evidence();
+  alias.productionGuide(Jsoup.parse(page),"연습 2","전투기");
+  if(alias.guide!=null)throw new AssertionError();
   JSONObject g=read("연습 2","정찰선","가스");
   if(g==null||!g.getString("unitIcon").endsWith("/ship.png")||!g.toString().contains("130")
     ||read("연습 2","탐사선","가스")==null||read("연습","정찰선","가스")!=null

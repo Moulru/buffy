@@ -190,3 +190,14 @@ if __name__=='__main__':
       rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
   assert E("$('title').textContent.includes('가루 8개')&&document.querySelector('.batchMeter').textContent.includes('3개 남음')")
   assert not errors,errors
+  E("identify('연습장');heard('광물 1234에 가스 155이면 정찰선 몇 기까지 뽑아?',true)")
+  assert E("!ai[1].includes('1234')")
+  E("inferred(ai[0],'정찰선')")
+  assert E("args[2]==='정찰선 생산 비용'&&queryContext.resources.join()==='1234,155'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['정찰선','생산']],facts:{guide:{production:[['광물','200'],['가스','50'],['인구수','2']],note:'단가'}}})""")
+  assert E("$('title').textContent.includes('최대 3기')&&$('title').textContent.includes('가스 45 부족')&&$('desc').textContent.includes('광물 634')")
+  assert E("!JSON.stringify(cache).includes('1234,155')")
+  assert E("unitCapacity([['광물','100'],['가스','0']],[50,0]).count===0")
+  assert E("!unitCapacity([['광물','100']],[300,0])&&!unitCapacity([['광물','0'],['가스','0']],[0,0])")
+  assert not errors,errors

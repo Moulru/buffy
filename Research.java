@@ -236,6 +236,13 @@ class Research {
   if(Evidence.production(q)){
    try{
     p.facts.productionGuide(d,game,topic);
+    if(p.facts.guide==null&&!p.facts.resourcePage.isEmpty())try{
+     Document related=Web.doc(p.facts.resourcePage);
+     if(Web.host(related.location()).equals(p.label)){
+      Map<String,String> glossary=Evidence.resourceLabels(related);
+      if(glossary!=null&&glossary.containsValue("가스"))p.facts.productionGuide(d,game,topic,glossary);
+     }
+    }catch(Exception ignored){}
     if(p.facts.guide==null&&norm(d.title().split(" [-|–] ")[0]).equals(key)){
      // Disambiguation pages can link to separate unit sheets for each edition.
      Set<String> paths=new LinkedHashSet<>();
@@ -420,6 +427,25 @@ class Research {
  }
  static Page koreanGuide(String game,String q,String topic)throws Exception{
   Document results=koreanResults(game+" "+topic);
+  if(Evidence.production(q)){
+   String base=norm(game).replaceFirst("리마스터$","");
+   for(int pass=0;pass<2;pass++){
+    if(pass==1)results=koreanResults(game+" "+topic+" 나무위키");
+    for(Element link:results.select("a[href^=https]")){
+     String url=link.absUrl("href"),name=norm(link.text());
+     if(!Web.safe(url)||!Web.host(url).contains("wiki")||url.contains("#")||name.length()>55)continue;
+     if(!name.startsWith(norm(topic))&&!name.contains(base))continue;
+     try{
+      Document unit=Web.doc(url);
+      if(!Web.host(url).equals(Web.host(unit.location())))break;
+      Page result=article(unit,game,topic,q,false);
+      if(result.facts.guide!=null)return result;
+     }catch(java.io.IOException ignored){}
+     break;
+    }
+   }
+   return null;
+  }
   Map<String,Integer> links=new LinkedHashMap<>();
   for(Element a:results.select("a[href^=https]")){
    String url=a.absUrl("href"),title=norm(a.text()),host=Web.host(url);
@@ -538,9 +564,14 @@ class Research {
    alt=q.replace(" 전체 "," ");
   }
   Page first=null;
+  boolean localProduction=Evidence.production(q)&&topic.matches(".*[가-힣].*");
+  if(localProduction)try{
+   Page local=koreanGuide(game,q,topic);
+   if(local!=null)return local;
+  }catch(java.io.IOException ignored){}
   try{first=webResults(game,q,topic,terms);}
   catch(java.io.IOException failure){
-   if(Evidence.structuredRequest(q)&&topic.matches(".*[가-힣].*")){
+   if(!localProduction&&Evidence.structuredRequest(q)&&topic.matches(".*[가-힣].*")){
     try{Page local=koreanGuide(game,q,topic);if(local!=null)return local;}catch(java.io.IOException ignored){}
    }
    if(alt.equals(terms))throw failure;

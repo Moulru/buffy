@@ -159,6 +159,10 @@ function pullBalance(q){
  const used=spokenAmount(m[1]),balance=spokenAmount(m[3])
  return used<=999&&balance<=9999999?{used,currency:m[2],balance}:null
 }
+function unitBalance(q){
+ const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|있으면|있는데|으로) +([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)/)
+ return m&&safe(m[3])?{query:m[3]+' 생산 비용',resources:[Number(m[1]),Number(m[2])]}:null
+}
 function resolve(s,spoken,wallet=null){
  let q=s.normalize('NFC').trim()
  if(spoken&&!wallet){
@@ -170,6 +174,10 @@ function resolve(s,spoken,wallet=null){
    else{
     const entry=entryCheck(q)
     if(entry){q=entry.query;wallet={entry}}
+    else{
+     const stock=unitBalance(q)
+     if(stock){q=stock.query;wallet={resources:stock.resources}}
+    }
    }
   }
  }
@@ -222,7 +230,7 @@ function inferGenre(fn){
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
 function intro(q){
- const m=q.match(/^(?:(?:나|우리|요즘|어제|지금|오늘|오늘은|이번에|근데|혹시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
+ const m=q.match(/^(?:(?:나|우리|요즘|어제|지금|오늘|오늘은|이번에|근데|혹시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
 function splitRequest(q){
@@ -549,11 +557,11 @@ function turn(q,spoken,wallet=null){
  const squad=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([1-9]\d{0,2}) *(?:대|기|마리|명)(?:를|을)? *(?:뽑으려면|뽑는 *데|생산하려면|생산할 *때|생산 *비용)/)
  const unit=squad||q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
  if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){
-  return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',squad?unit[1]:q),12,raw=>{
+  return think(promptFor('Copy only the name of the unit to be produced at the beginning of this Korean question. Exclude resource names, particles and verbs.',squad||wallet?.resources?unit[1]:q),12,raw=>{
    const name=raw.trim()
    const grounded=safe(name)&&name.length>=2&&unit[1].split(' ').some((_,i,words)=>words.slice(i).join(' ')===name)
-   if(!grounded&&!/(광물|미네랄).*가스/.test(z))return classify()
-   const subject=grounded?name:unit[1]
+   if(!grounded&&!wallet?.resources&&!/(광물|미네랄).*가스/.test(z))return classify()
+   const subject=grounded&&!wallet?.resources?name:unit[1]
    submit(subject+(squad?' '+squad[2]+'기':'')+' 생산 비용','guide',subject)
   })
  }
