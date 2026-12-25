@@ -65,6 +65,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
  [/가격구매가능/,'상점 가격'],
  [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
  [/한장으로(?:잡|킬각|처치|끝낼|죽일)/,'카드 피해'],
@@ -323,13 +324,14 @@ function turn(q,spoken,wallet=null){
    submit(item+(socketOrder?' 룬 순서':' 진화 조합'),'guide',item)
   })
  }
- const growth=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:끝까지|전부|다|최대로) *(?:키우려면|키울 때)? *)?(승급|돌파)(?:하려면|하는데|할 때)? *(?:재료|소재) *(?:가|를)? *(?:얼마|몇|전부|총)/)
+ const stock=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:풀|최종|전체|끝까지) *(승급|돌파)(?:까지|에)? *(?:재료 *(?:중에|중)? *)?([가-힣A-Za-z0-9 '-]{2,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개 *(?:있는데|모았는데|있어|있으면)[, ]+(?:몇 *개|얼마나) *(?:더|부족|필요)/)
+ const growth=stock||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:끝까지|전부|다|최대로) *(?:키우려면|키울 때)? *)?(승급|돌파)(?:하려면|하는데|할 때)? *(?:재료|소재) *(?:가|를)? *(?:얼마|몇|전부|총)/)
  if(title&&growth&&!follow&&safe(growth[1])){
   const phrase=growth[1].trim()
   return think(promptFor('Copy the character name exactly, omitting only a trailing object particle.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' 전체 '+growth[2]+' 재료','guide',target)
+   submit(target+' 전체 '+growth[2]+' 재료','guide',target,null,null,stock?{material:stock[3].trim(),owned:spokenAmount(stock[4])}:null)
   })
  }
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)

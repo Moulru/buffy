@@ -399,6 +399,30 @@ final class Evidence {
   }
   if(!linked)return;
   String label=type.group(1),heading="";
+  // Keep the ascension-only list separate from combined skill and level totals.
+  if(norm(d.select("h1").text()).equals(norm(topic))){
+   for(Element list:d.select("ul:has(img[alt])")){
+    Element block=list.parent();
+    if(block==null||block.childrenSize()!=1||block.previousElementSibling()==null)continue;
+    Matcher range=Pattern.compile("^Lv[.]1 *→ *Lv[.]([1-9][0-9]{1,2}) *"+label+" 재료$").matcher(block.previousElementSibling().text());
+    if(!range.matches()||list.childrenSize()<2||list.childrenSize()>10)continue;
+    JSONArray totals=new JSONArray();
+    Set<String> seen=new HashSet<>();
+    for(Element item:list.children()){
+     if(!item.tagName().equals("li")||item.select("img[alt]").size()!=1)return;
+     String name=item.selectFirst("img[alt]").attr("alt").trim();
+     if(name.length()>24||norm(name).isEmpty()||!seen.add(norm(name)))return;
+     Matcher count=Pattern.compile("^"+Pattern.quote(name)+" *× *([1-9][0-9,]{0,10})$").matcher(item.text());
+     if(!count.matches()||numberCell(count.group(1)).isEmpty())return;
+     totals.put(pair(name,numberCell(count.group(1))));
+    }
+    String icon=d.select("meta[property=og:image]").attr("abs:content");
+    boolean paired=d.select("img[alt][src]").stream().anyMatch(img->img.absUrl("src").equals(icon)&&norm(img.attr("alt")).equals(norm(topic)));
+    guide=new JSONObject().put("supplies",totals).put("category",label).put("image",paired&&Visuals.usable(icon,true)?icon:"")
+     .put("stageCount",0).put("scope","Lv.1 → "+range.group(1)+" · "+label+"만");
+    return;
+   }
+  }
   boolean incremental=d.body().text().contains("각 단계의 추가 소모량");
   for(Element el:d.select("h2,h3,h4,table")){
    if(!el.tagName().equals("table")){heading=norm(el.text());continue;}

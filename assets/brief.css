@@ -262,3 +262,4 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .catchInfo .fieldList .inRange{box-shadow:inset 4px 0 #74efd2;background:#153835}
 .catchInfo .fieldList .outRange{box-shadow:inset 4px 0 #ffc875;background:#362d23}
 .catchInfo .outRange span{color:#ffc875}
+.supplies .guideData .materialFocus{background:#143a36;box-shadow:inset 4px 0 var(--mint)}.supplies .materialFocus span{color:var(--mint)}

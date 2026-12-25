@@ -139,3 +139,19 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!queryContext&&!$('title').textContent.includes('남음')")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("materialPlan([['빛의 결정석','10']],{owned:3,material:'별의 결정석'}).missing")
+  assert E("!materialPlan([['빛의 결정석','10'],['달의 결정석','8']],{owned:1,material:'별의 결정석'}).name")
+  E("identify('연습장');heard('마법사 전체 돌파 재료 중에 은빛 조각 37개 있는데 몇 개 더 모아야 돼?',true)")
+  assert E("!ai[1].includes('37')&&!ai[1].includes('조각')")
+  E("inferred(ai[0],'마법사')")
+  assert E("args[2]==='마법사 전체 돌파 재료'&&queryContext.owned===37")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['마법사','돌파']],facts:{guide:{supplies:[['은빛 조각','60'],['금화','5,000']],category:'돌파'}}})""")
+  assert E("$('title').textContent.includes('23개 부족')")
+  E("heard('마법사 최종 돌파까지 은빛 조각 육십개 있는데 몇 개 더 필요해?',true);inferred(ai[0],'마법사')")
+  assert E("$('title').textContent.includes('수량 충족')")
+  E("lookup(current.q)")
+  assert E("!queryContext&&$('title').textContent==='마법사'")
+  assert not errors,errors

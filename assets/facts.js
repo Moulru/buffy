@@ -1,3 +1,16 @@
+function materialPlan(rows,ctx){
+ if(!ctx?.material||!Number.isSafeInteger(ctx.owned))return null
+ const key=s=>s.normalize('NFC').replace(/\s/g,'').toLowerCase()
+ const matches=rows.filter(([name])=>key(name)===key(ctx.material))
+ if(matches.length!==1){
+  const tail=ctx.material.trim().split(/\s+/).pop()
+  const similar=rows.filter(([name])=>tail.length>=3&&name.endsWith(' '+tail))
+  return {missing:true,name:similar.length===1?similar[0][0]:null}
+ }
+ const [name,value]=matches[0],total=Number(String(value).replaceAll(',',''))
+ if(!Number.isSafeInteger(total)||total<=0)return {missing:true}
+ return {name,total,owned:ctx.owned,left:Math.max(0,total-ctx.owned)}
+}
 function catchWindow(rows,context){
  if(!context)return null
  const {month,region,minute}=context
@@ -424,11 +437,17 @@ function showFacts(c){
    const label=weak?'약점 속성':g.category+' 재료'
    $('tag').innerHTML=I(weak?'swords':'layers')+label
    $('title').textContent=weak?c.subject+'　·　'+g.best.join(' · ')+(g.multiplier?' '+g.multiplier:' 속성'):c.subject
-   const tip=g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
+   const tip=!weak?'':g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
    $('desc').textContent=weak?tip:label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
+   const plan=weak?null:materialPlan(data,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
+   if(plan){
+    $('title').textContent=c.subject+'　·　'+(plan.missing?(plan.name?'유사 재료 · '+plan.name:'재료명 불일치 · 계산 보류'):plan.name+(plan.left?' '+plan.left+'개 부족':' 수량 충족'))
+    if(plan.missing&&plan.name)$('tag').innerHTML=I('layers')+'재료명 불일치 · 계산 보류'
+    if(!plan.missing)$('tag').innerHTML=I('layers')+label+'　·　보유 '+plan.owned+' / 필요 '+plan.total
+   }
    const feature=g.multiplier?'<div class="bestStat">공격 타입별 피해 배율</div>':weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
    el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+picture(g.image)+'<div>'+feature+
-    '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
+    '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':plan?.name===key?'materialFocus':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
     '<small>출처　'+esc(c.label)+(weak?(g.multiplier?'　·　타입별 피해 배율':'　·　원문 별점 기준'):'　·　'+esc(label)+' 기준')+'</small></div></section>'
    const img=el.querySelector('img')
    if(img)img.onerror=()=>img.remove()

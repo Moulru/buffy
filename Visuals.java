@@ -12,8 +12,11 @@ final class Visuals {
   }
   String[] data(){return new String[]{url,caption,source,kind};}
  }
- static boolean usable(String url){
-  return Web.safe(url)&&!url.toLowerCase(Locale.ROOT).matches(".*(/default[.]|favicon|navbox|placeholder|question.mark|blank\\.|avatar|logo|tracker|banner.ad|\\.svg|\\.gif|spacer|pixel\\.|social.share).*");
+ static boolean usable(String url){return usable(url,false);}
+ static boolean usable(String url,boolean pairedPortrait){
+  String lower=url.toLowerCase(Locale.ROOT);
+  if(pairedPortrait)lower=lower.replace("avataricon","charactericon");
+  return Web.safe(url)&&!lower.matches(".*(/default[.]|favicon|navbox|placeholder|question.mark|blank\\.|avatar|logo|tracker|banner.ad|\\.svg|\\.gif|spacer|pixel\\.|social.share).*");
  }
  static void extract(Research.Page p,Document d,String topic,String q,boolean exact){
   String key=norm(topic);

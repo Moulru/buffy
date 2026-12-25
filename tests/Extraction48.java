@@ -25,6 +25,15 @@ class Extraction48 {
   check(parse(table,"모험").getJSONArray("supplies").length()==2);
   check(parse(table.replace("광석","조각"),"모험")==null);
   check(parse(table.replace("돌파","특성"),"모험")==null);
+  String tiles="<div>Lv.1 → Lv.80 돌파 재료</div><div><ul>"
+    +"<li><img alt='광석'>광석×120</li><li><img alt='조각'>조각×9</li></ul></div>";
+  check(parse(tiles,"모험").getJSONArray("supplies").length()==2);
+  check(parse(tiles.replace("돌파 재료","총 필요 재료"),"모험")==null);
+  check(parse(tiles.replace("광석×","석재×"),"모험")==null);
+  check(parse(tiles.replace("광석","조각"),"모험")==null);
+  check(parse(tiles.replace("×9","×1,23"),"모험")==null);
+  String image="https://example.org/AvatarIcon_test.png";
+  check(!Visuals.usable(image)&&Visuals.usable(image,true)&&!Visuals.usable(image+"?logo",true));
   System.out.println("PASS stage totals, gaps, malformed counts, game and skill isolation");
  }
 }
