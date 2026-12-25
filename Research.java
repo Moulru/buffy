@@ -122,7 +122,7 @@ class Research {
   if(Evidence.affinity(q)){
    if(Evidence.sequel(d.title(),game)||(!linked&&!belongs(d,game)))return p;
    p.coverKeywords=d.select("meta[name=keywords]").attr("content");
-   try{p.facts.typeChart(d,topic);}catch(JSONException ignored){}
+   try{p.facts.typeChart(d,topic);if(p.facts.guide==null)p.facts.percentChart(d,game,topic);}catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
   }
   if(linked&&(Evidence.sale(q)||Evidence.habitat(q))){
@@ -607,6 +607,10 @@ class Research {
      continue;
     }
    if(!Web.safe(url))continue;
+   if(Evidence.affinity(q)&&norm(a.text()).startsWith(norm(game+topic+" 약점"))){
+    checkMeta.add(new String[]{a.text(),preview,url});
+    continue;
+   }
    if(Evidence.focusedArticle(q)){
     if(Evidence.phaseHP(q)||Evidence.clearGold(q)){
      if(line.contains(norm(topic))&&(Evidence.phaseHP(q)?norm(a.text()).startsWith(norm(topic+game)):
@@ -774,6 +778,7 @@ class Research {
    if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic)+"육성재료"))
     return norm(r[1]).contains("단계별")?-3:-2;
    String name=norm(r[0]);
+   if(Evidence.affinity(q)&&name.startsWith(norm(game+topic+" 약점")))return -2;
    if(Evidence.abilityQuery(q))return name.startsWith(norm(topic+game))?0:1;
    if(Evidence.profile(q)&&name.startsWith(norm(topic))&&name.contains("빌드"))return 0;
    if(Evidence.profile(q))return name.matches(".*(육성|가이드|캐릭터정보).*")?0:1;

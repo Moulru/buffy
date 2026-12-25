@@ -1,3 +1,19 @@
+function compareElements(data,pair){
+ if(pair.length!==2||pair[0]===pair[1])return null
+ const rows=pair.map(name=>data.filter(row=>row[0]===name))
+ if(rows.some(r=>r.length!==1))return null
+ const values=rows.map(r=>r[0][1])
+ const stars=values.every(v=>/^★+$/.test(v))
+ if(!stars&&!values.every(v=>/^×\d+(?:\.\d+)?$/.test(v)))return null
+ const scores=values.map(v=>stars?v.length:Number(v.slice(1)))
+ if(!scores.every(v=>Number.isFinite(v)&&v>0))return null
+ const i=scores[0]>=scores[1]?0:1
+ const equal=scores[0]===scores[1]
+ const label=j=>pair[j]+' '+values[j]
+ const gain=Math.round((scores[i]/scores[1-i]-1)*1000)/10
+ const detail=!stars&&gain>0?'같은 기본 피해 기준　·　'+pair[1-i]+'보다 '+gain+'% 높은 피해':''
+ return {detail,text:label(i)+(equal?' = ':' > ')+label(1-i),winner:equal?'동일':pair[i]+' 우세'}
+}
 function admissionSummary(label,answer,entry){
  if(!entry||!Number.isInteger(entry.value))return null
  const kind=label==='입장 명성'?'명성':/^(최소 레벨|최소 입장|입장 레벨)$/.test(label)?'레벨':''
@@ -465,6 +481,16 @@ function showFacts(c){
    $('title').textContent=weak?c.subject+'　·　'+g.best.join(' · ')+(g.multiplier?' '+g.multiplier:' 속성'):c.subject
    const tip=!weak?'':g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
    $('desc').textContent=weak?tip:label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
+   const pair=weak&&typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.elements:null
+   if(pair){
+    const result=compareElements(data,pair)
+    $('tag').innerHTML=I('swords')+'속성 비교 · '+esc(result?.winner||'자료 부족')
+    if(result){
+     $('title').textContent=c.subject+'　·　'+result.text
+     if(result.detail)$('desc').textContent=result.detail
+    }
+    else $('desc').textContent=pair.join(' · ')+' 비교 불가　|　전체 약점 기준'
+   }
    const plan=weak?null:materialPlan(data,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
    if(plan){
     $('title').textContent=c.subject+'　·　'+(plan.missing?(plan.name?'유사 재료 · '+plan.name:'재료명 불일치 · 계산 보류'):plan.name+(plan.left?' '+plan.left+'개 부족':' 수량 충족'))

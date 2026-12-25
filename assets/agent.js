@@ -78,6 +78,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/(?:잡을때|상대로|상대할때|잡으려면|한테).{3,24}중(?:에|에서)?(?:뭐|어느|어떤).*(?:세|강|좋|잘들어|유리)/,'약점 속성'],
  [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
  [/가격구매가능/,'상점 가격'],
  [/(?:월|시(?:반|[0-9]+분)?)(?:에|에도|엔|면)?(?:잡을수|낚을수|잡혀|낚여|나와|나오나)/,'출현 시간 장소'],
@@ -310,13 +311,14 @@ function turn(q,spoken,wallet=null){
    submit('한정 캐릭터 천장 예산','guide',currency)
   })
  }
- const matchup=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
+ const duel=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이랑|랑|하고|과|와) +([가-힣]{1,8}?)(?: *속성| *타입)? *중(?:에서|에)? *(?:뭐|어느|어떤).{0,14}(?:세|강|좋|잘 *들어|유리)/)
+ const matchup=duel||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
  if(title&&matchup&&!follow&&safe(matchup[1])){
   const phrase=matchup[1].trim()
   return think(promptFor('Extract the exact enemy name. Remove only Korean object particles.',phrase),20,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' 약점 속성','boss',target)
+   submit(target+' 약점 속성','boss',target,null,null,duel?{elements:[duel[2],duel[3]]}:null)
   })
  }
  const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)

@@ -177,3 +177,10 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!queryContext&&!$('title').textContent.includes('부족')")
   assert not errors,errors
+  E("heard('시험룡 상대로 물이랑 빛 중에 뭐가 더 세?',true);inferred(ai[0],'시험룡')")
+  assert E("args[2]==='시험룡 약점 속성'&&queryContext.elements.join()==='물,빛'")
+  assert E("compareElements([['빛','×2.4'],['물','×1.5']],queryContext.elements).detail.includes('60%')")
+  assert E("compareElements([['빛','★★'],['물','★']],queryContext.elements).text==='빛 ★★ > 물 ★'")
+  assert E("!compareElements([['빛','—'],['물','★']],queryContext.elements)")
+  assert E("!compareElements([['물','×2']],queryContext.elements)")
+  assert not errors,errors

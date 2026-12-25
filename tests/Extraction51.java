@@ -17,6 +17,13 @@ class Extraction51 {
   check(read(html.replace("물","빛"))==null);
   check(read(html.replace("독","물"))==null);
   check(read(html.replace("1.2","0.5"))==null);
+  String post="<title>가상작 시험룡 약점</title><h1>가상작 시험룡 약점</h1>"
+    +"<h2>시험룡 약점</h2><p>빛: 225% 피해</p><p>물: 125% 피해</p><p>시험룡을 노릴 때</p>";
+  check(read(post).getString("multiplier").equals("×2.25"));
+  check(read(post.replace("물:","빛:"))==null);
+  check(read(post.replace("125%","100%"))==null);
+  check(read(post.replace("시험룡을","다른적을"))==null);
+  check(read(post.replace("가상작","가상작 2"))==null);
   String table="<table><caption>시험룡의 부위별 육질</caption><thead><tr><th>부위<th>물<th>빛</thead>"
     +"<tbody><tr><td>발<td>23<td>9<tr><td>팔<td>11<td>15</tbody></table>";
   check(Evidence.targetPart(Jsoup.parse(table),"시험룡","빛").equals("팔 (빛 육질 15)"));

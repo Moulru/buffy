@@ -2681,6 +2681,22 @@ final class Evidence {
   return rates;
  }
  static String factor(int n){return "×"+java.math.BigDecimal.valueOf(n,2).stripTrailingZeros().toPlainString();}
+ void percentChart(Document d,String game,String topic)throws JSONException{
+  String title=norm(d.title());
+  if(!title.startsWith(norm(game+topic+" 약점"))||!norm(d.select("h1").text()).equals(title))return;
+  String name=Pattern.quote(topic);
+  String item="([가-힣]{1,8}) *: *([1-9][0-9]{2})% (?:데미지|피해) ";
+  Matcher block=Pattern.compile(name+" 약점 ((?:"+item+"){2,6})"+name+"[을를] ").matcher(d.body().text());
+  if(!block.find())return;
+  Matcher row=Pattern.compile(item).matcher(block.group(1));
+  if(block.find())return;
+  Map<String,Integer> weak=new LinkedHashMap<>();
+  while(row.find()){
+   int value=Integer.parseInt(row.group(2));
+   if(value<=100||weak.put(row.group(1),value)!=null)return;
+  }
+  setWeakness(d,topic,weak,Collections.emptyMap());
+ }
  void typeChart(Document d,String topic)throws JSONException{
   Element h=d.selectFirst("h1");
   if(h==null||!norm(h.ownText()).equals(norm(topic))||!norm(d.title()).startsWith(norm(topic)))return;
@@ -2691,6 +2707,11 @@ final class Evidence {
    if(weak.isEmpty()||weak.size()>6)continue;
    Map<String,Integer> resist=multipliers(line.nextElementSibling(),"내성");
    if(!Collections.disjoint(weak.keySet(),resist.keySet()))return;
+   setWeakness(d,topic,weak,resist);
+   return;
+  }
+ }
+ void setWeakness(Document d,String topic,Map<String,Integer> weak,Map<String,Integer> resist)throws JSONException{
    int max=Collections.max(weak.values());
    JSONArray chart=new JSONArray(),best=new JSONArray();
    for(String k:weak.keySet()){
@@ -2705,8 +2726,6 @@ final class Evidence {
     if(avoid.size()<=3)result.put("avoid",String.join(" · ",avoid)+" "+factor(min));
    }
    guide=result;
-   return;
-  }
  }
  static String targetPart(Document d,String topic,String element){
   for(Element t:d.select("table")){
