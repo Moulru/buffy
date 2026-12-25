@@ -279,3 +279,8 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .shopInfo .shopPlan~div,.shopInfo .fieldList .shopPlan{padding-block:.85vh}
 .supplies .guideData .materialUncertain{background:#362d23;box-shadow:inset 4px 0 #ffca82}
 .supplies .materialUncertain b{color:#ffca82}
+.frames .fieldList .frameCompare{justify-content:space-around;background:#0b1a24;border:1px solid #365065;gap:1vw;font-size:clamp(16px,2.35vh,23px)}
+.frames .frameCompare b{margin:0;text-align:center}
+.frames .fieldList{gap:.65vh}
+.frames .fieldList>div{padding-block:.65vh}
+.frames .fieldList small{margin-top:.3vh}

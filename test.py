@@ -224,6 +224,17 @@ if __name__=='__main__':
   assert E("!compareElements([['빛','—'],['물','★']],queryContext.elements)")
   assert E("!compareElements([['물','×2']],queryContext.elements)")
   assert not errors,errors
+  E("heard('샘 회전차기 막고 12프레임이랑 13프레임 중에 뭐가 확정이야?',true);inferred(ai[0],'샘 회전차기')")
+  assert E("args[2]==='샘 회전차기 12F 반격 가드 프레임'&&queryContext.other===13")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['회전차기','가드']],facts:{guide:{frameRows:[['가드','-12F'],['강화 상태','-5F · 12F 불가']],headline:'가드 -12F',startup:12,window:12}}})""")
+  assert E("$('title').textContent.includes('12F만 가능')&&$('results').textContent.includes('13F 불가 · 1F 부족')")
+  assert E("$('results').textContent.includes('12F 불가 / 13F 불가')&&$('results').textContent.includes('여유 없음')")
+  E("heard('샘 회전차기 막고 12F랑 8F 중에 뭐가 딜캐 돼?',true);inferred(ai[0],'샘 회전차기')")
+  assert E("$('title').textContent.includes('둘 다 가능')&&$('results').textContent.includes('8F 가능 · 4F 여유')")
+  E("lookup(current.q)")
+  assert E("!document.querySelector('.frameCompare')&&$('title').textContent.includes('12F 반격 가능')")
+  assert not errors,errors
   E("heard('연습 도구 13개 필요하면 가루 몇 개 써야 돼?',true);inferred(ai[0],'연습 도구')")
   assert E("args[2]==='연습 도구 13개 제작법 재료'&&queryContext.ingredient==='가루'")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],

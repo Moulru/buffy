@@ -547,7 +547,7 @@ class Research {
   if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
   if(q.endsWith("F 반격 가드 프레임")&&!Evidence.normalAttack(Evidence.ability(topic)).equals(norm(Evidence.ability(topic)))){
-   alt=terms;terms=Evidence.owner(topic)+" 프레임 데이터";
+   alt=Evidence.owner(topic)+" 프레임 데이터";
   }
   if(Evidence.sale(q)){terms=topic;alt="물고기 판매 가격";}
   if(Evidence.phaseHP(q)){terms=topic+" 체력";alt=q;}
@@ -598,8 +598,13 @@ class Research {
      return webResults(game,q.replace("클리어 골드","관문별 골드"),topic,topic+" 골드 보상");
     if(Evidence.combo(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())
      return webResults(game,q,topic,topic+" 진화 조건");
-    if(first==null||retry.facts.guide!=null||retry.score>first.score||first.rows.isEmpty())return retry;
+    if(retry!=null&&(retry.facts.guide!=null||!Evidence.frames(q))&&
+       (first==null||retry.facts.guide!=null||retry.score>first.score||first.rows.isEmpty()))return retry;
    }catch(java.io.IOException ignored){}
+  }
+  if(Evidence.frames(q)&&(first==null||first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
+   String table=Evidence.owner(topic)+" 프레임표";
+   if(!table.equals(alt)&&!table.equals(terms))return webResults(game,q,topic,table);
   }
   return first;
  }

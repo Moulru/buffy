@@ -149,6 +149,10 @@ function pullPlan(pulls,unit,used,balance,count=0,size=1){
  const cost=paid*unit,available=Math.floor(balance/unit)+count*size
  return {remaining,cost,available,cards,tickets,paid,delta:balance-cost,short:Math.max(0,remaining-available)}
 }
+function frameVerdict(speed,windowSize){
+ const delta=windowSize-speed
+ return speed+'F '+(delta<0?'불가 · '+(-delta)+'F 부족':delta?'가능 · '+delta+'F 여유':'가능 · 여유 없음')
+}
 function showFacts(c){
  const f=c.facts,el=$('results')
  if(!f)return false
@@ -166,8 +170,24 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+g.startup+'F '+(margin>=0?'반격 가능':'반격 불가')
     $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　'+(margin===0?'여유 없음':Math.abs(margin)+'F '+(margin>0?'여유':'부족'))+'　·　사거리 내 즉시 반격 기준'
    }
-   const rows=g.frameRows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b class="'+(v.startsWith('-')?'minus':v.startsWith('+')?'plus':'')+'">'+esc(v)+'</b></div>').join('')
-   el.innerHTML='<section class="fieldGuide frames">'+picture(g.image)+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const other=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.other:null
+   let comparison=''
+   if(g.startup&&other){
+    const speeds=[g.startup,other],valid=speeds.filter(n=>n<=g.window)
+    const verdict=valid.length===2?'둘 다 가능':valid.length?valid[0]+'F만 가능':'둘 다 불가'
+    $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+verdict
+    $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　사거리 내 즉시 반격 기준'
+    comparison='<div class="frameCompare">'+speeds.map(n=>'<b class="'+(n<=g.window?'plus':'minus')+'">'+esc(frameVerdict(n,g.window))+'</b>').join('')+'</div>'
+   }
+   const rows=g.frameRows.map(([k,v])=>{
+    const state=other&&k.endsWith('상태')&&v.match(/^([+-]?\d+)F/)
+    if(state){
+     const limit=-Number(state[1])
+     v=state[0]+' · '+[g.startup,other].map(n=>n+'F '+(n<=limit?'가능':'불가')).join(' / ')
+    }
+    return '<div><span>'+esc(k)+'</span><b class="'+(v.startsWith('-')?'minus':v.startsWith('+')?'plus':'')+'">'+esc(v)+'</b></div>'
+   }).join('')
+   el.innerHTML='<section class="fieldGuide frames">'+picture(g.image)+'<div class="fieldList">'+comparison+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
