@@ -284,14 +284,16 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'등급별 기본 확률'
    $('title').textContent=c.subject+'　·　'+rank+' '+rate
    $('desc').textContent='1회 기준　·　해당 등급 전체의 획득 확률'
+   if(g.resetUnknown)$('desc').textContent='획득 후 초기화 조건 미확인 · 1회 기본 확률만 표시'
    const forecast=g.forecast
    let summary=''
    if(forecast){
+    const goal=forecast.minimum||1,hit=goal+'회 이상',below=goal===1?'미획득':(goal-1)+'회 이하'
     const pct=n=>forecast.certain||parseFloat(rate)===0?(n?'100%':'0%'):n>=99.995?'>99.99%':n<0.005?'<0.01%':n.toFixed(2)+'%'
     $('tag').innerHTML=I('layers')+esc(c.subject)+'　·　누적 확률 추정'
-    $('title').textContent=forecast.draws+'회 중 '+rank+' 1회 이상　'+pct(100-forecast.miss)
-    $('desc').textContent='누적 0회부터　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+'　·　등급 전체 기준'
-    summary='<div class="drawSplit"><b>1회 이상 '+esc(pct(100-forecast.miss))+'</b><span>미획득 '+esc(pct(forecast.miss))+'</span><i style="--hit:'+(100-forecast.miss)+'%"></i></div>'
+    $('title').textContent=forecast.draws+'회 중 '+rank+' '+hit+'　'+pct(100-forecast.miss)
+    $('desc').textContent='누적 0회부터　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+(goal>1?'　·　중복 포함 등급 전체':'　·　등급 전체 기준')
+    summary='<div class="drawSplit"><b>'+hit+' '+esc(pct(100-forecast.miss))+'</b><span>'+below+' '+esc(pct(forecast.miss))+'</span><i style="--hit:'+(100-forecast.miss)+'%"></i></div>'
    }
    const bars=g.distribution.map(([key,val])=>'<div><b>'+esc(key)+'</b><span><i style="width:'+parseFloat(val)+'%"></i></span><strong>'+esc(val)+'</strong></div>').join('')
    const rules=g.rules.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')

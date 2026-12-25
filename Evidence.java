@@ -1725,6 +1725,31 @@ final class Evidence {
   return new JSONObject().put("draws",draws).put("miss",miss*100).put("certain",guaranteed)
     .put("increasing",step>0&&draws>after);
  }
+ // Condition on the first success, then start a fresh streak for the remaining draws.
+ static JSONObject multipleDraws(int draws,int goal,double base,int after,double step)throws JSONException{
+  JSONObject result=drawForecast(draws,base,after,step);
+  if(result==null||goal<1||goal>10||goal>draws)return null;
+  if(goal==1)return result;
+  double[] first=new double[draws+1],below=new double[draws+1];
+  below[0]=1;
+  int limit=draws+1;
+  for(int i=1;i<=draws;i++){
+   double chance=Math.min(1,(base+Math.max(0,i-after)*step)/100);
+   first[i]=below[i-1]*chance;
+   below[i]=below[i-1]*(1-chance);
+   if(chance==1){limit=i;break;}
+  }
+  double[] noHit=below.clone();
+  for(int k=2;k<=goal;k++){
+   for(int n=draws;n>=k;n--){
+    double sum=noHit[n];
+    for(int i=1;i<=Math.min(n,limit);i++)sum+=first[i]*below[n-i];
+    below[n]=Math.min(1,sum);
+   }
+   below[k-1]=1;
+  }
+  return result.put("minimum",goal).put("miss",below[draws]*100).put("certain",limit*goal<=draws);
+ }
  static boolean draw(String q){return q.endsWith(" 등급 확률");}
  static String rankOf(String q){
   String[] words=q.split(" ");
@@ -1749,7 +1774,7 @@ final class Evidence {
    Element header=table.selectFirst("tr");if(header==null)continue;
    Map<String,String> rates=new LinkedHashMap<>();
    JSONArray notes=new JSONArray();
-   int after=0;double step=0;
+   int after=0;double step=0;boolean resets=false;
    if(scoped&&norm(header.text()).matches("(레어도|희귀도|등급)(출현|획득|등장)?확률")){
     for(Element row:table.select("tr")){
      if(row==header||row.childrenSize()!=2)continue;
@@ -1770,7 +1795,8 @@ final class Evidence {
      String near=body.substring(bonus.end(),Math.min(body.length(),bonus.end()+230));
      Matcher guarantee=Pattern.compile("([0-9]{1,3})회차에 도달하면 100%").matcher(near);
      if(guarantee.find()&&Integer.parseInt(guarantee.group(1))>Integer.parseInt(bonus.group(1)))notes.put(pair("연속 미획득 시",guarantee.group(1)+"회째 "+target+" 확정"));
-     if(near.contains(target+"을 획득하는 순간 즉시 "+rates.get(target)+"로 초기화"))notes.put(pair("초기화",target+" 획득 시 기본 확률로 복귀"));
+     resets=near.contains(target+"을 획득하는 순간 즉시 "+rates.get(target)+"로 초기화");
+     if(resets)notes.put(pair("초기화",target+" 획득 시 기본 확률로 복귀"));
     }
    }else{
     for(Element row:table.select("tr")){
@@ -1796,10 +1822,12 @@ final class Evidence {
    JSONArray chart=new JSONArray().put(pair(target,rates.get(target)));
    for(Map.Entry<String,String> r:rates.entrySet())if(!r.getKey().equals(target))chart.put(pair(r.getKey(),r.getValue()));
    guide=new JSONObject().put("distribution",chart).put("rules",notes);
-   Matcher count=Pattern.compile(Pattern.quote(pool)+" ([1-9][0-9]{0,2})회 "+Pattern.quote(target)+" 등급 확률").matcher(q);
+   Matcher count=Pattern.compile(Pattern.quote(pool)+" ([1-9][0-9]{0,2})회 (?:([1-9]|10)회이상 )?"+Pattern.quote(target)+" 등급 확률").matcher(q);
    if(count.matches()){
     double base=Double.parseDouble(rates.get(target).replace("%",""));
-    guide.put("forecast",drawForecast(Integer.parseInt(count.group(1)),base,after,step));
+    int goal=count.group(2)==null?1:Integer.parseInt(count.group(2));
+    if(goal>1&&step>0&&!resets)guide.put("resetUnknown",true);
+    else guide.put("forecast",multipleDraws(Integer.parseInt(count.group(1)),goal,base,after,step));
    }
    return;
   }

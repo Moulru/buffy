@@ -20,6 +20,12 @@ class Extraction58 {
   check(!Evidence.drawForecast(999,90,0,0).getBoolean("certain"));
   check(Evidence.drawForecast(4,0,0,0).getDouble("miss")==100);
   check(Evidence.drawForecast(2,101,0,0)==null);
+  check(Math.abs(Evidence.multipleDraws(4,2,10,2,30).getDouble("miss")-89.91)<1e-8);
+  check(Math.abs(Evidence.multipleDraws(4,3,50,0,0).getDouble("miss")-68.75)<1e-8);
+  check(Evidence.multipleDraws(10,2,10,2,30).getBoolean("certain"));
+  check(!Evidence.multipleDraws(9,2,10,2,30).getBoolean("certain"));
+  check(Evidence.multipleDraws(2,3,10,0,0)==null);
+  check(Evidence.multipleDraws(30,11,10,0,0)==null);
   System.out.println("PASS cumulative draws, linear rate increase, certainty and precision limits");
  }
 }
