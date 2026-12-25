@@ -1,3 +1,16 @@
+// Strip player stats before routing. Keep other numeric or personal speech filtered.
+function entryCheck(q){
+ const normalized=q.replace(/^(.*?)(?:레벨|렙)(?:이)? *([1-9]\d{0,2}|[일이삼사오육칠팔구십백 ]{1,10}) *(?=인데|이면|으로|됐는데|찍었는데)/,'$1$2렙')
+ const m=normalized.match(/^(?:(?:나|지금|현재|내) +){0,3}(?:([1-9]\d{0,2}|[일이삼사오육칠팔구십백 ]{1,10}) *(?:레벨|렙)|명성(?:이)? *([1-9]\d{0,5}|[1-9]\d{0,2},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,24})) *(?:인데|이면|으로|됐는데|찍었는데)[, ]+([가-힣A-Za-z0-9 '-]{2,34}?) +(?:입장 *(?:가능|할 *수|돼|되|할 *만)|들어갈 *수|갈 *수)/)
+ if(!m)return null
+ const kind=m[1]?'레벨':'명성',value=spokenAmount(m[1]||m[2])
+ const name=m[3].trim().replace(/^(하드|노말|이지|익스트림|헬) +(.+)$/,'$2 $1')
+ if(!safe(name)||!Number.isInteger(value)||value<1||value>(m[1]?999:999999))return null
+ if(m[2]&&/(?:^| )(하드|노말|이지|익스트림|헬)(?: |$)/.test(name))return null
+ const rest=normalized.slice(m[0].length)
+ if(/[0-9.@:/]|명성|하드|이지|익스트림|노말/.test(rest))return null
+ return {kind,value,weekly:/주간|주에|일주일|매주/.test(rest),query:name+' 입장 '+kind}
+}
 function shopBalance(q){
  const m=q.match(/^(?:(?:지금|나|현재) +){0,2}(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:있는데|있어|모았는데|인데|로)[, ]+([가-힣A-Za-z0-9 '-]{2,28}?) +(?:사려면|사면|살 수|살수|살 때|구매하면|구매하려면) *(?:얼마|몇 *골드|살 *수|있|돼|가능)[가-힣 ?!,]{0,40}$/)
  if(!m)return null
@@ -152,6 +165,10 @@ function resolve(s,spoken,wallet=null){
   else{
    const purchase=shopBalance(q)
    if(purchase){q=purchase.query;wallet={gold:purchase.gold}}
+   else{
+    const entry=entryCheck(q)
+    if(entry){q=entry.query;wallet={entry}}
+   }
   }
  }
  const z=q.replace(/\s/g,'')
@@ -433,7 +450,7 @@ function turn(q,spoken,wallet=null){
  const raid=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:(하드|노말|이지|익스트림|헬) *(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:갈|들어|입장)|입장 *레벨)|입장 *명성)/)
  if(title&&spoken&&!follow&&raid&&safe(raid[1])){
   const phrase=raid[1].trim()
-  return think(promptFor('Copy the Korean boss or raid name exactly. Drop only a trailing topic particle.',phrase),20,raw=>{
+  return think(promptFor('Copy the complete Korean name. Keep every word and space.',phrase),20,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['은','는','이','가'].some(p=>name+p===phrase)?name:phrase
    submit(subject+(raid[2]?' '+raid[2]+' 입장 레벨':' 입장 명성'),'guide',subject)

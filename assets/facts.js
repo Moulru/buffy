@@ -1,3 +1,15 @@
+function admissionSummary(label,answer,entry){
+ if(!entry||!Number.isInteger(entry.value))return null
+ const kind=label==='입장 명성'?'명성':/^(최소 레벨|최소 입장|입장 레벨)$/.test(label)?'레벨':''
+ if(!kind||kind!==entry.kind)return null
+ const number=String(answer).replace(/레벨$/,'')
+ if(!/^(?:[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})$/.test(number))return null
+ const need=Number(number.replace(',','')),delta=entry.value-need
+ const fmt=n=>n.toLocaleString('ko-KR')
+ const more=kind==='레벨'?fmt(-delta)+'레벨':'명성 '+fmt(-delta)
+ return {ok:delta>=0,comparison:kind+'　'+fmt(entry.value)+' / 최소 '+fmt(need),
+  verdict:delta<0?more+' 부족':kind+' 충족'+(delta>0?' (+'+fmt(delta)+')':'')}
+}
 function materialPlan(rows,ctx){
  if(!ctx?.material||!Number.isSafeInteger(ctx.owned))return null
  const key=s=>s.normalize('NFC').replace(/\s/g,'').toLowerCase()
@@ -207,6 +219,15 @@ function showFacts(c){
    const list=g.skillOwner&&label==='기술 1'
    $('title').textContent=list?g.skillOwner+'　·　고유 기술 '+metrics.length+'개':(g.skillOwner||c.subject)+'　·　'+prefix+answer
    $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
+   const entry=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.entry:null
+   const admission=admissionSummary(label,answer,entry)
+   if(admission){
+    $('tag').innerHTML=I('layers')+admission.comparison
+    $('title').textContent=c.subject+'　·　'+admission.verdict
+    const level=metrics.find(([key])=>key==='입장 레벨')?.[1]
+    const note=admission.ok?(level?'레벨 '+level+'도 필요':'다른 입장 조건 확인'):'최소 수치 기준'
+    $('desc').textContent=[g.condition||g.caption,note].filter(Boolean).join('　·　')
+   }
    if(g.points&&g.points<=20){
     const meter=document.createElement('span')
     meter.style.cssText='color:#74efd2;letter-spacing:.3em;margin-left:1em'
@@ -249,6 +270,11 @@ function showFacts(c){
      const width=100*values[i]/max+'%'
      row.style.backgroundImage='linear-gradient(90deg,#56ebc82e '+width+',transparent '+width+')'
     })
+   }
+   if(admission&&entry.weekly){
+    for(const row of el.querySelectorAll('.fieldList>div')){
+     if(row.firstElementChild?.textContent==='주간 제한')row.classList.add('weeklyLimit')
+    }
    }
    if(g.entrance)el.querySelector('.fieldGuide').classList.add('entrance')
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})

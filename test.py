@@ -155,3 +155,25 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!queryContext&&$('title').textContent==='마법사'")
   assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  assert E("entryCheck('내 레벨이 85인데 하드 안개 성 갈 수 있어?').query==='안개 성 하드 입장 레벨'")
+  assert E("entryCheck('지금 팔십오렙인데 안개 성 입장 돼?').value===85")
+  assert E("!entryCheck('내 번호 12345인데 안개 성 입장 가능해?')")
+  assert E("!entryCheck('명성 12345인데 안개 성 하드 입장 가능해?')")
+  assert E("!admissionSummary('최소 레벨','85',{kind:'명성',value:90})")
+  assert E("!admissionSummary('입장 명성','12,345 → -',{kind:'명성',value:90})")
+  assert E("admissionSummary('최소 입장','90레벨',{kind:'레벨',value:85}).verdict==='5레벨 부족'")
+  E("identify('연습장');heard('지금 명성 12,345인데 안개 성 입장 가능해? 주에 몇 번 가?',true)")
+  assert E("!ai[1].includes('345')")
+  E("inferred(ai[0],'성')")
+  assert E("args[2]==='안개 성 입장 명성'&&queryContext.entry.value===12345")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['안개 성','입장']],facts:{guide:{category:'입장 조건',metrics:[['입장 명성','12,000'],['입장 레벨','80'],['주간 제한','입장 2회']]}}})""")
+  assert E("$('title').textContent.includes('명성 충족 (+345)')&&document.querySelector('.weeklyLimit')&&$('desc').textContent.includes('80')")
+  assert E("!JSON.stringify(cache).includes('12345')")
+  E("heard('명성 11900인데 안개 성 입장 가능해?',true);inferred(ai[0],'안개 성')")
+  assert E("$('title').textContent.includes('명성 100 부족')&&!document.querySelector('.weeklyLimit')")
+  E("lookup(current.q)")
+  assert E("!queryContext&&!$('title').textContent.includes('부족')")
+  assert not errors,errors
