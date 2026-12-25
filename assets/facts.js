@@ -1,6 +1,6 @@
 function unitCapacity(rows,stock){
- if(!Array.isArray(stock)||stock.length!==2||!stock.every(n=>Number.isSafeInteger(n)&&n>=0))return null
- const keys=['광물','가스']
+ if(!Array.isArray(stock)||![2,3].includes(stock.length)||!stock.every(n=>Number.isSafeInteger(n)&&n>=0))return null
+ const keys=['광물','가스','인구수'].slice(0,stock.length)
  const prices=keys.map(k=>rows.filter(r=>r[0]===k))
  if(prices.some(list=>list.length!==1||!/^\d{1,5}$/.test(list[0][1])))return null
  const costs=prices.map(list=>Number(list[0][1]))
@@ -436,7 +436,8 @@ function showFacts(c){
   }
   if(g.production){
    $('tag').innerHTML=I('layers')+'생산 비용'
-   const cap=unitCapacity(g.production,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.resources:null)
+   const stock=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.resources:null
+   const cap=unitCapacity(g.production,stock)
    const count=cap?.count??(Number(c.q?.match(/ ([1-9]\d{0,2})기 생산 비용$/)?.[1])||1)
    $('title').textContent=c.subject+'　·　'+count+'기'
    $('desc').textContent=count>1?(g.note.includes('원작')?g.note:'유닛 생산 합계 · 건물 비용 제외'):g.note
@@ -445,9 +446,13 @@ function showFacts(c){
    const totals=costs.map(([k,v])=>[k,(count*Number(v)).toLocaleString('ko-KR')])
    const details=g.production.filter(row=>!costs.includes(row)).map(([k,v])=>[k.startsWith('생산 시간')?'1기 '+k:k,v])
    if(cap){
-    $('tag').innerHTML=I('layers')+'보유 자원 기준 · 건물 및 인구 제한 제외'
+    $('tag').innerHTML=I('layers')+(stock.length===3?'자원과 남은 인구수 기준 · 생산 건물 제외':'보유 자원 기준 · 건물 및 인구 제한 제외')
     $('title').textContent=c.subject+'　최대 '+count+'기　·　한 기 더 뽑으려면 '+cap.need+' 부족'
     $('desc').textContent='생산 후 남는 자원　'+cap.remain+(g.note.includes('원작')?'　·　원작 기준':'')
+   }
+   if(stock&&!cap){
+    $('title').textContent=c.subject+'　·　1기 생산 비용'
+    $('desc').textContent='필요 자원 정보가 불완전해 최대 생산량을 계산할 수 없어요'
    }
    if(cap||count>1)details.unshift(['1기 기준',costs.map(([k,v])=>k+' '+v).join('　')])
    el.innerHTML='<section class="unitCost"><div class="resources">'+totals.map(metric).join('')+'</div><div class="unitDetails">'+picture(g.unitIcon)+'<div class="fieldList">'+details.map(metric).join('')+'</div></div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'

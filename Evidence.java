@@ -1336,7 +1336,13 @@ final class Evidence {
  void productionGuide(Document d,String game,String topic,Map<String,String> glossary)throws JSONException{
   String base=norm(game),key=norm(topic);
   String title=norm(d.title().split(" [-|] ")[0]);
-  String roster="",image="";
+  // Some articles only list themselves in campaign rosters. Require an exact
+  // unit (edition) title before using a standalone performance section.
+  String pageName=d.title().split(" [-|] ")[0].trim();
+  int qualifier=pageName.lastIndexOf('(');
+  boolean qualified=qualifier>0&&pageName.endsWith(")")&&norm(pageName.substring(0,qualifier)).equals(key)
+    &&norm(pageName.substring(qualifier+1,pageName.length()-1)).equals(base);
+  String roster=qualified?base:"",image="";
   // Bind the current page to a unit list and an edition, even on pages with a longer title.
   for(Element self:d.select("table a.wiki-self-link[title]")){
    if(!norm(self.attr("title")).equals(title))continue;

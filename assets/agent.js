@@ -192,8 +192,15 @@ function pullBalance(q){
  return used<=999&&balance<=9999999?{used,currency:m[2],balance}:null
 }
 function unitBalance(q){
- const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|있으면|있는데|으로) +([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)/)
- return m&&safe(m[3])?{query:m[3]+' 생산 비용',resources:[Number(m[1]),Number(m[2])]}:null
+ const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|인데|있으면|있는데|으로|에|,) +(?:(?:남은 *)?(?:인구수?|보급품)(?:가|는)? *(\d{1,3}|[일이삼사오육칠팔구십백]{1,5}) *(?:밖에 *)?(?:남았으면|남았는데|남으면|남아|남았을 *때|이면) +)?([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)/)
+ if(!m||!safe(m[4])||/^(인구|보급품)/.test(m[4]))return null
+ const resources=[Number(m[1]),Number(m[2])]
+ if(m[3]){
+  const free=spokenAmount(m[3])
+  if(!Number.isInteger(free)||free<0||free>999)return null
+  resources.push(free)
+ }
+ return {query:m[4]+' 생산 비용',resources}
 }
 function bossHits(q){
  if(!/몇 *대/.test(q))return null

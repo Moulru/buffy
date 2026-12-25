@@ -288,6 +288,15 @@ if __name__=='__main__':
   assert E("!JSON.stringify(cache).includes('1234,155')")
   assert E("unitCapacity([['광물','100'],['가스','0']],[50,0]).count===0")
   assert E("!unitCapacity([['광물','100']],[300,0])&&!unitCapacity([['광물','0'],['가스','0']],[0,0])")
+  E("heard('광물 1234에 가스 155인데 인구수 오 남았으면 정찰선 몇 기까지 뽑아?',true)")
+  assert E("!ai[1].includes('인구수')&&!ai[1].includes('1234')")
+  E("inferred(ai[0],'정찰선')")
+  assert E("queryContext.resources.join()==='1234,155,5'&&$('title').textContent.includes('최대 2기')")
+  assert E("$('title').textContent.includes('인구수 1 부족')&&$('desc').textContent.includes('인구수 1')")
+  assert E("!unitCapacity([['광물','50'],['가스','25']],[300,50,3])")
+  assert E("unitCapacity([['광물','50'],['가스','25'],['인구수','2']],[300,50,0]).count===0")
+  assert E("!unitBalance('광물 200에 가스 80인데 인구수 20 정찰선 몇 기 뽑아?')")
+  assert E("!JSON.stringify(cache).includes('1234,155,5')")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate

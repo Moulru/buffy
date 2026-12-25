@@ -22,6 +22,13 @@ class Extraction59 {
   alias=new Evidence();
   alias.productionGuide(Jsoup.parse(page),"연습 2","전투기");
   if(alias.guide!=null)throw new AssertionError();
+  String sheet="<title>정찰선(연습 2) - 도감</title>"+Extraction21.section("캠페인",200)+Extraction21.section("성능",140);
+  Evidence scoped=new Evidence();
+  scoped.productionGuide(Jsoup.parse(sheet),"연습 2","정찰선");
+  if(scoped.guide==null||!scoped.guide.toString().contains("140"))throw new AssertionError();
+  Evidence wrong=new Evidence();
+  wrong.productionGuide(Jsoup.parse(sheet),"연습","정찰선");
+  if(wrong.guide!=null)throw new AssertionError();
   JSONObject g=read("연습 2","정찰선","가스");
   if(g==null||!g.getString("unitIcon").endsWith("/ship.png")||!g.toString().contains("130")
     ||read("연습 2","탐사선","가스")==null||read("연습","정찰선","가스")!=null

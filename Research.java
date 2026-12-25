@@ -428,20 +428,30 @@ class Research {
  static Page koreanGuide(String game,String q,String topic)throws Exception{
   Document results=koreanResults(game+" "+topic);
   if(Evidence.production(q)){
-   String base=norm(game).replaceFirst("리마스터$","");
-   for(int pass=0;pass<2;pass++){
+   String base=norm(game).replaceFirst("리마스터$",""),key=norm(topic);
+   Set<String> visited=new HashSet<>();
+   for(int pass=0;pass<2&&!Thread.currentThread().isInterrupted();pass++){
     if(pass==1)results=koreanResults(game+" "+topic+" 나무위키");
+    Map<String,Integer> candidates=new LinkedHashMap<>();
     for(Element link:results.select("a[href^=https]")){
-     String url=link.absUrl("href"),name=norm(link.text());
-     if(!Web.safe(url)||!Web.host(url).contains("wiki")||url.contains("#")||name.length()>55)continue;
-     if(!name.startsWith(norm(topic))&&!name.contains(base))continue;
+     String url=link.absUrl("href").split("#",2)[0],name=norm(link.text());
+     if(!Web.safe(url)||!Web.host(url).contains("wiki")||visited.contains(url)||name.length()>55)continue;
+     if(!name.startsWith(key)&&!name.contains(base))continue;
+     int rank=name.startsWith(key)?(name.contains(base)?0:1):2;
+     candidates.put(url,Math.min(rank,candidates.getOrDefault(url,rank)));
+    }
+    List<String> ordered=new ArrayList<>(candidates.keySet());
+    ordered.sort(Comparator.comparingInt(candidates::get));
+    int tries=0;
+    for(String url:ordered){
+     if(tries++>=2||visited.size()>=3||Thread.currentThread().isInterrupted())break;
+     visited.add(url);
      try{
       Document unit=Web.doc(url);
-      if(!Web.host(url).equals(Web.host(unit.location())))break;
+      if(!Web.host(url).equals(Web.host(unit.location())))continue;
       Page result=article(unit,game,topic,q,false);
       if(result.facts.guide!=null)return result;
      }catch(java.io.IOException ignored){}
-     break;
     }
    }
    return null;
