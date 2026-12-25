@@ -106,9 +106,18 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'등급별 기본 확률'
    $('title').textContent=c.subject+'　·　'+rank+' '+rate
    $('desc').textContent='1회 기준　·　해당 등급 전체의 획득 확률'
+   const forecast=g.forecast
+   let summary=''
+   if(forecast){
+    const pct=n=>forecast.certain||parseFloat(rate)===0?(n?'100%':'0%'):n>=99.995?'>99.99%':n<0.005?'<0.01%':n.toFixed(2)+'%'
+    $('tag').innerHTML=I('layers')+esc(c.subject)+'　·　누적 확률 추정'
+    $('title').textContent=forecast.draws+'회 중 '+rank+' 1회 이상　'+pct(100-forecast.miss)
+    $('desc').textContent='누적 0회부터　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+'　·　등급 전체 기준'
+    summary='<div class="drawSplit"><b>1회 이상 '+esc(pct(100-forecast.miss))+'</b><span>미획득 '+esc(pct(forecast.miss))+'</span><i style="--hit:'+(100-forecast.miss)+'%"></i></div>'
+   }
    const bars=g.distribution.map(([key,val])=>'<div><b>'+esc(key)+'</b><span><i style="width:'+parseFloat(val)+'%"></i></span><strong>'+esc(val)+'</strong></div>').join('')
    const rules=g.rules.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
-   el.innerHTML='<section class="fieldGuide odds"><div class="rateBars">'+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+   el.innerHTML=summary+'<section class="fieldGuide odds"><div class="rateBars">'+(forecast?'<small>1회 기준 · 등급별 확률</small>':'')+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
    return true
   }
   if(g.gearInfo||g.metrics){

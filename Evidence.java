@@ -1514,6 +1514,19 @@ final class Evidence {
    return;
   }
  }
+ // Stop at the first hit. Only the all-miss path matters, even when the rate rises.
+ static JSONObject drawForecast(int draws,double base,int after,double step)throws JSONException{
+  if(draws<1||draws>999||!(base>=0&&base<=100)||after<0||!(step>=0&&step<=100))return null;
+  double miss=1;
+  boolean guaranteed=false;
+  for(int i=1;i<=draws;i++){
+   double chance=base+Math.max(0,i-after)*step;
+   if(chance>=100){guaranteed=true;miss=0;break;}
+   miss*=1-chance/100;
+  }
+  return new JSONObject().put("draws",draws).put("miss",miss*100).put("certain",guaranteed)
+    .put("increasing",step>0&&draws>after);
+ }
  static boolean draw(String q){return q.endsWith(" 등급 확률");}
  static String rankOf(String q){
   String[] words=q.split(" ");
@@ -1538,6 +1551,7 @@ final class Evidence {
    Element header=table.selectFirst("tr");if(header==null)continue;
    Map<String,String> rates=new LinkedHashMap<>();
    JSONArray notes=new JSONArray();
+   int after=0;double step=0;
    if(scoped&&norm(header.text()).matches("(레어도|희귀도|등급)(출현|획득|등장)?확률")){
     for(Element row:table.select("tr")){
      if(row==header||row.childrenSize()!=2)continue;
@@ -1551,6 +1565,9 @@ final class Evidence {
     String grade=Pattern.quote(target);
     Matcher bonus=Pattern.compile("기본 "+grade+" 확률은 "+Pattern.quote(rates.get(target))+".{0,12}? ([0-9]{1,3})번째에도 "+grade+"이 나오지 않을 경우 1회마다 "+grade+" 등장확률이 ([0-9.]+)%p씩 증가").matcher(body);
     if(bonus.find()){
+     if(!bonus.group(2).matches("[0-9]{1,3}(?:[.][0-9]{1,6})?"))return;
+     after=Integer.parseInt(bonus.group(1));step=Double.parseDouble(bonus.group(2));
+     if(after==0||step<=0||step>100)return;
      notes.put(pair("확률 상승",bonus.group(1)+"회 미획득 후 매회 +"+bonus.group(2)+"%p"));
      String near=body.substring(bonus.end(),Math.min(body.length(),bonus.end()+230));
      Matcher guarantee=Pattern.compile("([0-9]{1,3})회차에 도달하면 100%").matcher(near);
@@ -1581,6 +1598,11 @@ final class Evidence {
    JSONArray chart=new JSONArray().put(pair(target,rates.get(target)));
    for(Map.Entry<String,String> r:rates.entrySet())if(!r.getKey().equals(target))chart.put(pair(r.getKey(),r.getValue()));
    guide=new JSONObject().put("distribution",chart).put("rules",notes);
+   Matcher count=Pattern.compile(Pattern.quote(pool)+" ([1-9][0-9]{0,2})회 "+Pattern.quote(target)+" 등급 확률").matcher(q);
+   if(count.matches()){
+    double base=Double.parseDouble(rates.get(target).replace("%",""));
+    guide.put("forecast",drawForecast(Integer.parseInt(count.group(1)),base,after,step));
+   }
    return;
   }
  }

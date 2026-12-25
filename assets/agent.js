@@ -378,12 +378,13 @@ function turn(q,spoken){
    submit(subject+' 입장 레벨','guide',subject)
   })
  }
- const odds=q.trim().match(/^([가-힣A-Za-z0-9 ]{2,22}?) +([1-9] *성|[a-z]{1,5}) *(?:기본 *)?확률(?:이|은|좀|[ ?]|$)/i)
+ const many=q.trim().match(/^([가-힣A-Za-z0-9 ]{2,22}?) +(?:처음 *|첫 *)?([1-9]\d{0,2}) *(?:뽑|연차|회)(?:에|에서| 안에| 동안)? +([1-9] *성|[a-z]{1,5})(?:이|가|을|를)? *(?:하나라도|한 *번이라도|한 *명이라도|최소 *한 *번|한 *개 *이상) *(?:나올|뜨는|뜰|뽑을|얻을|획득할)? *확률/i)
+ const odds=many||q.trim().match(/^([가-힣A-Za-z0-9 ]{2,22}?) +([1-9] *성|[a-z]{1,5}) *(?:기본 *)?확률(?:이|은|좀|[ ?]|$)/i)
  if(title&&spoken&&!follow&&odds&&safe(odds[1])){
-  return think(promptFor('Copy only the recruitment banner name from the Korean question. Keep its original wording. Omit the rarity and probability. No explanation.',q),16,raw=>{
+  return think(promptFor('Copy only the recruitment banner name from the Korean question. Keep its original wording. Omit the rarity and probability. No explanation.',many?many[1]:q),16,raw=>{
    const phrase=odds[1].trim(),name=raw.trim()
    const pool=safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
-   submit(pool+' '+odds[2].replace(' ','').toUpperCase()+' 등급 확률','guide',pool)
+   submit(pool+(many?' '+many[2]+'회':'')+' '+(many?many[3]:odds[2]).replace(' ','').toUpperCase()+' 등급 확률','guide',pool)
   })
  }
  const ammo=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:무슨|어떤|뭔) *탄(?:약|환)?|탄약 *종류|사용 *탄약)(?= |[?]|$|써|들어|이|은)/)
