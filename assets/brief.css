@@ -277,3 +277,5 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .shopInfo .shopPlan.short b{color:#ffd39a}
 .shopInfo .shopPlan.enough{background:#153835}
 .shopInfo .shopPlan~div,.shopInfo .fieldList .shopPlan{padding-block:.85vh}
+.supplies .guideData .materialUncertain{background:#362d23;box-shadow:inset 4px 0 #ffca82}
+.supplies .materialUncertain b{color:#ffca82}

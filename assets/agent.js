@@ -22,6 +22,21 @@ function shopBalance(q){
  if(attack&&cool)return null
  return {gold,keep,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
+function growthInventory(text){
+ const entries=text.trim().split(/개 *(?:이?랑|하고|와|과|,|그리고) */)
+ if(entries.length>3)return null
+ const items=[]
+ for(const entry of entries){
+  const m=entry.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개?$/)
+  if(!m||/\d *개/.test(m[1]))return null
+  const owned=spokenAmount(m[2])
+  if(!Number.isInteger(owned))return null
+  items.push({material:m[1].trim(),owned})
+ }
+ if(items.length===1)return items[0]
+ const names=new Set(items.map(x=>x.material.replace(/\s/g,'').toLowerCase()))
+ return names.size===items.length?{items}:null
+}
 function catchQuestion(q){
  const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월(?:에)? *|(봄|여름|가을|겨울)(?:에|인데)? *(?:(비|눈) *(?:가|이)? *(?:오는데|올 때|오는 날) *)?)?(?:(오전|오후|밤|새벽) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?)? *(?:에도|에|엔|이면|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
  if(!m||!m[2]&&!m[6])return null
@@ -372,14 +387,16 @@ function turn(q,spoken,wallet=null){
    submit(item+(socketOrder?' 룬 순서':' 진화 조합'),'guide',item)
   })
  }
- const stock=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:풀|최종|전체|끝까지) *(승급|돌파)(?:까지|에)? *(?:재료 *(?:중에|중)? *)?([가-힣A-Za-z0-9 '-]{2,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개 *(?:있는데|모았는데|있어|있으면)[, ]+(?:몇 *개|얼마나) *(?:더|부족|필요)/)
+ const stock=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:풀|최종|전체|끝까지) *(승급|돌파)(?:까지|에)? *(?:재료 *(?:중에|중)? *)?([가-힣A-Za-z0-9 ',\-]{2,110}?개) *(?:있는데|모았는데|있어|있으면)[, ]+(?:각각 *|각 *|둘 *다 *)?(?:몇 *개|얼마나) *(?:더|부족|필요)/)
+ const inventory=stock?growthInventory(stock[3]):null
+ if(stock&&!inventory)return nextTurn()
  const growth=stock||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:(?:끝까지|전부|다|최대로) *(?:키우려면|키울 때)? *)?(승급|돌파)(?:하려면|하는데|할 때)? *(?:재료|소재) *(?:가|를)? *(?:얼마|몇|전부|총)/)
  if(title&&growth&&!follow&&safe(growth[1])){
   const phrase=growth[1].trim()
   return think(promptFor('Copy the character name exactly, omitting only a trailing object particle.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' 전체 '+growth[2]+' 재료','guide',target,null,null,stock?{material:stock[3].trim(),owned:spokenAmount(stock[4])}:null)
+   submit(target+' 전체 '+growth[2]+' 재료','guide',target,null,null,inventory)
   })
  }
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)

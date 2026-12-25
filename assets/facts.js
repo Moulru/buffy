@@ -44,7 +44,7 @@ function materialPlan(rows,ctx){
  const matches=rows.filter(([name])=>key(name)===key(ctx.material))
  if(matches.length!==1){
   const tail=ctx.material.trim().split(/\s+/).pop()
-  const similar=rows.filter(([name])=>tail.length>=3&&name.endsWith(' '+tail))
+  const similar=rows.filter(([name])=>tail.length>=2&&name.endsWith(' '+tail))
   return {missing:true,name:similar.length===1?similar[0][0]:null}
  }
  const [name,value]=matches[0],total=Number(String(value).replaceAll(',',''))
@@ -590,15 +590,34 @@ function showFacts(c){
     }
     else $('desc').textContent=pair.join(' · ')+' 비교 불가　|　전체 약점 기준'
    }
-   const plan=weak?null:materialPlan(data,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
+   const stock=!weak&&typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const plan=materialPlan(data,stock)
+   const highlights=new Map()
+   if(stock?.items){
+    const plans=stock.items.map(item=>materialPlan(data,item))
+    for(const item of plans){
+     if(!item?.name||plans.filter(p=>p?.name===item.name).length!==1)continue
+     highlights.set(item.name,item)
+    }
+    const missing=plans.filter(p=>!p||p.missing).length
+    $('tag').innerHTML=I('layers')+label+'　·　'+(missing?'이름 불일치 '+missing+'종 계산 보류':'보유량 반영')
+    const summary=plans.map((p,i)=>p?.missing?'유사 후보 '+(p.name||'없음'):p.name+' '+(p.left?p.left+'개 부족':'충족')).join('　·　')
+    $('title').textContent=c.subject+'　·　'+(summary.length<=38?summary:'재료 '+plans.length+'종 비교')
+   }
    if(plan){
     $('title').textContent=c.subject+'　·　'+(plan.missing?(plan.name?'유사 재료 · '+plan.name:'재료명 불일치 · 계산 보류'):plan.name+(plan.left?' '+plan.left+'개 부족':' 수량 충족'))
     if(plan.missing&&plan.name)$('tag').innerHTML=I('layers')+'재료명 불일치 · 계산 보류'
     if(!plan.missing)$('tag').innerHTML=I('layers')+label+'　·　보유 '+plan.owned+' / 필요 '+plan.total
    }
+   function datum([key,value]){
+    const item=highlights.get(key)
+    const state=weak&&g.best.includes(key)?'top':item?.missing?'materialUncertain':item||plan?.name===key?'materialFocus':''
+    const amount=item&&!item.missing?item.owned+' / '+value+' · '+(item.left?item.left+' 부족':'충족'):item?'후보 · '+value:value
+    return '<div class="'+state+'"><span>'+esc(key)+'</span><b>'+esc(String(amount))+'</b></div>'
+   }
    const feature=g.multiplier?'<div class="bestStat">공격 타입별 피해 배율</div>':weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
    el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+picture(g.image)+'<div>'+feature+
-    '<div class="guideData" style="--cols:'+data.length+'">'+data.map(([key,value])=>'<div class="'+(weak&&g.best.includes(key)?'top':plan?.name===key?'materialFocus':'')+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')+'</div>'+
+    '<div class="guideData" style="--cols:'+data.length+'">'+data.map(datum).join('')+'</div>'+
     '<small>출처　'+esc(c.label)+(weak?(g.multiplier?'　·　타입별 피해 배율':'　·　원문 별점 기준'):'　·　'+esc(label)+' 기준')+'</small></div></section>'
    const img=el.querySelector('img')
    if(img)img.onerror=()=>img.remove()
