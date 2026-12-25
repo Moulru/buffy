@@ -257,3 +257,5 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .pullProgress i{background:var(--mint)}
 .pullProgress i+i{background:#82bafa}
 .pullProgress span{color:#a4cfff}
+.magazine .fieldList strong{min-width:9em;text-align:right;white-space:nowrap}
+.magazine .chosen strong{color:var(--mint)}

@@ -214,6 +214,7 @@ final class Followup {
  static JSONObject storeArt(Document d,String game)throws JSONException{
   String url=d.location();
   if(!url.startsWith("https://play.google.com/store/apps/details?")||!Web.safe(url)
+    ||(url.toLowerCase(java.util.Locale.ROOT).contains("mobile")&&!norm(game).matches(".*(모바일|mobile).*"))
     ||!norm(d.select("h1").text()).equals(norm(game))
     ||!norm(d.title().split(" [-–] ")[0]).equals(norm(game)))return null;
   for(Element image:d.select("img[alt][src]")){
@@ -245,24 +246,24 @@ final class Followup {
     break;
    }
    if(result==null&&!Thread.currentThread().isInterrupted()){
-    for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
-     String url=Research.destination(a);
-     if(!url.startsWith("https://play.google.com/store/apps/details?")||!Web.safe(url)||
-        !norm(a.text().split(" [-–] ")[0]).equals(norm(game)))continue;
-     try{result=storeArt(Web.doc(url),game);}catch(Exception ignored){}
-     break;
-    }
-   }
-   if(result==null&&!Thread.currentThread().isInterrupted()){
     Element home=homeHit(hits,game);
     if(home==null)home=localizedHome(hits,game,p.coverKeywords);
-    if(home!=null){
+    if(home!=null)try{
      String url=Research.destination(home);
      Document site=Web.doc(url);
      String title=home.text().split(" [-|–] ")[0];
      if(norm(site.select("meta[property=og:title]").attr("content").split(" [-|–] ")[0]).equals(norm(title)))
       result=artwork(site,title,Web.host(url));
      if(result!=null)result.put("game",game);
+    }catch(Exception ignored){}
+   }
+   if(result==null&&!Thread.currentThread().isInterrupted()){
+    for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+     String url=Research.destination(a);
+     if(!url.startsWith("https://play.google.com/store/apps/details?")||!Web.safe(url)||
+        !norm(a.text().split(" [-–] ")[0]).equals(norm(game)))continue;
+     try{result=storeArt(Web.doc(url),game);}catch(Exception ignored){}
+     break;
     }
    }
   }catch(Exception ignored){}

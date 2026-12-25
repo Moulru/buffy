@@ -173,7 +173,7 @@ function showFacts(c){
    const calendar=g.schedule?'<section class="harvest"><strong>파종일별 수확 횟수</strong>'+g.schedule.map(([date,count])=>'<div><span>'+esc(date)+'</span><b>'+esc(count)+'</b></div>').join('')+'</section>':''
    if(g.paired)$('title').textContent=c.subject+'　·　'+answer+'  /  '+metrics[1][1]
    if(g.cardPair)$('title').textContent=c.subject+'　·　'+label.split(' ')[0]+' '+answer+' / 피해 '+metrics[1][1]
-   const target=typeof cardTarget!=='undefined'&&cardTarget?.request===seq?cardTarget:null
+   const target=typeof combatContext!=='undefined'&&combatContext?.request===seq?combatContext:null
    const hit=directHit(g,target)
    if(hit){
     const {damage,left}=hit
@@ -252,7 +252,15 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'장탄수 비교'
    $('title').textContent=c.subject+'　·　'+g.tiers[g.selected]+' 탄창 '+n+'발'
    $('desc').textContent='기본 '+base+'발 대비 +'+(n-base)+'발'+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
-   const rows=g.capacity.map((v,i)=>'<div class="'+(i===g.selected?'chosen':'')+'"><span>'+esc(g.tiers[i])+'</span><i style="--fill:'+Math.round(v*100/Math.max(...g.capacity))+'%"></i><b>'+v+'발</b></div>').join('')
+   const rounds=typeof combatContext!=='undefined'&&combatContext?.request===seq?combatContext.rounds:null
+   const planning=Number.isInteger(rounds)&&rounds>=0&&g.capacity.every(v=>Number.isInteger(v)&&v>0)
+   if(planning){
+    const full=Math.floor(rounds/n),extra=rounds%n
+    $('tag').innerHTML=I('layers')+'예비탄 '+rounds+'발　·　장전된 탄 제외'
+    $('title').textContent=c.subject+'　·　'+full+'탄창'+(extra?' + '+extra+'발':'　·　잔여 0발')
+    $('desc').textContent=g.tiers[g.selected]+' 탄창 '+n+'발　·　한 탄창 더 채우려면 '+(n-extra)+'발 필요'+(g.ammo?'　·　'+g.ammo:'')+(g.season?'　·　시즌 '+g.season:'')
+   }
+   const rows=g.capacity.map((v,i)=>'<div class="'+(i===g.selected?'chosen':'')+'"><span>'+esc(g.tiers[i])+'</span><i style="--fill:'+Math.round(v*100/Math.max(...g.capacity))+'%"></i><b>'+v+'발</b>'+(planning?'<strong>'+Math.floor(rounds/v)+'탄창 + '+rounds%v+'발</strong>':'')+'</div>').join('')
    el.innerHTML='<section class="fieldGuide magazine">'+picture(g.image||'')+'<div class="fieldList">'+rows+'<small>'+esc([c.label,g.verifiedBy].filter(Boolean).join(' · '))+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true

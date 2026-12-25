@@ -8,6 +8,7 @@ class Extraction61 {
   String url="https://play.google.com/store/apps/details?id=org.example.game";
   if(Followup.storeArt(Jsoup.parse(html,url),"연습장")==null||
      Followup.storeArt(Jsoup.parse(html,url),"연습장 2")!=null||
+     Followup.storeArt(Jsoup.parse(html,url+".mobile"),"연습장")!=null||
      Followup.storeArt(Jsoup.parse(html.replace("스크린샷","아이콘"),url),"연습장")!=null||
      Followup.storeArt(Jsoup.parse(html,url.replace("play.google.com","example.org")),"연습장")!=null)
     throw new AssertionError();

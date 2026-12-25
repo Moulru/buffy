@@ -272,13 +272,16 @@ function turn(q,spoken,wallet=null){
    submit(target+' 약점 속성','boss',target)
   })
  }
- const attachment=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|흰)(?:색)? *탄창)(?:을|를)? *(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/)
- if(title&&attachment&&!follow&&safe(attachment[1])){
-  const phrase=attachment[1].trim(),tier=attachment[2].match(/^(보라|흰|파랑)/)?.[1]||'대용량'
+ const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)
+ const reserve=loadout?.[3].match(/^(?:으로|끼고|달고|끼면|쓰면|기준)? *예비 *탄(?:약)?(?:이|은)? *([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *발(?:이면|로|인데|가지고|남았는데)? *몇 *탄창/)
+ if(title&&loadout&&!follow&&safe(loadout[1])&&(reserve||/^(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/.test(loadout[3]))){
+  const phrase=loadout[1].trim(),tier=loadout[2].replace(/^파란/,'파랑').match(/^(보라|흰|파랑)/)?.[1]||'대용량'
+  const rounds=reserve?spokenAmount(reserve[1]):null
+  if(reserve&&!Number.isInteger(rounds))return nextTurn()
   return think(promptFor('Copy only the exact item name, preserving digits and punctuation.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' '+tier+' 탄창 장탄수','guide',target)
+   submit(target+' '+tier+' 탄창 장탄수','guide',target,null,null,reserve?{rounds}:null)
   })
  }
  const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)
