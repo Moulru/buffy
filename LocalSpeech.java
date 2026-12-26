@@ -9,7 +9,7 @@ final class LocalSpeech extends ModelFile {
  private static native void cancelDecode(long handle);
  private static native void freeEngine(long handle);
  private static native boolean voiced(long handle,short[] frame);
- private static native byte[] decode(long handle,short[] pcm,String terms,int threads);
+ private static native byte[] decode(long handle,short[] pcm,String terms,int threads,int minContext);
  volatile String hints="";
  private long retryAfter; // Accessed only by the serial session executor.
  private final ExecutorService sessions=Executors.newSingleThreadExecutor();
@@ -71,7 +71,7 @@ final class LocalSpeech extends ModelFile {
     post(id,"speechBusy('받아쓰는 중')");
     boolean[] repeated={false};
     String text=Utterance.recognize(clip.prompt(hints),terms->{
-     byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3);
+     byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3,clip.minContext(terms,heat));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
      repeated[0]|=Utterance.repeats(result);

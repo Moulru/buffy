@@ -702,11 +702,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)
  if(title&&spoken&&!follow&&frames){
   const phrase=frames[1]+' '+frames[2].trim()
-  return think(promptFor('Copy only the fighter and move names in Korean, preserving their order.',phrase),16,raw=>{
-   const name=raw.trim()
-   const subject=safe(name)&&name.includes(' ')&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
-   submit(subject+(/막히면|가드/.test(frames[3])?' 가드 프레임':' 발동 프레임'),'guide',subject)
-  })
+  const subject=phrase.replace(/^(?:혹시|그) (?=\S+ +\S)/,'')
+  return submit(subject+(/막히면|가드/.test(frames[3])?' 가드 프레임':' 발동 프레임'),'guide',subject)
  }
  const raid=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:(하드|노말|이지|익스트림|헬) *(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:갈|들어|입장)|입장 *레벨)|입장 *명성)/)
  if(title&&spoken&&!follow&&raid&&safe(raid[1])){

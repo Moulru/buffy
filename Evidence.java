@@ -2305,6 +2305,16 @@ final class Evidence {
   for(String n:names)if(Pattern.compile("(?i)(?<![가-힣a-z0-9])"+Pattern.quote(n)+"(?![가-힣a-z0-9])").matcher(title).find())return n;
   return "";
  }
+ // Require an explicit definition in the verified profile and a matching move in the frame table.
+ static String definedMove(Document bio,Document table,String shortName){
+  if(!shortName.matches("[가-힣]{2,8}"))return "";
+  Matcher m=Pattern.compile("(?<![가-힣])"+Pattern.quote(shortName)+"(?:이)?라고 하면 (?:이 )?([가-힣]{2,16})(?:을|를) 말한").matcher(bio.body().text());
+  if(!m.find())return "";
+  String key=m.group(1);
+  while(m.find())if(!m.group(1).equals(key))return "";
+  for(Element label:table.select("li p"))if(norm(label.text()).equals(key))return label.text();
+  return "";
+ }
  static String profileName(Document d,String game,String topic){
   String name=owner(topic),full=d.title().split(" [-|–] ")[0];
   if(!(full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||full.matches("[가-힣]{1,10} "+Pattern.quote(name)))||

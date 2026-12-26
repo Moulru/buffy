@@ -356,6 +356,11 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+g.startup+'F '+(margin>=0?'반격 가능':'반격 불가')
     $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　'+(margin===0?'여유 없음':Math.abs(margin)+'F '+(margin>0?'여유':'부족'))+'　·　사거리 내 즉시 반격 기준'
    }
+   if(g.expandedMove){
+    $('tag').innerHTML=I('layers')+esc(g.expandedMove)+'　·　명칭 대조 '+esc(g.definitionHost)
+    $('title').textContent=c.subject+'　·　기술표 '+g.headline
+    $('desc').innerHTML=keys+'커맨드 입력까지 걸리는 시간은 별도'
+   }
    const timing=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const delay=timing?.delay
    const other=delay?g.startup+delay:timing?.other

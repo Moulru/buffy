@@ -405,6 +405,8 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!document.querySelector('.bossHits')")
   assert not errors,errors
+  E("transcribed('샘 서서 강펀치 발동 몇 프레임이야?')")
+  assert E("args[2]==='샘 서서 강펀치 발동 프레임'")
   E("heard('샘 회전차기 막고 12프레임이랑 13프레임 중에 뭐가 확정이야?',true);inferred(ai[0],'샘 회전차기')")
   assert E("args[2]==='샘 회전차기 12F 반격 가드 프레임'&&queryContext.other===13")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],

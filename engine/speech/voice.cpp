@@ -41,7 +41,7 @@ JNI(jboolean,voiced)(JNIEnv *env, jclass, jlong ptr, jshortArray frame) {
     env->GetShortArrayRegion(frame, 0, 320, pcm);
     return WebRtcVad_Process(reinterpret_cast<Engine *>(ptr)->vad, 16000, pcm, 320) == 1;
 }
-JNI(jbyteArray,decode)(JNIEnv *env, jclass, jlong ptr, jshortArray audio, jstring words, jint threads) {
+JNI(jbyteArray,decode)(JNIEnv *env, jclass, jlong ptr, jshortArray audio, jstring words, jint threads, jint min_context) {
     auto *ctx = reinterpret_cast<Engine *>(ptr)->model;
     int n = env->GetArrayLength(audio);
     std::vector<float> pcm(n);
@@ -58,7 +58,7 @@ JNI(jbyteArray,decode)(JNIEnv *env, jclass, jlong ptr, jshortArray audio, jstrin
     p.temperature_inc = 0;
     p.n_threads = threads;
     // Reserve more acoustic context for longer questions.
-    p.audio_ctx = std::max(320, n/320 + 64);
+    p.audio_ctx = std::max<int>(min_context, n/320 + 64);
     p.max_tokens = 80;
     p.initial_prompt = env->GetStringUTFChars(words, nullptr);
     int rc = whisper_full(ctx, p, pcm.data(), n);

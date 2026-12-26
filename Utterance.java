@@ -13,6 +13,10 @@ final class Utterance {
   String prompt(String hints){
    return hints.isEmpty()&&pcm.length<=4*16000?DOMAIN:hints;
   }
+  // Keep the larger encoder window to a cold start with no title hint.
+  int minContext(String terms,int heat){
+   return heat==0&&pcm.length<=4*16000&&DOMAIN.equals(terms)?512:320;
+  }
   long age(long now){return Math.max(0,now-ended);}
  }
  // A short introduction and its follow-up can arrive while a prior decode runs.

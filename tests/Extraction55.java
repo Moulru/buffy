@@ -20,6 +20,11 @@ class Extraction55 {
   return e.guide;
  }
  public static void main(String[] args)throws Exception{
+  Document table=Jsoup.parse("<ul>"+move("섬광 차기","-4")+"</ul>");
+  String definition="섬차라고 하면 이 섬광차기를 말한다.";
+  check(Evidence.definedMove(Jsoup.parse(definition),table,"섬차").equals("섬광 차기"));
+  for(String bad:new String[]{"섬차와 섬광차기","큰"+definition,definition+" 섬차라고 하면 섬멸차기를 말한다.",definition.replace("섬광","다른")})
+   check(Evidence.definedMove(Jsoup.parse(bad),table,"섬차").isEmpty());
   String base=move("섬광","-12"),other=move("섬광(강화 상태)","-6");
   JSONObject g=read(base+other,12);
   check(g.getInt("startup")==g.getInt("window"));
