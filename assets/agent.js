@@ -201,6 +201,7 @@ function spokenCount(value){
  return index>0?index:spokenAmount(value)
 }
 function pullBalance(q){
+ q=q.replace(/^(이번 *)?픽 +업/,'$1픽업').replace(/(있어|있는데|남았는데)\. +(?=\d|[일이삼사오육칠팔구십백천만])/,'$1 ')
  const ticket=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:이?랑|하고|와|,|에) *(10 *연차?|십 *연차?|단챠|단차|1 *회|단일) *(?:티켓|뽑기권|모집권) *(\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,6}) *장 *(?:이면|있으면|있는데) *천장 *(?:돼|되나|가능해|가능할까|갈 수 있어|찍을 수 있어)[?! ]*$/)
  if(ticket){
   const used=spokenAmount(ticket[1]),balance=spokenAmount(ticket[3])
@@ -214,6 +215,11 @@ function pullBalance(q){
  if(!(used<=999&&balance<=9999999))return null
  const funds={used,currency:m[2],balance}
  if(/^(?:(?:몇 *뽑|몇 *번) *더 *(?:돼|가능해|할 수 있어)[? ]*)?천장까지 *(?:얼마나|얼마|몇 *개) *(?:모자라|남아|부족해|더 *필요해|필요해)[?! ]*$/.test(m[4]))return funds
+ const reserve=m[4].match(/^([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개 *(?:는|를|만)? *(?:남겨 *(?:두면|두고|놓으면|놓고)|남기면|남기고|빼고) *천 *장 *(?:돼|되나|가능 *해|가능 *할까|갈 수 있어|찍을 수 있어)[?! ]*$/)
+ if(reserve){
+  const keep=spokenAmount(reserve[1])
+  return keep<=9999999?{...funds,keep}:null
+ }
  const income=m[4].match(/^(?:앞으로 *)?([1-9]\d{0,2}|[일이삼사오육칠팔구십백]{1,5}) *일 *(?:동안 *)?(?:하루에?|매일) *([\d,]{1,7}|[일이삼사오육칠팔구십백천만]{1,12}) *개씩 *(?:모으면|받으면|얻으면) *천장 *(?:돼|되나|가능해|가능할까|찍을 수 있어)[?! ]*$/)
  if(!income)return null
  const days=spokenAmount(income[1]),daily=spokenAmount(income[2])
@@ -251,10 +257,11 @@ function resolve(s,spoken,wallet=null){
   q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
  const fight=!wallet&&bossHits(q)
  if(fight){q=fight.query;wallet={strike:fight.strike}}
- if(spoken&&!wallet){
+ if(!wallet){
   wallet=pullBalance(q)
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
-  else{
+  else if(/^(?:이번 *)?(?:픽 *업|한정).*(?:뽑|회|연차).*개.*(?:남겨|남기|빼고).*천 *장/.test(q))return toast('누적 횟수와 보유량, 남겨둘 수량을 확인해 주세요')
+  else if(spoken){
    const purchase=shopBalance(q)
    if(purchase){q=purchase.query;wallet={gold:purchase.gold,keep:purchase.keep,income:purchase.income}}
    else{
@@ -508,7 +515,7 @@ function turn(q,spoken,wallet=null){
   })
  }
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
- if(title&&spoken&&!follow&&budget&&safe(budget[1])){
+ if(title&&(spoken||wallet)&&!follow&&budget&&safe(budget[1])){
   const currency=budget[1]
   return think(promptFor('Copy just the currency name from this game question. Preserve original spelling.',wallet?currency:q),16,raw=>{
    const name=raw.trim()

@@ -20,7 +20,20 @@ function syncSpeech(){
  clearTimeout(hintTimer)
  if(!window.Device||!Device.speechMode)return
  if(!active)usingWhisper=precise()
- Device.speechMode(precise(),speechLabels().join(', ').slice(0,160))
+ const terms=new Set(speechLabels())
+ // In automatic mode bias only the decoder. Never replace text with a past title.
+ if(precise()&&names[game]===AUTO){
+  let added=0
+  for(const card of cache){
+   const title=names[card.g]
+   if(card.legacy||!card.rows?.length||!title||title===AUTO||terms.has(title)||
+      title.length>30||!safe(title)||Date.now()-card.time>7*86400000)continue
+   if([...terms,title].join(', ').length>160)continue
+   terms.add(title)
+   if(++added===2)break
+  }
+ }
+ Device.speechMode(precise(),[...terms].join(', ').slice(0,160))
 }
 function teachSpeech(name,subject){
  if(!window.Device||!Device.speechMode)return
@@ -43,7 +56,9 @@ function transcribed(text){
  const s=text.replace(/^([^.!?]{2,60})[.!?]+ +(?=[가-힣])/, (all,first)=>{
   const h=intro(first)
   return h&&!h.rest?first+' ':all
- }).replace(/[.?!。？！]+$/,'').replace(/[,，]+/g,' ').replace(/ +/g,' ').trim()
+ }).replace(/[.?!。？！]+$/,'').replace(/，/g,',')
+ .replace(/(^|[^0-9,])(\d{1,3}(?:,\d{3}){1,2})(?![0-9,])/g,(_,prefix,n)=>prefix+n.replaceAll(',',''))
+ .replace(/,+/g,' ').replace(/ +/g,' ').trim()
  if(s.length>120||/(.{4,})\1\1/.test(s.replace(/ /g,'')))return
  if(!s||/^[(\[].*[)\]]$/.test(s))return
  heard(s,true)
@@ -55,7 +70,7 @@ function speechSettings(offer=false){
  modal('한국어 음성 인식','<p>Whisper large-v3 turbo · 기기에서 발화가 끝난 뒤 받아써요. 긴 대화는 지연되거나 일부 빠질 수 있어요.</p>'+
  '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
  '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
- '<small>짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
+ '<small>자동 인식 시 최근 7일간 조회한 게임명 최대 2개를 기기에서 참고해요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
  '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
  (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
  '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+

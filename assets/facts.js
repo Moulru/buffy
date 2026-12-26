@@ -423,7 +423,13 @@ function showFacts(c){
    const funds=typeof pullFunds!=='undefined'&&pullFunds?.request===seq&&pullFunds.currency===g.currency?pullFunds:null
    if(funds){
     const income=funds.days?funds.days*funds.daily:0
-    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance+income,funds.count,funds.size)
+    const keep=funds.keep||0
+    if(keep>funds.balance){
+     $('title').textContent='남겨둘 금액이 보유량보다 커요'
+     el.textContent='보유 '+fmt(funds.balance)+'개　·　남겨둘 양 '+fmt(keep)+'개'
+     return true
+    }
+    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance-keep+income,funds.count,funds.size)
     $('tag').innerHTML=I('layers')+'픽업 천장　·　'+esc(g.currency)
     $('desc').textContent=g.scope+'　·　같은 모집 기준　·　무료·할인 제외'
     if(!plan){
@@ -465,8 +471,9 @@ function showFacts(c){
      el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　티켓 적용 및 최신 공지 미확인</small></div></section>'
      return true
     }
-    $('title').textContent='추가 '+fmt(available)+'뽑 가능　·　'+(delta<0?fmt(-delta)+'개 부족':delta?'천장 후 '+fmt(delta)+'개 남음':'천장 비용과 일치')
+    $('title').textContent='추가 '+fmt(available)+'뽑 가능　·　'+(delta<0?fmt(-delta)+'개 부족':keep?'천장 후 총 '+fmt(delta+keep)+'개 남음':delta?'천장 후 '+fmt(delta)+'개 남음':'천장 비용과 일치')
     const rows=[['보유량',fmt(funds.balance)+'개'],['1회 비용',fmt(g.unit)+'개'],['천장까지',fmt(remaining)+'회 · '+fmt(cost)+'개']]
+    if(keep)rows[0]=["사용 가능",fmt(funds.balance)+" − "+fmt(keep)+" (보관) = "+fmt(funds.balance-keep)+"개"]
     if(g.reset)rows.push(['초기화',g.reset])
     if(g.carry)rows.push(['이월',g.carry])
     const paid=Math.min(remaining,available)

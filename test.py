@@ -26,6 +26,12 @@ if __name__=='__main__':
   t.fill('#query','')
   E("document.activeElement.blur();voice('off')")
   assert E("!context&&!gameHint&&$('editSpeech').hidden")
+  E("""names.push('연습게임','테스트월드','옛게임','세번째게임')
+   cache=[3,1,1,2,4].map(g=>({g,time:Date.now()-(g===3?8:0)*86400000,rows:[['자료']],q:'개인내용'}))
+   syncSpeech()""")
+  assert E("context==='연습게임, 테스트월드'&&speechLabels().length===0")
+  E("cache=[];names.splice(1);syncSpeech()")
+  assert E("context===''")
   E("voice('on');transcribed('오늘은 가상세계 켰어. 그림자왕 약점이랑 어떤 속성이 잘 먹히는지 알려줘')")
   assert E('!window.ai')
   assert E("args.slice(1,4)")==['가상세계','그림자왕 약점 속성','그림자왕']
@@ -130,6 +136,17 @@ if __name__=='__main__':
   assert E("!pullFunds&&!$('title').textContent.includes('부족')")
   E("window.prev=args;heard('픽업 20뽑 했고 계좌 12345개 있는데 천장까지 얼마나 모자라?',true)")
   assert E("prev===args&&!routing")
+  assert not errors,errors
+  E("transcribed('픽 업 50 뽑 했고 보석 16,000 개 있어. 1,500개 남겨 두면 천장 돼?')")
+  assert E("routing&&!ai[1].includes('16000')&&!ai[1].includes('1500')")
+  E("inferred(ai[0],'보석')")
+  assert E("pullFunds.keep===1500&&pullFunds.balance===16000&&args[2]==='보석 천장 재화'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['보석','가격']],facts:{guide:{unit:300,pulls:100,currency:'보석',scope:'시험'}}})""")
+  assert E("$('title').textContent.includes('500개 부족')&&document.body.innerText.includes('14,500개')")
+  E("resolve('픽업 50뽑 했고 보석 16000개 있어 천 개 남기면 천장 돼?',false);inferred(ai[0],'보석')")
+  assert E("pullFunds.keep===1000&&args[2]==='보석 천장 재화'")
+  assert E("!pullBalance('픽업 40뽑 했고 보석 200개 있는데 1,00개 남기면 천장 돼?')")
   assert not errors,errors
   print('PASS')
   t,errors=open_app(p)
