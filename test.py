@@ -290,6 +290,10 @@ if __name__=='__main__':
   assert E("$('results').textContent.includes('12F 불가 / 13F 불가')&&$('results').textContent.includes('여유 없음')")
   E("heard('샘 회전차기 막고 12F랑 8F 중에 뭐가 딜캐 돼?',true);inferred(ai[0],'샘 회전차기')")
   assert E("$('title').textContent.includes('둘 다 가능')&&$('results').textContent.includes('8F 가능 · 4F 여유')")
+  E("heard('샘 회전차기 막고 12F 딜캐를 1F 늦게 눌러도 돼?',true);inferred(ai[0],'샘 회전차기')")
+  assert E("queryContext.delay===1&&$('title').textContent.includes('확정 불가')&&$('desc').textContent.includes('12F + 지연 1F = 13F')")
+  assert E("$('results').textContent.includes('즉시 입력 · 가능')&&$('results').textContent.includes('1F 지연 · 불가')&&$('results').textContent.includes('12F 불가 / 13F 불가')")
+  assert E("!JSON.stringify(cache).includes('늦게')")
   E("lookup(current.q)")
   assert E("!document.querySelector('.frameCompare')&&$('title').textContent.includes('12F 반격 가능')")
   assert not errors,errors

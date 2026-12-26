@@ -426,6 +426,41 @@ class Research {
   }
   return false;
  }
+ static Page framePage(Document page,String game,String topic,String q,Set<String> roster)throws JSONException{
+  Page frame=new Page(page.location());
+  frame.facts.frameGuide(page,game,topic,q,roster);
+  frame.facts.punishWindow(q);
+  frame.facts.stateGuards(page,topic);
+  if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
+  return frame;
+ }
+ static Page localFrameGuide(String game,String q,String topic)throws Exception{
+  String name=Evidence.owner(topic);
+  Document hits=koreanResults(game+" "+name+" 프레임표");
+  Map<String,String> tables=new LinkedHashMap<>();
+  String prefix=norm(game)+"프레임표";
+  for(Element a:hits.select("a[href^=https]")){
+   String[] parts=a.text().split(" - ",2);
+   if(parts.length!=2||!norm(parts[0]).equals(prefix)||!parts[1].matches("[a-zA-Z]{2,18}"))continue;
+   String url=a.absUrl("href");
+   if(Web.safe(url))tables.put(norm(parts[1]),url);
+  }
+  if(tables.isEmpty()||Thread.currentThread().isInterrupted())return null;
+  Document profiles=koreanResults(game+" "+name);
+  for(Element a:profiles.select("a[href^=https]")){
+   String url=a.absUrl("href"),label=a.text().split(" [-|–] ",2)[0];
+   if(!Web.safe(url)||!Web.host(url).contains("wiki")||!label.matches("[가-힣]{1,10} "+java.util.regex.Pattern.quote(name)))continue;
+   if(Thread.currentThread().isInterrupted())return null;
+   Document bio=Web.doc(url);
+   if(!Web.host(url).equals(Web.host(bio.location()))||!bio.title().split(" [-|–] ",2)[0].equals(label))return null;
+   String alias=Evidence.profileName(bio,game,topic),link=tables.get(norm(alias));
+   if(link==null||Thread.currentThread().isInterrupted())return null;
+   Document page=Web.doc(link);
+   if(!Web.host(link).equals(Web.host(page.location()))||!norm(page.title()).equals(prefix+norm(alias)))return null;
+   return framePage(page,game,topic,q,Collections.singleton(alias));
+  }
+  return null;
+ }
  static Page localDrawGuide(String game,String q,String topic)throws Exception{
   for(String term:new String[]{topic,"천장 계산기"}){
    if(Thread.currentThread().isInterrupted())return null;
@@ -981,12 +1016,7 @@ class Research {
        }
       }
      }
-     Page frame=new Page(page.location());
-     frame.facts.frameGuide(page,game,topic,q,roster);
-     frame.facts.punishWindow(q);
-     frame.facts.stateGuards(page,topic);
-     if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
-     return frame;
+     return framePage(page,game,topic,q,roster);
     });
    }else if((Evidence.sale(q)||Evidence.spawn(q)||Evidence.habitat(q))&&host.contains("wiki")&&norm(row[0].split(" [-|–] ")[0]).equals(norm(topic))){
     wikiPending=true;
@@ -1489,6 +1519,9 @@ class Research {
   Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
   boolean articleOnly=Evidence.focusedArticle(q)||Evidence.fullGrowth(q);
   if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
+  if(q.endsWith("F 반격 가드 프레임")&&Evidence.owner(topic).matches("[가-힣]+")&&
+     Evidence.normalAttack(Evidence.ability(topic)).equals(norm(Evidence.ability(topic))))
+   tasks.add(jobs.submit(()->localFrameGuide(game,q,topic)));
   if(Evidence.draw(q)&&game.matches(".*[가-힣].*"))tasks.add(jobs.submit(()->localDrawGuide(game,q,topic)));
   tasks.add(jobs.submit(()->web(game,q,topic)));
   if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){

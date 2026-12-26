@@ -560,12 +560,15 @@ function turn(q,spoken,wallet=null){
  }
  const punish=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(?:막고|막으면|가드 *후|가드하면) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:(?:이?랑|하고|와|과|또는|,|대) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:중(?:에|에서)? *)?(?:(?:뭐가|어느 *쪽이|어떤 *게|뭘로) *)?(?:딜캐|확정|반격|퍼니시|가능)|(?:으로 *)?(?:딜캐|확정 *반격|반격|퍼니시))/)
  if(title&&spoken&&!follow&&punish){
+  const tail=q.trim().slice(punish[0].length)
+  const late=tail.match(/^(?:을|를|이|가)? *(?:입력(?:을)? *)?([1-9]\d?) *(?:프레임|[fF]) *(?:정도 *)?(?:늦|지연|밀리)/)
+  if((!late||punish[4])&&/늦|지연|밀리/.test(tail))return nextTurn()
   const phrase=punish[1]+' '+punish[2].trim()
   return think(promptFor('Copy the two Korean game labels verbatim. Return only the input text.',phrase),20,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.includes(' ')&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
    const other=punish[4]&&punish[4]!==punish[3]?Number(punish[4]):null
-   submit(target+' '+punish[3]+'F 반격 가드 프레임','guide',target,null,null,other?{other}:null)
+   submit(target+' '+punish[3]+'F 반격 가드 프레임','guide',target,null,null,late?{delay:Number(late[1])}:other?{other}:null)
   })
  }
  const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)

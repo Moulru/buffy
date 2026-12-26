@@ -2115,7 +2115,7 @@ final class Evidence {
  }
  static String profileName(Document d,String game,String topic){
   String name=owner(topic),full=d.title().split(" [-|–] ")[0];
-  if(!full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||
+  if(!(full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||full.matches("[가-힣]{1,10} "+Pattern.quote(name)))||
     !norm(d.body().text()).contains(norm(game))||!norm(d.body().text()).contains(norm(ability(topic))))return "";
   for(Element cell:d.select("td,th")){
    String line=cell.text();

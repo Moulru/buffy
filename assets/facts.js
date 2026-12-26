@@ -278,7 +278,9 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+g.startup+'F '+(margin>=0?'반격 가능':'반격 불가')
     $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　'+(margin===0?'여유 없음':Math.abs(margin)+'F '+(margin>0?'여유':'부족'))+'　·　사거리 내 즉시 반격 기준'
    }
-   const other=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.other:null
+   const timing=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const delay=timing?.delay
+   const other=delay?g.startup+delay:timing?.other
    let comparison=''
    if(g.startup&&other){
     const speeds=[g.startup,other],valid=speeds.filter(n=>n<=g.window)
@@ -286,6 +288,14 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+(g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':'')+verdict
     $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　사거리 내 즉시 반격 기준'
     comparison='<div class="frameCompare">'+speeds.map(n=>'<b class="'+(n<=g.window?'plus':'minus')+'">'+esc(frameVerdict(n,g.window))+'</b>').join('')+'</div>'
+    if(delay){
+     const margin=g.window-other
+     const result=margin<0?(-margin)+'F 부족':margin?margin+'F 여유':'여유 없음'
+     const mode=g.frameRows.some(([k])=>k.endsWith('상태'))?'일반 ':''
+     $('title').textContent=c.subject+'　·　'+mode+(margin<0?'확정 불가':'반격 가능')+'　·　'+result
+     $('desc').innerHTML=keys+'상대 '+esc(g.headline)+'　·　발동 '+g.startup+'F + 지연 '+delay+'F = '+other+'F　·　사거리 내 기준'
+     comparison='<div class="frameCompare">'+speeds.map((n,i)=>'<b class="'+(n<=g.window?'plus':'minus')+'">'+(i?delay+'F 지연':'즉시 입력')+' · '+(n<=g.window?'가능':'불가')+'</b>').join('')+'</div>'
+    }
    }
    const rows=g.frameRows.map(([k,v])=>{
     const state=other&&k.endsWith('상태')&&v.match(/^([+-]?\d+)F/)

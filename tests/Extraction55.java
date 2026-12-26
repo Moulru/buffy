@@ -32,6 +32,10 @@ class Extraction55 {
   String bio="<title>샘 도</title><table><tr><td>샘 도 | Sam Doe</table>시험작 섬광";
   check(Evidence.profileName(Jsoup.parse(bio),"시험작","샘 섬광").equals("Sam"));
   check(Evidence.profileName(Jsoup.parse(bio),"시험작","샘 유성").isEmpty());
+  String reversed=bio.replace("샘 도","도 샘");
+  check(Evidence.profileName(Jsoup.parse(reversed),"시험작","샘 섬광").equals("Sam"));
+  check(Evidence.profileName(Jsoup.parse(reversed),"시험작","샘 유성").isEmpty());
+  check(Evidence.profileName(Jsoup.parse(reversed),"시험작 2","샘 섬광").isEmpty());
   System.out.println("PASS punish window, state differences and profile evidence");
  }
 }
