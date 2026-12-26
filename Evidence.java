@@ -551,15 +551,17 @@ final class Evidence {
   boolean source=false;
   if(attack){
    Matcher cost=Pattern.compile(name+" 가격 ([0-9,]+) 골드").matcher(desc);
-   Matcher primary=Pattern.compile(name+"의 능력치는 [+]([0-9]+) 공격력").matcher(d.body().text());
+   Matcher primary=Pattern.compile(name+"(?:의 능력치는| 제공 능력치:) [+]([0-9]+) 공격력").matcher(d.body().text());
    if(cost.find()&&primary.find()){
     String text=d.body().text();
     if(!norm(text).contains(norm(game+"에서 "+topic+" 아이템"))||!text.contains(topic+" 가격은 "+cost.group(1)+" 골드"))return;
     source=true;price=cost.group(1);stat=primary.group(1);
-    Matcher version=Pattern.compile("^([0-9]+[.][0-9]+) 패치").matcher(desc);
+    Matcher version=Pattern.compile("(?:^| )([0-9]+[.][0-9]+) 패치 "+name+" 가격").matcher(desc);
     if(version.find())patch=version.group(1);
     Matcher more=Pattern.compile(name+"의 능력치는 [+]"+stat+" 공격력, [+]([0-9]+%) 치명타 확률, [+]([0-9]+%) 치명타 피해량").matcher(text);
     if(more.find())rows.put(pair("치명타 확률","+"+more.group(1))).put(pair("치명타 피해량","+"+more.group(2)));
+    Matcher drain=Pattern.compile(Pattern.quote(primary.group())+", [+]([0-9]+%) 생명력 흡수").matcher(text);
+    if(drain.find())rows.put(pair("생명력 흡수","+"+drain.group(1)));
     Matcher recipe=Pattern.compile(name+" 가격은 "+Pattern.quote(price)+" 골드입니다: (.{2,45}?) [+] 조합 비용 ([0-9,]+) 골드").matcher(text);
     if(recipe.find())rows.put(pair("재료",recipe.group(1))).put(pair("조합 비용",recipe.group(2)+" 골드"));
    }else{
@@ -583,6 +585,8 @@ final class Evidence {
      Element img=box.selectFirst("img[src*=/items/]");
      if(img!=null&&Visuals.usable(img.absUrl("src")))image=img.absUrl("src");
      String text=box.text();
+     Matcher duration=Pattern.compile("지속시간: ([0-9]+(?: / [0-9]+){0,4})초").matcher(text);
+     if(duration.find())rows.put(pair("지속시간",duration.group(1)+"초"));
      Matcher distance=Pattern.compile("최대 ([0-9]+) *유닛 거리").matcher(text);
      if(distance.find())rows.put(pair("최대 거리",numberCell(distance.group(1))+" 유닛"));
      Matcher limit=Pattern.compile("([가-힣 ]{2,22}으로부터) 피해를 받으면 ([0-9]+) *초 동안 "+name+"을 사용할 수 없").matcher(text);
@@ -590,7 +594,7 @@ final class Evidence {
      source=true;break;
     }
    }else{
-    Matcher other=Pattern.compile(name+" 재사용 대기시간: ([0-9]+)초 가격 가격: ([0-9,]+)골드").matcher(d.body().text());
+    Matcher other=Pattern.compile(name+" 재사용 대기시간: ([0-9]+)초(?: · 마나: [0-9]+)? 가격 가격: ([0-9,]+)골드").matcher(d.body().text());
     if(!other.find())return;
     stat=other.group(1);price=other.group(2);
    }

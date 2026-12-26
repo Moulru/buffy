@@ -12,6 +12,15 @@ function entryCheck(q){
  return {kind,value,weekly:/주간|주에|일주일|매주/.test(rest),query:name+' 입장 '+kind}
 }
 function shopBalance(q){
+ const earning=q.match(/[, ]+(?:분당|1 *분에|매분) +(\d{1,5}|\d{1,2},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,18}) *골드 *(?:씩 *)?(?:벌면|모으면|들어오면) +/)
+ let income=0
+ if(earning){
+  if(!/골드 *(?:있는데|있어|모았는데|인데|로)$/.test(q.slice(0,earning.index)))return null
+  income=spokenAmount(earning[1])
+  if(!Number.isInteger(income)||income<=0||income>99999)return null
+  q=q.replace(earning[0],' ').replace(/ +언제 +(?=살 *수|구매)/,' ')
+  if(/분당|매분|벌면|모으면/.test(q))return null
+ }
  const m=q.match(/^(?:(?:지금|나|현재) +){0,2}(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:있는데|있어|모았는데|인데|로)[, ]+(?:(\d{1,6}|\d{1,3},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,22}) *골드(?:는|를|만)? *(?:남겨 *두고|남기고|남겨 *놓고|빼고|아껴 *두고) +)?([가-힣A-Za-z0-9 '-]{2,28}?) +(?:사려면|사면|살 수|살수|살 때|구매하면|구매하려면) *(?:얼마|몇 *골드|살 *수|있|돼|가능)[가-힣 ?!,]{0,40}$/)
  if(!m)return null
  const gold=spokenAmount(m[1]),keep=m[2]?spokenAmount(m[2]):0,item=m[3].trim()
@@ -20,7 +29,7 @@ function shopBalance(q){
  const suffix=q.slice(q.lastIndexOf(item)+item.length)
  const attack=suffix.includes('공격력'),cool=/쿨|재사용/.test(suffix)
  if(attack&&cool)return null
- return {gold,keep,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
+ return {gold,keep,income,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
 function growthInventory(text){
  const entries=text.trim().split(/개 *(?:이?랑|하고|와|과|,|그리고) */)
@@ -232,7 +241,7 @@ function resolve(s,spoken,wallet=null){
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
   else{
    const purchase=shopBalance(q)
-   if(purchase){q=purchase.query;wallet={gold:purchase.gold,keep:purchase.keep}}
+   if(purchase){q=purchase.query;wallet={gold:purchase.gold,keep:purchase.keep,income:purchase.income}}
    else{
     // Don't forward ambiguous multi-amount purchase requests to search.
     if(/골드.*골드/.test(q)&&/살 *수|사려면|사면|구매|남겨|남기고/.test(q))return

@@ -302,3 +302,5 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .rechargeTrack div:last-child{background:var(--mint)}
 .recharge .needed>div{flex:1;padding-block:3vh}
 .recharge .needed b{font-size:min(2.55vw,4vh);margin-top:1.6vh}
+.shopPlan.earning{position:relative;overflow:hidden}
+.shopPlan.earning::after{content:"";position:absolute;bottom:0;left:0;height:.42vh;width:var(--funded);background:var(--mint)}

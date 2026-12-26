@@ -144,6 +144,13 @@ function terrainMap(c,panel,main){
  }
  load(m.zoom)
 }
+function purchaseWait(price,gold,keep,income){
+ if(![price,gold,keep,income].every(Number.isSafeInteger)||price<=0||gold<0||keep<0||income<=0)return null
+ const seconds=Math.ceil(Math.max(0,price+keep-gold)*60/income)
+ if(!seconds)return '지금 구매 가능'
+ const minutes=Math.floor(seconds/60),rest=seconds%60
+ return '약 '+(minutes?minutes+'분':'')+(minutes&&rest?' ':'')+(rest?rest+'초':'')+' 후'
+}
 function rechargeWindow(stock,goal,cap,period){
  if(![stock,goal,cap,period].every(Number.isSafeInteger)||stock<0||goal<0||cap<=0||period<=0)return null
  if(stock>=goal)return [0,0]
@@ -273,6 +280,15 @@ function showFacts(c){
      $('tag').innerHTML=I('layers')+'보유 '+fmt(gold)+'　·　남길 금액 '+fmt(keep)+' 골드'
      const detail=gap<=0?'목표보다 '+fmt(-gap)+' 여유':diff<0?'아이템만 사도 '+amount+' 부족':'지금 사면 '+amount+' 남음'
      budget='<div class="shopPlan '+(gap>0?'short':'enough')+'"><span>완성가 '+esc(g.price)+'</span><b>'+detail+'</b></div>'
+    }
+    const wait=purchaseWait(price,gold,keep,queryContext.income)
+    if(wait){
+     const gap=Math.max(0,price+keep-gold)
+     $('title').textContent=c.subject+'　·　'+wait+'　·　'+stat
+     $('tag').innerHTML=I('layers')+'보유 '+gold.toLocaleString('ko-KR')+'　·　완성가 '+esc(g.price)+(keep?'　·　남길 금액 '+keep:'')
+     $('desc').textContent='질문 시점부터　·　'+$('desc').textContent
+     const progress=Math.min(100,100*gold/(price+keep))
+     budget='<div class="shopPlan earning '+(gap?'short':'enough')+'" style="--funded:'+progress+'%"><span>분당 '+queryContext.income+' 골드 유지 시</span><b>'+(gap?gap.toLocaleString('ko-KR')+' 골드 부족':'구매 후 '+amount+' 골드 남음')+'</b></div>'
     }
     $('desc').textContent='재료 미보유 기준　·　'+$('desc').textContent
    }

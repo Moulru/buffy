@@ -693,7 +693,8 @@ class Research {
      continue;
     }
     if(Evidence.shop(q)){
-     if(a.text().startsWith(topic)&&!a.text().matches("(?i).*(arena|아레나).*"))
+     if(a.text().startsWith(topic)&&!Evidence.sequel(a.text(),game)&&
+        !a.text().matches("(?i).*(arena|아레나|전략적 팀|칼바람|모바일|구버전|테스트 서버).*"))
       checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
      continue;
     }
