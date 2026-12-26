@@ -268,7 +268,8 @@ function showFacts(c){
    const fmt=n=>n.toLocaleString('ko-KR')
    const funds=typeof pullFunds!=='undefined'&&pullFunds?.request===seq&&pullFunds.currency===g.currency?pullFunds:null
    if(funds){
-    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance,funds.count,funds.size)
+    const income=funds.days?funds.days*funds.daily:0
+    const plan=pullPlan(g.pulls,g.unit,funds.used,funds.balance+income,funds.count,funds.size)
     $('tag').innerHTML=I('layers')+'픽업 천장　·　'+esc(g.currency)
     $('desc').textContent=g.scope+'　·　같은 모집 기준　·　무료·할인 제외'
     if(!plan){
@@ -277,6 +278,22 @@ function showFacts(c){
      return true
     }
     const {remaining,cost,available,delta,short}=plan
+    if(income){
+     const days=funds.days,need=Math.max(0,cost-funds.balance)
+     const now=Math.min(remaining,Math.floor(funds.balance/g.unit))
+     const added=Math.min(remaining,available)-now
+     const segment=n=>'<i style="width:'+100*n/g.pulls+'%"></i>'
+     $('title').textContent=!remaining?'이미 천장 도달':days+'일 후　·　'+(short?fmt(-delta)+'개 부족':'천장 가능　·　'+fmt(delta)+'개 남음')
+     $('desc').textContent=g.scope+'　·　같은 픽업 유지 가정　·　입력한 수입만 반영'
+     const rows=[['현재 보유',fmt(funds.balance)+'개'],
+       ['예상 수입',fmt(funds.daily)+' × '+days+'일 = '+fmt(income)+'개'],
+       ['예상 보유',fmt(funds.balance+income)+'개'],
+       ['천장까지',remaining+'회 × '+fmt(g.unit)+' = '+fmt(cost)+'개'],
+       ['하루 최소',fmt(Math.ceil(need/days))+'개']]
+     const progress='<div class="pullProgress ticketPlan"><strong>누적 '+funds.used+' / '+g.pulls+'회</strong><div>'+segment(funds.used)+segment(now)+segment(added)+'</div><span>현재 재화 '+now+'회</span><b>추가 '+added+'회</b><strong>'+(short?short+'회 부족':need?Math.ceil(need/funds.daily)+'일째 도달 가능':'현재 재화로 충분')+'</strong></div>'
+     el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　종료일 및 최신 공지 미확인</small></div></section>'
+     return true
+    }
     if(funds.count){
      const {cards,tickets,paid}=plan
      const gap=remaining*g.unit-funds.balance
