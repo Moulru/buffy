@@ -353,7 +353,7 @@ function inferGenre(fn){
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
 function intro(q){
- const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금은?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
+ const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금은?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
 function splitRequest(q){
@@ -517,7 +517,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)
  const reserve=loadout?.[3].match(/^(?:으로|에|끼고|달고|끼면|쓰면|기준)? *예비 *탄(?:약)?(?:이|은)? *([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *발(?:이면|로|인데|가지고|남았는데)? *(?:몇 *탄창|([1-9]\d?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열한|열두|열|[일이삼사오육칠팔구십]{1,3}) *탄창(?:을)? *(?:채우려면|채울|분량|만들려면|확보하려면))/)
- if(title&&loadout&&!follow&&safe(loadout[1])&&(reserve||/^(?:끼면|달면|장착하면|쓰면|에)? *몇 *발/.test(loadout[3]))){
+ if(title&&loadout&&!follow&&safe(loadout[1])&&(reserve||/^(?:끼면|달면|장착하면|쓰면|에)? *(?:한 *번에|최대)? *몇 *발/.test(loadout[3]))){
   const phrase=loadout[1].trim(),tier=loadout[2].replace(/^파란/,'파랑').match(/^(보라|흰|파랑)/)?.[1]||'대용량'
   const rounds=reserve?spokenAmount(reserve[1]):null
   const goal=reserve?.[2]?spokenCount(reserve[2]):null

@@ -688,6 +688,14 @@ class Research {
   }
   if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
    try{
+    if(first!=null&&!first.facts.magazineModel.isEmpty()){
+     String model=first.facts.magazineModel;
+     Page match=webResults(game,q,model,topic+" "+model+" 장탄수");
+     if(match==null||match.facts.guide==null)return null;
+     match.facts.guide.put("catalogName",model).put("verifiedBy",first.label).put("secondURL",first.url);
+     match.add(topic,"모델명 대조 "+model,first.url);
+     return match;
+    }
     Page retry=webResults(game,q,topic,alt);
     if(Evidence.clearGold(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())
      return webResults(game,q.replace("클리어 골드","관문별 골드"),topic,topic+" 골드 보상");
@@ -772,7 +780,7 @@ class Research {
      continue;
     }
     if(Evidence.attachment(q)){
-     if(Evidence.itemName(a.text(),topic)&&norm(a.text()).startsWith(norm(topic)))
+     if(Evidence.magazineHeading(a.text(),topic))
       checkMeta.add(new String[]{a.text(),preview,url.split("#",2)[0]});
      continue;
     }
@@ -1074,6 +1082,10 @@ class Research {
      if(page==null)continue;
      if(Evidence.attachment(q)){
       if(page.facts.guide!=null)return page;
+      if(!page.facts.magazineModel.isEmpty()){
+       if(p.facts.magazineModel.isEmpty())p=page;
+       else if(!p.facts.magazineModel.equals(page.facts.magazineModel))return null;
+      }
       JSONObject data=page.facts.magazineData;
       if(data==null)continue;
       if(data.getBoolean("primary"))magPrimary=page;else magOther=page;

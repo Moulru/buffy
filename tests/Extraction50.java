@@ -16,9 +16,17 @@ class Extraction50 {
   check(read(single.replace("12","7"),"a",extended).facts.guide==null);
   check(read(single.replace("시험작","다른작"),"a",extended).facts.guide==null);
   check(read(single,"a",query).facts.guide==null);
+  String model="<title>연습총 A42(시험작)</title><h1>연습총 A42(시험작)</h1>";
+  check(read(model,"a",extended).facts.magazineModel.equals("A42"));
+  check(read(model.replace("시험작","시험작 2"),"a",extended).facts.magazineModel.isEmpty());
+  check(read(model.replace("<h1>연습총","<h1>다른총"),"a",extended).facts.magazineModel.isEmpty());
+  check(Evidence.magazineHeading("AB-12 연습총 정보","연습총"));
+  check(!Evidence.magazineHeading("다른 연습총 정보","연습총"));
   String title="<title>연습총 - 시험작 시즌 4</title><meta name=description content=시험작><h1>연습총</h1>";
   String colors=title+"기준 시즌 4 · 패치<h3>탄창</h3><ul><li>7없음<li>9흰<li>11파랑<li>13보라</ul>";
   String grades=title+"데이터 기준 · 시즌 4 패치 탄창 기본 · 파츠 없음7 발 1 · 일반9 발 2 · 희귀11 발 3 · 에픽13 발";
+  check(read(colors.replace("연습총","AB-12 연습총"),"a",query).facts.magazineData!=null);
+  check(read(colors.replace("<h1>연습총","<h1>AB-12 연습총"),"a",query).facts.magazineData==null);
   Research.Page one=read(colors,"a",query);
   check(one.facts.guide==null);
   check(!Research.confirmCapacity(one,read(grades,"a",query),"연습총",query));

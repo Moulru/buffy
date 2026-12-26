@@ -35,7 +35,16 @@ final class Utterance {
  // Some biased decodes loop on a syllable. Never retry ordinary recognition errors.
  private static final java.util.regex.Pattern loop=java.util.regex.Pattern.compile("([가-힣])\\1{6,}|([가-힣]{2,4})\\2{3,}");
  static boolean repeats(String text){
-  return text.length()<=256&&loop.matcher(text.replace(" ","")).find();
+  if(text.length()>512)return true;
+  String compact=text.replaceAll("[^가-힣A-Za-z0-9]","");
+  if(loop.matcher(compact).find())return true;
+  // A decoder can repeat a whole sentence, then stop halfway through the next copy.
+  // Require three consecutive copies covering at least half of the clip.
+  int n=compact.length();
+  for(int size=Math.max(5,(n+5)/6);size<=n/3;size++)
+   for(int start=0;start+3*size<=n;start++)
+    if(compact.regionMatches(start,compact,start+size,2*size))return true;
+  return false;
  }
  interface Decoder { String read(String terms); }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){

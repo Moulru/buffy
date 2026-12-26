@@ -62,18 +62,25 @@ final class LocalSpeech extends ModelFile {
     int heat=activity.brain.heat();
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
+    boolean[] repeated={false};
     String text=Utterance.recognize(clip.prompt(hints),terms->{
      byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3);
      if(bytes==null)throw new IllegalStateException();
-     return new String(bytes,StandardCharsets.UTF_8).trim();
+     String result=new String(bytes,StandardCharsets.UTF_8).trim();
+     repeated[0]|=Utterance.repeats(result);
+     return result;
     },()->{
-     if(!live(id)||!queue.idle()||activity.brain.heat()>=2||
+     if(clip.age(android.os.SystemClock.elapsedRealtime())>8000||!live(id)||!queue.idle()||activity.brain.heat()>=2||
         android.os.SystemClock.elapsedRealtime()<retryAfter)return false;
      retryAfter=android.os.SystemClock.elapsedRealtime()+60000;
      post(id,"speechBusy('이름 힌트 없이 다시 듣는 중')");
      return true;
     });
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
+    if(repeated[0]&&text.isEmpty()){
+     post(id,"speechBusy('듣는 중');toast('받아쓰기가 반복돼 질문을 인식하지 못했어요')");
+     continue;
+    }
     post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+","+age+")");
    }
   }finally{

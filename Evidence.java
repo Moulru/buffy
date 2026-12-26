@@ -517,11 +517,30 @@ final class Evidence {
  }
  static boolean attachment(String q){return q.endsWith(" 탄창 장탄수");}
  JSONObject magazineData;
+ String magazineModel="";
+ static final String modelNumber="[A-Z]{1,4}-?[0-9]{2,4}";
+ static boolean magazineHeading(String title,String topic){
+  if(!itemName(title,topic))return false;
+  if(norm(title).startsWith(norm(topic)))return true;
+  String label=title.split(" [-|–] ",2)[0];
+  if(topic.matches(modelNumber))return label.matches("[A-Za-z]{2,18} "+Pattern.quote(topic));
+  return label.matches("(?i)"+modelNumber+" "+Pattern.quote(topic)+"(?: .*)?");
+ }
  void attachmentGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=d.title(),key=norm(topic);
-  if(key.length()<2||!norm(title).startsWith(key)||!itemName(title,topic)||sequel(title,game))return;
+  if(key.length()<2||!magazineHeading(title,topic)||sequel(title,game))return;
   if(q.endsWith(" 대용량 탄창 장탄수")){
-   if(!Research.belongs(d,game)||!norm(title.split(" [-|–] ")[0]).equals(key))return;
+   String label=title.split(" [-|–] ")[0];
+   // Bind a localized name to a catalog model only on its own game-specific page.
+   String localized=label.split("[(（]",2)[0].trim();
+   if(localized.matches(Pattern.quote(topic)+" "+modelNumber)&&exactTitle(d.select("h1").text(),localized)
+      &&inventoryPage(d,game,localized)){
+    magazineModel=localized.substring(topic.length()+1);
+    return;
+   }
+   if(!Research.belongs(d,game))return;
+   if(topic.matches(modelNumber)&&label.matches("[A-Za-z]{2,18} "+Pattern.quote(topic)))key=norm(label);
+   if(!norm(label).equals(key))return;
    JSONObject result=null;
    for(Element table:d.select("table:has(th:containsOwn(장탄수))")){
     Map<String,String> fields=new HashMap<>();
@@ -547,7 +566,8 @@ final class Evidence {
    return;
   }
   String body=d.body().text(),name=d.select("h1").text();
-  if(!itemName(name,topic)||!norm(name).startsWith(key)||!body.contains("탄창"))return;
+  if(!magazineHeading(name,topic)||!body.contains("탄창"))return;
+  if(!norm(name).equals(key)&&!(name.matches(modelNumber+" "+Pattern.quote(topic))&&norm(title).startsWith(norm(name))))return;
   Element list=d.selectFirst("h3:contains(탄창) + ul");
   String prefix=game.split(" ")[0];
   if(prefix.length()<2||!norm(title).contains(norm(prefix))||sequel(title,prefix))return;
@@ -571,7 +591,7 @@ final class Evidence {
    values.put(n);
    previous=n;
   }
-  magazineData=new JSONObject().put("capacity",values).put("season",version).put("primary",list!=null);
+  magazineData=new JSONObject().put("catalogName",name).put("capacity",values).put("season",version).put("primary",list!=null);
  }
  static boolean shop(String q){return q.endsWith(" 상점 가격 구매")||q.endsWith(" 상점 가격 공격력")||q.endsWith(" 상점 가격 재사용");}
  JSONObject listing;

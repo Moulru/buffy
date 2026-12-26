@@ -200,6 +200,11 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("transcribed('오늘 연습장 하는 증이야.');transcribed('연습총 대탄 끼면 한 번에 몇 발 들어가?');inferred(ai[0],'연습총')")
+  assert E("args.slice(1,4)")==['연습장','연습총 대용량 탄창 장탄수','연습총']
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   E("identify('연습장');heard('SM-2 파란 탄창으로 예비탄 칠십오 발이면 몇 탄창 나와?',true)")
   E("inferred(ai[0],'SM-2')")
   assert E("args[2]==='SM-2 파랑 탄창 장탄수'&&queryContext.rounds===75")

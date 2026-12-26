@@ -15,6 +15,10 @@ public class VoiceFrames {
   if(domain.isEmpty()||!intro.prompt("용어").equals("용어")||!new Utterance.Clip(new short[64001],0).prompt("").isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->t,()->false).isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->"장비",()->false).equals("장비"))throw new AssertionError();
+  String phrase="여기서 몇 개 더 필요해";
+  String repeated=phrase+". "+phrase+"! "+phrase+"? 여기서";
+  if(!Utterance.repeats(repeated)||!Utterance.repeats(phrase+phrase+repeated)||Utterance.repeats(phrase+" "+phrase))throw new AssertionError();
+  if(!"정상".equals(Utterance.recognize(domain,t->t.isEmpty()?"정상":repeated,()->true)))throw new AssertionError();
   String loop="나 나나나나나나나";
   int[] calls={0};
   Utterance.Decoder decoder=terms->{calls[0]++;return terms.isEmpty()?"두 번째":loop;};
