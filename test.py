@@ -15,6 +15,29 @@ if __name__=='__main__':
  with sync_playwright() as p:
   t,errors=open_app(p)
   E=t.evaluate
+  E("""voice('off'); installed=false;held=true
+   Device.speechReady=()=>true
+   Device.speechMode=(high,s)=>window.bias=[high,s]
+   Device.think=()=>{throw Error('unexpected inference')}
+   identify('이전작품')""")
+  t.fill('#query','라누미아세상 새벽기사 장비')
+  t.press('#query','Enter')
+  assert E("args.slice(1,4)")==['라누미아세상','새벽기사 장비','새벽기사']
+  assert E("bias")==[True,'라누미아세상, 새벽기사']
+  E("voice('on');window.last=args;transcribed('라누 미아세상, 새벽 기사 장비.')")
+  assert E("args!==last&&args[2]==='새벽기사 장비'")
+  E("window.last=args;transcribed('우리집 전화번호는 뭐야?')")
+  assert E('args===last')
+  t.fill('#query','라누미아세상 별빛기사 무기')
+  E("transcribed('라누미아세상 새벽기사 세팅')")
+  assert E('args===last')
+  t.click('[aria-label="질문 보내기"]')
+  assert E("args[2]==='별빛기사 무기'")
+  E("speechSettings();toggleSpeech();closeModal();erase()")
+  assert E("!bias[0]&&!localStorage.speechWords")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E('names.length===1&&names[0]===AUTO')
   title=''.join(secrets.choice('abcdefghijklmnopqrst') for _ in range(10))
   E("x=>{heard(x+'에서 별조각 어디서 나와',true); inferred(ai[0],'위치');inferred(ai[0],'별조각');inferred(ai[0],'Survival')}",title)

@@ -20,9 +20,11 @@ public class Main extends Activity {
  Model model;
  Recognizer rec;
  SpeechService speech;
- int session;
+ volatile int session;
+ LocalSpeech local;
+ volatile boolean high=true;
  public void onCreate(Bundle b){
-  super.onCreate(b);brain=new Brain(this);
+  super.onCreate(b);brain=new Brain(this);local=new LocalSpeech(this);
   getWindow().setStatusBarColor(0xff0a0e13);getWindow().setNavigationBarColor(0xff0a0e13);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   web=new WebView(this);
@@ -55,7 +57,7 @@ public class Main extends Activity {
  }
  public void onResume(){super.onResume();visible=true;}
  public void onPause(){visible=false;stop();super.onPause();}
- public void onDestroy(){brain.close();pool.shutdownNow();if(model!=null)model.close();web.destroy();super.onDestroy();}
+ public void onDestroy(){local.close();brain.close();pool.shutdownNow();if(model!=null)model.close();web.destroy();super.onDestroy();}
  public void onBackPressed(){js("back()");}
  void js(String code){runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript(code,null);});}
  void status(String s){js("window.voice&&voice("+JSONObject.quote(s)+")");}
@@ -82,6 +84,7 @@ public class Main extends Activity {
  void listen(){
   if(!visible)return;
   wanted=true;status("loading");
+  if(high&&local.ready()){local.start(++session);return;}
   if(model==null){
    if(loading)return;loading=true;
    new Thread(()->{
@@ -148,6 +151,12 @@ public class Main extends Activity {
      }
     }catch(Exception|LinkageError e){js("receive("+seq+",null)");}
    });
+  }
+  @JavascriptInterface public boolean speechReady(){return local.ready();}
+  @JavascriptInterface public void installSpeech(){local.install();}
+  @JavascriptInterface public void speechMode(boolean enabled,String words){
+   high=enabled;
+   local.hints=words!=null&&words.length()<=160?words:"";
   }
   @JavascriptInterface public void mic(){runOnUiThread(()->{
    if(wanted){stop();return;}

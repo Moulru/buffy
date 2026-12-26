@@ -1,0 +1,22 @@
+package app.sidekick.guide;
+import java.util.Arrays;
+
+// 20 ms frames. Retain quiet onsets and enough trailing audio for final consonants.
+final class Utterance {
+ private static final int FRAME=320, PRE=11;
+ private final short[] pcm=new short[FRAME*500];
+ private int frames,voice,quiet;
+ short[] add(short[] frame,boolean speech){
+  if(!speech && voice==0 && frames==PRE){
+   System.arraycopy(pcm,FRAME,pcm,0,(PRE-1)*FRAME);
+   frames--;
+  }
+  System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
+  if(speech){voice++;quiet=0;}
+  else if(voice>0)quiet++;
+  if(quiet<30 && frames*FRAME<pcm.length)return null;
+  short[] result=voice>=16?Arrays.copyOf(pcm,frames*FRAME):null;
+  frames=voice=quiet=0;
+  return result;
+ }
+}

@@ -17,17 +17,17 @@ function newsResult(g,items){
 }
 function voice(s){
  active=s==='on';if(s==='off'){warm=null;cancelRoute();discard();pendingSubject='';subjectAt=0;if(current?.busy||current?.retry){seq++;clearTimeout(deadline);render(stored(current.q)||{q:current.q},'검색을 중지했어요.')}}idle();$('mic').className=active?'live':'';$('mic').innerHTML=I(active?'audio-lines':'mic')
- $('state').innerHTML='<b>'+({on:'듣는 중',loading:'음성 준비 중',off:'마이크 켜기'}[s]||'마이크 켜기')+'</b><small>'+(active?'자동 탐색 중':s==='loading'?'첫 실행은 잠시 대기':'오프라인 인식')+'</small>'
+ $('state').innerHTML='<b>'+({on:'듣는 중',loading:'음성 준비 중',off:'마이크 켜기'}[s]||'마이크 켜기')+'</b><small>'+(active?(usingWhisper?'Whisper':'기본 음성'):s==='loading'?'첫 실행은 잠시 대기':'오프라인 인식')+'</small>'
  if(s==='denied')toast('음성 질문에는 마이크 권한이 필요해요')
  if(s==='error')toast('마이크와 저장 공간을 확인해 주세요')
  $('query').placeholder='게임에 대해 물어보세요'
 }
 function heard(s,done){
- if(!active||!s)return
+ if(!active||!s||document.activeElement===$('query')||$('query').value.trim())return
  $('query').placeholder=s
- if(done)resolve(s,true)
+ if(done)resolve(joinSpeechNames(s),true)
 }
-function ask(){let s=$('query').value.trim();if(!s)return;$('query').blur();$('query').value='';resolve(s,false)}
+function ask(){let s=$('query').value.trim();if(!s)return;$('query').blur();$('query').value='';held=false;resolve(s,false)}
 let game=Number(localStorage.game6)||0,tab=1,dim=localStorage.dim!=='no',timer,msg,active=false,seq=0,current=null,deadline,topic='',recentVoice=0
 let cache=JSON.parse(localStorage.cache6||'[]').map(c=>({...c,failed:false})),ids=JSON.parse(localStorage.ids6||'[]')
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
@@ -70,7 +70,7 @@ function addGame(){
  localStorage.games6=JSON.stringify(names);localStorage.ids6=JSON.stringify(ids);switchGame(i)
 }
 function switchGame(i){
- resetAgent();seq++;game=i;localStorage.game6=i;tab=1;topic='';current=null;clearTimeout(deadline);closeModal()
+ resetAgent();seq++;game=i;localStorage.game6=i;syncSpeech();tab=1;topic='';current=null;clearTimeout(deadline);closeModal()
  $('game').innerHTML=I('gamepad-2')+'<span>'+esc(names[i])+'</span>'+I('chevron-down')
  $('hero').className=['Action','RPG'].includes(profile(i))?'warm':''
  $('tag').innerHTML=I(genres[profile(i)][1])+genres[profile(i)][0]
@@ -174,11 +174,11 @@ function receive(n,page){
  cache=cache.filter(x=>x!==hit);cache.unshift(c);persist()
  render(c,'웹에서 가져온 자료 · 항목을 눌러 원문 열기');list();summarize(c)
 }
-function settings(){modal('설정',choice('history','최근 검색과 저장 자료','library()')+choice('globe','웹 이미지 표시','toggleImages()',localStorage.images5==='off'?'':'check')+choice('sparkles',installed?'로컬 AI 사용법':'AI 모델 설치','setup()')+choice('layers','장르 · '+genres[profile(game)][0],'chooseGenre()')+choice('moon','3분 뒤 화면 어둡게','toggleDim()',dim?'check':'')+choice('book-open','사용법과 개인정보','help()')+choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+choice('scroll-text','오픈소스 라이선스','license()')+'<p>Buffy 0.55.0 · 한국어 음성 인식</p>')}
+function settings(){modal('설정',choice('mic','음성 인식 · '+(precise()?'Whisper':'기본'),'speechSettings()')+choice('history','최근 검색과 저장 자료','library()')+choice('globe','웹 이미지 표시','toggleImages()',localStorage.images5==='off'?'':'check')+choice('sparkles',installed?'로컬 AI 사용법':'AI 모델 설치','setup()')+choice('layers','장르 · '+genres[profile(game)][0],'chooseGenre()')+choice('moon','3분 뒤 화면 어둡게','toggleDim()',dim?'check':'')+choice('book-open','사용법과 개인정보','help()')+choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+choice('scroll-text','오픈소스 라이선스','license()')+'<p>Buffy 0.93.0 · 한국어 음성 인식</p>')}
 function confirmErase(){modal('모든 게임의 기록 삭제','<p>저장한 웹 자료와 검색 기록이 함께 지워져요.</p><button class="primary" onclick="erase()">모두 삭제</button>')}
-function erase(){cache=[];localStorage.removeItem("cache2");persist();switchGame(game)}
+function erase(){delete localStorage.speechWords;cache=[];localStorage.removeItem("cache2");persist();switchGame(game)}
 function help(){modal('자율 어시스턴트','<p>마이크를 켜고 게임명을 말하세요. 새 게임도 이름을 말한 뒤 질문하면 검색해요. 장르가 다르면 설정에서 바꿀 수 있어요.</p><p>“화면 고정”, “고정 해제”, “아까 다시 보여줘”, “아래로”, “새로고침”, “마이크 꺼”를 지원해요.</p><p>로컬 AI가 질문에 맞는 자료를 골라 한국어로 정리해요. 번역에 오류가 있을 수 있어요. 이미지와 요약은 공개 자료가 있을 때 표시해요. 일반 검색이 실패하면 검색어를 바꿔 재시도해요. 소스에 따라 검색이나 자동 해석이 실패할 수 있어요.</p><p>녹음은 저장하지 않아요. 관련 주제는 질문 전에 미리 조회할 수 있어요. 게임명과 검색어를 DuckDuckGo, Steam, 게임 DB와 위키에 전송해요. 최근 자료 45개와 저장한 자료 50개가 기기에 남아요. 검색 결과는 30분간 재사용해요.</p>')}
-function license(){modal('오픈소스','<p>OkHttp 3.14.9 · Okio 1.17.5 · Apache 2.0<br>이미지 권리는 각 원작자에게 있어요.</p><p>Vosk Android 0.3.70 · Korean 0.22 · JNA 5.17.0 · Lucide 0.468.0 · jsoup 1.18.3 · llama.cpp b6000 · Qwen3 1.7B (Unsloth Q4_K_M, Apache 2.0)</p><p id="licenses"></p>');$('licenses').textContent=licenses+'\n'+jsoupLicense+'\n'+llamaLicense}
+function license(){modal('오픈소스','<p>OkHttp 3.14.9 · Okio 1.17.5 · Apache 2.0<br>이미지 권리는 각 원작자에게 있어요.</p><p>Vosk Android 0.3.70 · Korean 0.22 · JNA 5.17.0 · Lucide 0.468.0 · jsoup 1.18.3 · whisper.cpp 1.8.3 · WebRTC VAD · llama.cpp b6000 · Qwen3 1.7B (Unsloth Q4_K_M, Apache 2.0)</p><p id="licenses"></p>');$('licenses').textContent=licenses+'\n'+jsoupLicense+'\n'+llamaLicense+"\n"+speechLicenses}
 function chooseGenre(){modal('게임 장르',Object.entries(genres).map(([k,g])=>choice(g[1],g[0],"overrideGenre('"+k+"')",profile(game)===k?'check':'')).join(''))}
 function overrideGenre(g){localStorage["genreLock6_"+game]="yes";updateGenre(game,g);closeModal();if(current){current.genre=g;render(current,'장르 설정 적용');persist()}}
 if(!localStorage.games6){

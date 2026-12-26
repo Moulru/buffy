@@ -1,0 +1,75 @@
+package app.sidekick.guide;
+import android.media.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.*;
+import org.json.JSONObject;
+
+final class LocalSpeech extends ModelFile {
+ private static native long open(String path);
+ private static native void cancelDecode(long handle);
+ private static native void freeEngine(long handle);
+ private static native boolean voiced(long handle,short[] frame);
+ private static native byte[] decode(long handle,short[] pcm,String terms,int threads);
+ volatile String hints="";
+ private final ExecutorService sessions=Executors.newSingleThreadExecutor();
+ LocalSpeech(Main a){
+  super(a,"speech.bin","speech.part",574041195L,
+   "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+   "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin");
+ }
+ void progress(int p){activity.js("speechProgress("+p+")");}
+ void close(){closed=true;sessions.shutdown();}
+ boolean live(int id){return !closed&&activity.visible&&activity.session==id;}
+ void post(int id,String js){activity.runOnUiThread(()->{if(live(id))activity.js(js);});}
+ void start(int id){sessions.execute(()->{
+  if(!live(id))return;
+  long handle=0;
+  try{
+   System.loadLibrary("voice");
+   handle=open(file.getAbsolutePath());
+   if(handle==0)throw new IllegalStateException();
+   if(live(id))capture(id,handle);
+  }catch(Exception|LinkageError e){
+   activity.runOnUiThread(()->{if(live(id)){activity.stop();activity.status("error");}});
+  }finally{if(handle!=0)freeEngine(handle);}
+ });}
+ void capture(int id,long handle)throws Exception{
+  int channel=AudioFormat.CHANNEL_IN_MONO, format=AudioFormat.ENCODING_PCM_16BIT;
+  int buffer=AudioRecord.getMinBufferSize(16000,channel,format);
+  AudioRecord mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,channel,format,Math.max(buffer*2,16000));
+  ArrayBlockingQueue<short[]> queue=new ArrayBlockingQueue<>(1);
+  Thread reader=new Thread(()->{
+   Utterance gate=new Utterance();
+   short[] frame=new short[320];
+   try{
+    while(live(id)&&!Thread.currentThread().isInterrupted()){
+     if(mic.read(frame,0,320)!=320)break;
+     short[] clip=gate.add(frame,voiced(handle,frame));
+     if(clip!=null&&!queue.offer(clip)){queue.poll();queue.offer(clip);}
+    }
+   }catch(IllegalStateException ignored){ /* Session loop handles a stopped reader. */ }
+   finally{cancelDecode(handle);}
+  },"voice-capture");
+  try{
+   mic.startRecording();
+   reader.start();
+   post(id,"voice('on')");
+   while(live(id)){
+    short[] clip=queue.poll(200,TimeUnit.MILLISECONDS);
+    if(!reader.isAlive())throw new IllegalStateException();
+    if(clip==null||!live(id))continue;
+    int heat=activity.brain.heat();
+    if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
+    post(id,"speechBusy('받아쓰는 중')");
+    byte[] bytes=decode(handle,clip,hints,heat>=2?1:3);
+    if(bytes==null)throw new IllegalStateException();
+    String text=new String(bytes,StandardCharsets.UTF_8).trim();
+    post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+")");
+   }
+  }finally{
+   reader.interrupt();
+   try{if(mic.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)mic.stop();}
+   finally{reader.join();mic.release();}
+  }
+ }
+}

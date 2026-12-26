@@ -1,0 +1,74 @@
+// Only short local labels enter the recognizer. Never use a search result as a transcript.
+let usingWhisper=false,speechPct=null
+function precise(){return !!(window.Device&&Device.speechReady&&Device.speechReady()&&localStorage.speechLight!=='1')}
+function speechWords(s=localStorage.speechWords||''){
+ return [...new Set(s.split(/[,，\n]/).map(x=>x.trim()).filter(x=>x.length>=2&&x.length<=24&&safe(x)))].slice(0,5)
+}
+function speechLabels(){
+ const title=names[game]
+ return [...new Set([title&&title!==AUTO&&safe(title)?title:'',...speechWords()].filter(Boolean))]
+}
+function syncSpeech(){
+ if(!window.Device||!Device.speechMode)return
+ if(!active)usingWhisper=precise()
+ Device.speechMode(precise(),speechLabels().join(', ').slice(0,160))
+}
+function teachSpeech(name,subject){
+ if(!window.Device||!Device.speechMode)return
+ localStorage.speechWords=speechWords([name,subject,...speechWords()].join(',')).join(', ')
+ syncSpeech()
+}
+function joinSpeechNames(s){
+ // Only restore spacing for an exact sequence of Korean syllables.
+ for(const name of speechLabels().sort((a,b)=>b.length-a.length)){
+  if(!/^[가-힣 ]+$/.test(name))continue
+  const letters=name.replace(/ /g,'')
+  if(letters.length>=3)s=s.replace(new RegExp('(^| )'+letters.split('').join(' *')+'(?= |$)','g'),'$1'+name)
+ }
+ return s
+}
+function transcribed(text){
+ if(!active)return
+ const s=text.replace(/[.?!。？！]+$/,'').replace(/[,，]+/g,' ').replace(/ +/g,' ').trim()
+ if(s.length>120||/(.{4,})\1\1/.test(s.replace(/ /g,'')))return
+ if(!s||/^[(\[].*[)\]]$/.test(s))return
+ heard(s,true)
+}
+function speechBusy(label){if(active)$('state').querySelector('b').textContent=label}
+function speechSettings(offer=false){
+ const present=!!(window.Device&&Device.speechReady&&Device.speechReady())
+ const installing=speechPct!==null
+ modal('한국어 음성 인식','<p>Whisper large-v3 turbo · 기기에서 발화가 끝난 뒤 받아써요. 긴 대화는 지연되거나 일부 빠질 수 있어요.</p>'+
+ '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
+ '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
+ '<small>짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
+ '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
+ (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
+ '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+
+ (offer?choice('mic','기본 음성 인식으로 시작','closeModal();micStart()'):''))
+}
+function saveSpeechWords(){
+ localStorage.speechWords=speechWords($('terms').value).join(', ')
+ $('terms').value=localStorage.speechWords
+ syncSpeech();toast('음성 인식 이름 '+speechWords().length+'개 저장')
+}
+function toggleSpeech(){
+ localStorage.speechLight=precise()?'1':'0'
+ syncSpeech();speechSettings();if(active)toast('마이크를 다시 켜면 적용돼요')
+}
+function installSpeech(){
+ saveSpeechWords()
+ speechProgress(0);Device.installSpeech()
+}
+function speechProgress(n){
+ speechPct=n>=0&&n<=100?n:null
+ if(n===101){localStorage.speechLight='0';syncSpeech()}
+ const button=$('speechInstall')
+ if(button){
+  button.disabled=speechPct!==null
+  button.textContent=speechPct!==null?'설치 중 '+n+'%':'다시 설치'
+  if(n===101)speechSettings()
+ }
+ if(n===101)toast('Whisper 설치 완료 · 마이크를 다시 켜세요')
+ if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'음성 모델 설치 실패 · 다시 시도해 주세요')
+}

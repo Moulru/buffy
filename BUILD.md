@@ -17,6 +17,11 @@ Linux x86_64에서 Bash, JDK 17, Python 3, CMake, zip, unzip, curl을 사용합�
 export SDK=/tmp/sdk AI=/tmp/ai
 curl -fL https://alphacephei.com/vosk/models/vosk-model-small-ko-0.22.zip -o assets/ko.zip
 bash engine/build.sh
+curl -fL https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.3 -o "$AI/whisper.tgz"
+curl -fL https://files.pythonhosted.org/packages/89/34/e2de2d97f3288512b9ea56f92e7452f8207eb5a0096500badf9dfd48f5e6/webrtcvad-2.0.10.tar.gz -o "$AI/vad.tgz"
+echo "870ba21409cdf66697dc4db15ebdb13bc67037d76c7cc63756c81471d8f1731a  $AI/whisper.tgz" | sha256sum -c - && tar -xzf "$AI/whisper.tgz" -C "$AI"
+echo "f1bed2fb25b63fb7b1a55d64090c993c9c9167b28485ae0bcdd81cf6ede96aea  $AI/vad.tgz" | sha256sum -c - && tar -xzf "$AI/vad.tgz" -C "$AI"
+bash engine/speech/build.sh
 # 최초 1회만 실행합니다. pass는 줄 하나로 작성하고 키와 같은 암호를 사용합니다.
 umask 077
 test -e "$SDK/pass" || openssl rand -hex 24 > "$SDK/pass"

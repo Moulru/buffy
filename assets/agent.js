@@ -88,10 +88,15 @@ function setup(){
  modal('로컬 AI 준비','<p>Qwen3 1.7B 모델을 Hugging Face에서 한 번 내려받아요. 약 1.11GB이며 Wi-Fi를 권장해요. 내려받는 동안 기본 음성 검색을 쓸 수 있어요.</p><button class="primary" onclick="closeModal();installAI()">AI 다운로드</button>')
 }
 function micStart(){
+ if(!active&&Device.speechReady&&!Device.speechReady()&&!localStorage.speechOffer){
+  localStorage.speechOffer='1'
+  return speechSettings(true)
+ }
+ if(!active)syncSpeech()
  if(active||localStorage.consent4==='yes'){if(!active&&!installed&&!installing&&localStorage.autoAI==='yes')installAI();return Device.mic()}
  modal('자율 어시스턴트 시작','<p>마이크를 켜면 앱을 보는 동안 한국어 대화를 기기에서 인식해요. 질문과 대화에 나온 게임 대상의 사전 조회를 위해 게임명과 검색어를 공개 웹 검색·게임 위키·Steam에 자동 전송해요. 이미지 원본도 해당 사이트에서 불러와요. 오인식된 단어가 포함될 수 있어요.</p><p>녹음은 저장하지 않아요. 최근 검색어와 결과는 기기에 남아요. 앱을 벗어나면 듣기를 멈춰요.</p>'+(installed?'':packed()?'<small>내장 Qwen3 1.7B · 최초 준비에 기기 여유 공간 1.5GB가 필요해요.</small>':'<small>Qwen3 1.7B · 최초 1회 약 1.11GB · Wi-Fi 권장</small>')+'<button class="primary" onclick="allowVoice(true)">동의하고 '+(installed?'시작':'AI 설치 및 시작')+'</button>'+(installed?'':'<button class="choice" onclick="allowVoice(false)">기본 음성 검색만 시작</button>'))
 }
-function allowVoice(ai){localStorage.consent4='yes';localStorage.autoAI=ai?'yes':'no';closeModal();if(ai)installAI();Device.mic()}
+function allowVoice(ai){syncSpeech();localStorage.consent4='yes';localStorage.autoAI=ai?'yes':'no';closeModal();if(ai)installAI();Device.mic()}
 function discard(){
  taskId++;clearTimeout(subjectTimer);callback=null
  if(window.Device&&Device.interrupt)Device.interrupt()
@@ -335,6 +340,21 @@ function turn(q,spoken,wallet=null){
  const history=history4.filter(h=>now-h.time<180000).map(h=>h.term)
  const last=history[history.length-1]||''
  const follow=/^(그럼|그건|그거|그걸|그놈|걔|얘|저거|이거|이건|그쪽|그재료|거기|그다음|다른건|어디|얼마|뭘로|약점|패턴|재료|드롭|보상)/.test(z)
+ // A complete, terse equipment request can run even while the AI is busy.
+ const quickGear=!wallet&&!follow&&/^([가-힣a-zA-Z0-9]{4,30}) +([가-힣a-zA-Z0-9]{2,18}) +(장비|무기|세팅|빌드)[?!.,]*$/.exec(q)
+ if(quickGear&&safe(q.replace(/[?!.,]+$/,''))&&!/^(추천|전용|종결|최고|최신|초반|초보|가성비|어떤|좋은|맞는|필요한)$/.test(quickGear[2])&&
+    (!title||digest(quickGear[1])===digest(title)||!spoken&&quickGear[1].length>=6)&&
+    (!gameHint||!spoken||digest(gameHint.name)===digest(quickGear[1]))){
+  const [,name,subject,intent]=quickGear
+  const query=subject+' '+intent
+  if(spoken&&name===title&&query===lastAuto&&now-lastAt<12000)return nextTurn()
+  gameHint=null
+  if(digest(title)!==digest(name))identify(name)
+  if(!spoken)teachSpeech(name,subject)
+  if(spoken){lastAuto=query;lastAt=now}
+  remember(subject);lookup(query,false,viewFrom(query))
+  return nextTurn()
+ }
  const hint=intro(q)
  if(hint&&!follow&&!patterns.some(([r])=>r.test(hint.name))){
   gameHint={...hint,time:now}
