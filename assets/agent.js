@@ -318,7 +318,7 @@ function inferGenre(fn){
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
 function intro(q){
- const m=q.match(/^(?:(?:나|우리|요즘|어제|지금|오늘|오늘은|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
+ const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금은?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
 function splitRequest(q){
@@ -358,6 +358,7 @@ function turn(q,spoken,wallet=null){
  const hint=intro(q)
  if(hint&&!follow&&!patterns.some(([r])=>r.test(hint.name))){
   gameHint={...hint,time:now}
+  primeSpeech(hint.name)
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
@@ -385,6 +386,10 @@ function turn(q,spoken,wallet=null){
   else {routing=true;inferGenre(nextTurn)}
  }
  if(heading&&heading[1].trim().length>=2&&(!title||/^(오늘은|지금|이제)/.test(z)||/해보자|게임시작|로전환|로바꿔/.test(z)))return selectGame(heading[1].trim(),heading[2])
+ // Explicit weakness questions already identify a target. Keep the CPU free for the next utterance.
+ const weakAsk=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
+ if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
+  return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
  if(!ready()){
   if(!title&&splitRequest(q)){const a=splitRequest(q);identify(a.name);remember(a.subject);lookup(a.query,false,viewFrom(a.query));return nextTurn()}
   if(!title){nextTurn();return toast('게임 이름을 먼저 말하거나 상단에서 선택하세요')}

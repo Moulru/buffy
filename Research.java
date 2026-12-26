@@ -486,6 +486,30 @@ class Research {
   }
   return null;
  }
+ static Page vulnerabilityGuide(String game,String q,String topic)throws Exception{
+  Document hits=koreanResults(game+" "+topic+" 약점");
+  Set<String> seen=new HashSet<>();
+  for(Element a:hits.select("a[href^=https]")){
+   String text=a.text(),url=a.absUrl("href");
+   if(!text.contains(topic)||!text.matches(".*(약점|취약).*")||!Web.safe(url)||!seen.add(url))continue;
+   if(seen.size()>3)break;
+   try{
+    Document d=Web.doc(url);
+    if(!Web.host(d.location()).equals(Web.host(url)))continue;
+    JSONObject data=Evidence.vulnerability(d,game,topic);
+    if(data==null)continue;
+    Page page=new Page(d.location());
+    page.score=240;page.facts.guide=data;
+    page.add(topic,data.getString("weakness"),page.url);
+    if(!data.optBoolean("roster")){
+     String image=d.select("meta[property=og:image]").attr("content");
+     if(Web.safe(image))page.photo(new Visuals.Picture(image,topic,page.url,"공략 대표 이미지",80));
+    }
+    return page;
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page koreanGuide(String game,String q,String topic)throws Exception{
   Document results=koreanResults(game+" "+topic);
   if(Evidence.production(q)){
@@ -1543,6 +1567,7 @@ class Research {
      Evidence.normalAttack(Evidence.ability(topic)).equals(norm(Evidence.ability(topic))))
    tasks.add(jobs.submit(()->localFrameGuide(game,q,topic)));
   if(Evidence.draw(q)&&game.matches(".*[가-힣].*"))tasks.add(jobs.submit(()->localDrawGuide(game,q,topic)));
+  if(Evidence.affinity(q)&&topic.matches(".*[가-힣].*"))tasks.add(jobs.submit(()->vulnerabilityGuide(game,q,topic)));
   tasks.add(jobs.submit(()->web(game,q,topic)));
   if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){
    String extra=topic+(place(q)?" location map":" best equipment build");

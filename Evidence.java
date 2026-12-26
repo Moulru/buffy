@@ -236,6 +236,46 @@ final class Evidence {
   }
  }
  static final Pattern materialType=Pattern.compile("(승급|돌파|각성|진화|한계돌파|강화|승격|초월)\\s*(?:재료|소재)$");
+ // Keep a boss profile separate from a roster. Roster rows must carry their own name.
+ static JSONObject vulnerability(Document d,String game,String topic)throws JSONException{
+  if(norm(topic).length()<2||sequel(d.title(),game))return null;
+  boolean direct=Research.belongs(d,game);
+  boolean listed=false;
+  for(String s:d.select("meta[name=keywords]").attr("content").split(",")){
+   if(sequel(s,game))return null;
+   if(norm(s).equals(norm(game)))listed=true;
+  }
+  if(!direct&&!listed)return null;
+  Pattern row=Pattern.compile(Pattern.quote(topic)+" *(?:[(][가-힣 ]{1,12}[)] *)?[-:：] *([가-힣]{1,5}속성) +(취약|조금 *취약) *[(]([1-9][0-9]?%)[)]");
+  Set<String> values=new HashSet<>();
+  for(Element e:d.select("b,strong,li,p,tr")){
+   Matcher m=row.matcher(e.text());
+   if(m.matches())values.add(m.group(1)+" "+m.group(2)+" "+m.group(3));
+   else if(e.text().startsWith(topic+" ")&&e.text().contains("취약 없음")&&e.text().length()<50)return null;
+  }
+  if(values.size()>1)return null;
+  if(!values.isEmpty())return new JSONObject().put("weakness",values.iterator().next()).put("roster",true);
+  String title=d.title().split(" +[:|] +")[0].trim();
+  if(!direct||!title.endsWith(" "+topic)||!norm(title).contains(norm(game))||title.matches(".*(?:비교|모음|[&/]).*"))return null;
+  Pattern item=Pattern.compile("(약점|내성|면역) *[:：] *([가-힣]{1,8}(?: [가-힣]{1,6})?(?:, *[가-힣]{1,8}(?: [가-힣]{1,6})?){0,7})");
+  JSONObject found=null;
+  for(Element list:d.select("ul,ol")){
+   JSONObject group=new JSONObject();
+   for(Element line:list.children()){
+    Matcher m=item.matcher(line.text());
+    if(!m.matches())continue;
+    if(group.has(m.group(1)))return null;
+    group.put(m.group(1),m.group(2));
+   }
+   if(!group.has("약점")||group.length()<2||group.getString("약점").matches(".*(불명|없음|미확인|무효).*"))continue;
+   if(found!=null)return null;
+   Set<String> unique=new HashSet<>();
+   for(String field:new String[]{"약점","내성","면역"})if(group.has(field))
+    for(String name:group.getString(field).split(", *"))if(!unique.add(norm(name)))return null;
+   found=new JSONObject().put("weakness",group.getString("약점")).put("defenses",group);
+  }
+  return found;
+ }
  static boolean affinity(String q){return norm(q).matches(".*(약점속성|속성약점|약점원소|원소약점)$");}
  static boolean needsStats(String q){return q.endsWith("필요 능력치");}
  static boolean cooldown(String q){return q.endsWith("쿨타임");}

@@ -57,7 +57,8 @@ JNI(jbyteArray,decode)(JNIEnv *env, jclass, jlong ptr, jshortArray audio, jstrin
     p.greedy.best_of = 1;
     p.temperature_inc = 0;
     p.n_threads = threads;
-    p.audio_ctx = std::max(384, n/320 + 64);
+    // Reserve more acoustic context for longer questions.
+    p.audio_ctx = std::max(320, n/320 + 64);
     p.max_tokens = 80;
     p.initial_prompt = env->GetStringUTFChars(words, nullptr);
     int rc = whisper_full(ctx, p, pcm.data(), n);

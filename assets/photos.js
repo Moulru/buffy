@@ -97,8 +97,9 @@ function showVisual(c){
  if(!c?.rows||localStorage.images5==='off')return
  if(c.view==='map'&&c.facts?.terrain)return terrainMap(c,panel,main)
  if(c.facts?.conditions?.length&&!c.facts?.point)return
- if(!['map','build'].includes(c.view))return
- const mode=c.view==='map'?'서식지·위치 지도':c.view==='build'?'장비 구성':'대상 이미지'
+ const profile=c.facts?.guide?.defenses
+ if(!profile&&!['map','build'].includes(c.view))return
+ const mode=profile?'공략 대표 이미지':c.view==='map'?'서식지·위치 지도':c.view==='build'?'장비 구성':'대상 이미지'
  const pics=(c.photos||[]).filter(p=>photoURL(p[0])&&photoURL(p[2])&&p[3]===mode).slice(0,mode==='장비 구성'?4:2)
  if(!pics.length)return
  const label=document.createElement('strong');label.innerHTML=I(c.view==='map'?'map-pin':'layers')+mode

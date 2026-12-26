@@ -8,7 +8,16 @@ function speechLabels(){
  const title=names[game]
  return [...new Set([title&&title!==AUTO&&safe(title)?title:'',...speechWords()].filter(Boolean))]
 }
+let hintTimer,transcriptTimer
+function primeSpeech(name){
+ if(!window.Device||!Device.speechMode||!precise()||!safe(name))return
+ clearTimeout(hintTimer)
+ const terms=[...new Set([name,...speechWords()])]
+ Device.speechMode(true,terms.join(', ').slice(0,160))
+ hintTimer=setTimeout(syncSpeech,150000)
+}
 function syncSpeech(){
+ clearTimeout(hintTimer)
  if(!window.Device||!Device.speechMode)return
  if(!active)usingWhisper=precise()
  Device.speechMode(precise(),speechLabels().join(', ').slice(0,160))
@@ -29,7 +38,12 @@ function joinSpeechNames(s){
 }
 function transcribed(text){
  if(!active)return
- const s=text.replace(/[.?!。？！]+$/,'').replace(/[,，]+/g,' ').replace(/ +/g,' ').trim()
+ // A single recording can contain both an introduction and a question.
+ // Preserve embedded dots (URLs, decimals) for the privacy filter.
+ const s=text.replace(/^([^.!?]{2,60})[.!?]+ +(?=[가-힣])/, (all,first)=>{
+  const h=intro(first)
+  return h&&!h.rest?first+' ':all
+ }).replace(/[.?!。？！]+$/,'').replace(/[,，]+/g,' ').replace(/ +/g,' ').trim()
  if(s.length>120||/(.{4,})\1\1/.test(s.replace(/ /g,'')))return
  if(!s||/^[(\[].*[)\]]$/.test(s))return
  heard(s,true)
@@ -71,4 +85,23 @@ function speechProgress(n){
  }
  if(n===101)toast('Whisper 설치 완료 · 마이크를 다시 켜세요')
  if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'음성 모델 설치 실패 · 다시 시도해 주세요')
+}
+
+function clearTranscript(){
+ clearTimeout(transcriptTimer)
+ $('editSpeech').hidden=true
+ $('query').placeholder='게임에 대해 물어보세요'
+}
+function showTranscript(s,done){
+ clearTimeout(transcriptTimer)
+ $('query').placeholder=s
+ $('editSpeech').hidden=!done||s.length>120
+ transcriptTimer=setTimeout(clearTranscript,20000)
+}
+function reviseTranscript(){
+ const q=$('query')
+ if(!active||q.value||$('editSpeech').hidden)return
+ q.value=q.placeholder
+ clearTranscript()
+ q.focus()
 }

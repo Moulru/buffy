@@ -15,6 +15,25 @@ if __name__=='__main__':
  with sync_playwright() as p:
   t,errors=open_app(p)
   E=t.evaluate
+  E("""Device.speechReady=()=>true
+   Device.speechMode=(on,words)=>window.context=words
+   transcribed('요즘은 연습 게임 다시 하는 중이야.')""")
+  assert E("context==='연습 게임'&&!localStorage.speechWords&&!window.args")
+  t.click('#editSpeech')
+  assert t.input_value('#query')=='요즘은 연습 게임 다시 하는 중이야'
+  E("transcribed('새로운 입력')")
+  assert t.input_value('#query').startswith('요즘은')
+  t.fill('#query','')
+  E("document.activeElement.blur();voice('off')")
+  assert E("!context&&!gameHint&&$('editSpeech').hidden")
+  E("voice('on');transcribed('오늘은 가상세계 켰어. 그림자왕 약점이랑 어떤 속성이 잘 먹히는지 알려줘')")
+  assert E('!window.ai')
+  assert E("args.slice(1,4)")==['가상세계','그림자왕 약점 속성','그림자왕']
+  E("window.last=args;transcribed('오늘은 가상세계 켰어. 우리집 전화번호는 뭐야')")
+  assert E("last===args")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   E("""voice('off'); installed=false;held=true
    Device.speechReady=()=>true
    Device.speechMode=(high,s)=>window.bias=[high,s]
