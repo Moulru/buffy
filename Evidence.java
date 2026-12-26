@@ -1440,7 +1440,7 @@ final class Evidence {
    return;
   }
  }
- static boolean combo(String q){return q.endsWith(" 진화 조합");}
+ static boolean combo(String q){return q.endsWith(" 진화 조합")||q.endsWith(" 돌파 조합");}
  static boolean unlockRule(String q){return q.endsWith(" 해금 조건")&&!milestone.matcher(q).find();}
  static boolean discovery(String q){return combo(q)||unlockRule(q);}
  static String weaponLevel(Document d,String level){
@@ -1458,10 +1458,79 @@ final class Evidence {
   }
   return max>0?"최대 레벨 ("+max+")":level;
  }
+ // Join a support-item table to a separate weapon progression table by exact weapon name.
+ void pairedUpgrade(Document d,String topic)throws JSONException{
+  String support="",effect="",result="",level="";
+  Pattern weapon=Pattern.compile("^"+Pattern.quote(topic)+" *[(]([가-힣A-Za-z0-9 ]{2,24})[)]$");
+  for(Element table:d.select("table")){
+   List<Element> rows=table.select("tr");
+   if(rows.size()<2||rows.size()>150)continue;
+   Element head=rows.get(0);
+   String header=norm(noNotes(head.text()));
+   boolean pair=header.equals("이름설명돌파조합")&&head.childrenSize()==3;
+   if(!pair){
+    if(!header.startsWith("무기1단계")||!header.endsWith("파이널")||head.childrenSize()>15)continue;
+    boolean ordered=true;
+    for(int i=1;i<head.childrenSize()-1;i++)if(!norm(head.child(i).text()).equals(i+"단계"))ordered=false;
+    if(!ordered)continue;
+   }
+   for(Element row:rows){
+    if(row.childrenSize()!=head.childrenSize())continue;
+    if(pair){
+     if(!Arrays.asList(noNotes(row.child(2).text()).split(" *, *")).contains(topic))continue;
+     String label=noNotes(row.child(0).text());
+     if(!label.matches("[가-힣A-Za-z0-9 ]{2,24}")||!support.isEmpty()&&!support.equals(label))return;
+     support=label;effect=noNotes(row.child(1).text());
+    }else{
+     Matcher m=weapon.matcher(noNotes(row.child(0).text()));
+     if(!m.matches())continue;
+     String rank=head.child(head.childrenSize()-2).text();
+     if(!result.isEmpty()&&(!result.equals(m.group(1))||!level.equals(rank)))return;
+     result=m.group(1);level=rank;
+    }
+   }
+  }
+  if(support.isEmpty()||result.isEmpty()||effect.length()>45)return;
+  // Only use a shared image-label prefix if all three icons are present.
+  Map<String,String> icons=new HashMap<>();
+  for(Element img:d.select("img[alt][src]")){
+   String src=img.absUrl("src");
+   if(Visuals.usable(src))icons.put(norm(img.attr("alt")),src);
+  }
+  String prefix=null;
+  for(String key:icons.keySet())if(key.endsWith(norm(topic))){
+   String p=key.substring(0,key.length()-norm(topic).length());
+   if(p.length()<=6&&icons.containsKey(p+norm(support))&&icons.containsKey(p+norm(result))){
+    if(prefix!=null){prefix=null;break;}
+    prefix=p;
+   }
+  }
+  JSONArray steps=new JSONArray();
+  for(String name:new String[]{topic,support,result})steps.put(pair(name,prefix==null?"":icons.get(prefix+norm(name))));
+  String extra="";
+  for(Element h:d.select("h2,h3,h4,h5,h6")){
+   if(!h.text().replaceFirst("^[0-9. ]+","").replace("[편집]","").trim().equals(topic))continue;
+   Element block=h;
+   for(int i=0;i<5&&block!=null;i++,block=block.parent()){
+    Element next=block.nextElementSibling();
+    if(next==null||next.selectFirst("h2,h3,h4,h5,h6")!=null)continue;
+    String body=next.text();
+    if(body.length()>4500||!norm(body).contains(norm(support)))continue;
+    Matcher skip=Pattern.compile("단,? ([가-힣0-9 ]{2,30}단계까지 올리면) 돌파스킬 없이 돌파가 가능").matcher(body);
+    if(skip.find())extra=skip.group(1)+" 지원품 없이 돌파 가능";
+    break;
+   }
+   break;
+  }
+  guide=new JSONObject().put("combination",steps).put("level",level).put("breakthrough",true)
+    .put("action",effect).put("exception",extra);
+ }
+ static String noNotes(String s){return s.replaceAll("\\[[A-Za-z0-9가-힣]+\\]","").trim();}
  void discoveryGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=norm(d.title()),slug=norm(game);
   if(!title.contains(slug)||title.matches(".*"+Pattern.quote(slug)+"[0-9].*"))return;
   if(combo(q)){
+   if(q.endsWith(" 돌파 조합")){pairedUpgrade(d,topic);return;}
    if(!title.contains(norm(topic)))return;
    Pattern rule=Pattern.compile("^"+Pattern.quote(topic)+" *(?:을|를) (.{1,12}레벨)까지 올리고 (.{1,22}?) *(?:을|를) 보유한 상태에서,? (.{1,44}?) 열면 (.{1,22}?) *(?:으)?로 진화");
    for(Element p:d.select("p")){

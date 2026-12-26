@@ -515,7 +515,7 @@ class Research {
   }
   if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
   if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
-  if(Evidence.combo(q))alt="무기 목록";
+  if(Evidence.combo(q))alt=q.endsWith(" 돌파 조합")?"스킬 돌파 조합표":"무기 목록";
   if(Evidence.unlockRule(q))alt=topic+" 잠금 해제";
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.budget(q)){
@@ -871,6 +871,7 @@ class Research {
    }
    if(Evidence.equipment(q))return name.matches(".*(공략|효과).*")?0:1;
    if(Evidence.discovery(q)){
+    if(q.endsWith(" 돌파 조합")&&name.startsWith(norm(game)+"스킬"))return -1;
     if(Evidence.combo(q)&&name.startsWith(norm(game)+"무기목록"))return -1;
     if(name.contains(norm(topic))||name.matches(".*(목록|도감).*"))return 0;
     String stem=topic.contains(" ")?topic.substring(0,topic.lastIndexOf(' ')):topic;

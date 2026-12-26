@@ -437,13 +437,14 @@ function turn(q,spoken,wallet=null){
   })
  }
  const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)
- const combine=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
+ const passive=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(진화|돌파|업그레이드)(?:시키려면|하려면|할 때|하려는데) *(?:무슨|어떤|어느)? *(?:패시브|지원품|보조 *스킬|장신구)/)
+ const combine=passive||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
  if(title&&!follow&&(socketOrder||combine)){
   const phrase=(socketOrder||combine)[1].trim()
   if(safe(phrase))return think(promptFor('Copy only the item name exactly, without a trailing object particle.',phrase),16,raw=>{
    const name=raw.trim()
    const item=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
-   submit(item+(socketOrder?' 룬 순서':' 진화 조합'),'guide',item)
+   submit(item+(socketOrder?' 룬 순서':passive?.[2]==='돌파'?' 돌파 조합':' 진화 조합'),'guide',item)
   })
  }
  const stock=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:풀|최종|전체|끝까지) *(승급|돌파)(?:까지|에)? *(?:재료 *(?:중에|중)? *)?([가-힣A-Za-z0-9 ',\-]{2,110}?개) *(?:있는데|모았는데|있어|있으면)[, ]+(?:각각 *|각 *|둘 *다 *)?(?:몇 *개|얼마나) *(?:더|부족|필요)/)

@@ -225,6 +225,26 @@ final class Followup {
   }
   return null;
  }
+ // A bilingual store title can identify the leading wiki result without a second search.
+ static String localizedWikiTitle(Document hits,String game){
+  Element first=hits.selectFirst(".result:not(.result--ad) a.result__a");
+  if(first==null)return "";
+  String name=first.text().split(" [-|–] ")[0];
+  if(!name.matches("[a-zA-Z0-9 ':.-]{4,52}")||!name.replaceAll("[^0-9]","").equals(game.replaceAll("[^0-9]","")))return "";
+  try{
+   String wiki=Research.destination(first);
+   if(!Web.safe(wiki)||!Web.host(wiki).contains("wiki"))return "";
+   for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+    String url=Research.destination(a);
+    if(!url.startsWith("https://play.google.com/store/apps/details?id=")||!Web.safe(url))continue;
+    String listing=a.text().split(" [-–] ")[0];
+    if(listing.endsWith(")")&&listing.indexOf('(')>0&&
+       norm(listing.substring(0,listing.indexOf('('))).equals(norm(name))&&
+       norm(listing.substring(listing.indexOf('('))).equals(norm(game)))return norm(name);
+   }
+  }catch(Exception ignored){}
+  return "";
+ }
  static JSONObject cover(Research.Page p,String game){
   if(game.length()>60||norm(game).length()<2||Thread.currentThread().isInterrupted())return null;
   CoverEntry known=lastCover;
@@ -236,6 +256,7 @@ final class Followup {
   if(result==null&&!Thread.currentThread().isInterrupted())try{
    Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game));
    String expanded=expandedTitle(hits,game);
+   if(expanded.isEmpty())expanded=localizedWikiTitle(hits,game);
    for(Element link:hits.select("a.result__a")){
     String title=link.text().split(" [-|–] ")[0];
     if(!norm(title).equals(norm(game))&&(expanded.isEmpty()||!norm(title).equals(expanded))&&(p.artTitle.isEmpty()||!norm(title).equals(norm(p.artTitle))))continue;
