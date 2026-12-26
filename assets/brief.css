@@ -307,3 +307,12 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .unitCost .resources>div.unitPlan{flex-direction:column;align-items:flex-start;gap:.4vh;font-size:2.15vh}
 .unitPlan .minus{color:#ff968e}
 .unitPlan .plus{color:#70ecd0}
+.zoneCrop{display:block;width:56%;height:100%;overflow:hidden;background:#090e15}
+main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height:100%;border-radius:0}
+@media(min-aspect-ratio:6/5){
+ .mapGuide .zoneCrop{position:absolute;inset:0;width:var(--mapWidth)}
+}
+.mapGuide .zoneList{gap:1.15vh}
+.zoneList.bilingual{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mapGuide .zoneList section{background:#162434;border-radius:1.2vh;padding:1vh 1.2vw;font-size:min(2.35vh,1.5vw);line-height:1.4}
+.mapGuide .zoneList b{color:#74e3d2}

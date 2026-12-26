@@ -16,6 +16,15 @@ class Extraction62 {
      Research.mapData(Jsoup.parse(html,url),"주차장","")!=null||
      Research.mapData(Jsoup.parse(html.replace("/arena-","https://other.example/arena-"),url),"연습장","")!=null)
    throw new AssertionError();
+  String spots=html.replace("West","A Site").replace("East","B Site")
+   .replace("서문\"", "서문\",\"en\":\"West gate\",\"x\":45,\"y\":60");
+  JSONObject zones=Research.mapData(Jsoup.parse(spots,url),"연습장","").getJSONObject("zones");
+  if(zones.getJSONArray("A Site").length()!=1||zones.getJSONArray("A Site").getJSONArray(0).getInt(2)!=45||
+     zones.getJSONArray("B Site").getJSONArray(0).length()!=2)throw new AssertionError();
+  String groups=html.split("<script")[0]+"<h2>A Site 콜아웃</h2><h3>입구</h3><ul><li><b>Door:</b></li><li><b>Door:</b></li></ul>"+
+    "<h3>안쪽</h3><ul><li><strong>Box:</strong></li></ul><h2>Mid 콜아웃</h2><ul><li><b>East</b></li><li><b>West</b></li></ul>";
+  org.json.JSONArray parts=Research.mapData(Jsoup.parse(groups,url),"연습장","").getJSONObject("zones").getJSONArray("A Site");
+  if(parts.length()!=2||parts.getJSONArray(0).getJSONArray(1).length()!=1||!parts.getJSONArray(1).getString(0).equals("안쪽"))throw new AssertionError();
   String hits="<div class=result><a>XY2 Arena 콜아웃</a>가상 게임 2</div>"+
    "<div class=result><a href='/xy2-arena-guide'>XY2 연습장 콜아웃</a></div>";
   if(!Research.pairedMap(Jsoup.parse(hits,url).select("a"),"xy2 arena","가상 게임 2","연습장")||

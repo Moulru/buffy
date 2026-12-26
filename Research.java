@@ -1348,6 +1348,7 @@ class Research {
    }
   }
   if(image.isEmpty())return null;
+  JSONObject zones=new JSONObject();
   Map<String,List<String>> groups=new LinkedHashMap<>();
   for(Element script:doc.select("script[type=application/json]")){
    String data=script.data();int pos=data.indexOf("\"callouts\":[");
@@ -1360,6 +1361,14 @@ class Research {
     if(group.isEmpty()||name.isEmpty()||group.length()>24||name.length()>24)continue;
     if(!groups.containsKey(group))groups.put(group,new ArrayList<>());
     groups.get(group).add(name);
+    if(group.matches("[A-Z] Site")){
+     if(!zones.has(group))zones.put(group,new JSONArray());
+     String en=call.optString("en");
+     JSONArray entry=new JSONArray().put(name).put(en.length()<=24?en:"");
+     double x=call.optDouble("x"),y=call.optDouble("y");
+     if(x>=0&&x<=100&&y>=0&&y<=100)entry.put(x).put(y);
+     zones.getJSONArray(group).put(entry);
+    }
    }
    break;
   }
@@ -1368,13 +1377,24 @@ class Research {
    String group=h.text().replaceFirst(" 콜아웃$","");
    if(group.equals(h.text())||!group.matches("[a-zA-Z ]{2,18}"))continue;
    List<String> names=new ArrayList<>();
-   for(Element e=h.nextElementSibling();e!=null&&!e.tagName().equals("h2")&&names.size()<9;e=e.nextElementSibling()){
+   JSONArray sections=new JSONArray(),items=new JSONArray();
+   String heading=group;
+   for(Element e=h.nextElementSibling();e!=null&&!e.tagName().equals("h2")&&names.size()<36;e=e.nextElementSibling()){
+    if(e.tagName().equals("h3")){
+     if(items.length()>0)sections.put(new JSONArray().put(heading).put(items));
+     items=new JSONArray();
+     heading=e.text().length()<=34?e.text():group;
+    }
     for(Element b:e.select("li > b:first-child,li > strong:first-child")){
      String name=b.text().replaceFirst(":$","");
-     if(name.matches("[a-zA-Z0-9 '-]{2,20}")&&!names.contains(name))names.add(name);
+     if(name.matches("[a-zA-Z0-9 '-]{2,20}")&&!names.contains(name)&&names.size()<36){names.add(name);items.put(name);}
     }
    }
-   if(names.size()>=2)groups.put(group,names);
+   if(items.length()>0)sections.put(new JSONArray().put(heading).put(items));
+   if(names.size()>=2){
+    groups.put(group,names);
+    if(group.matches("[A-Z] Site"))zones.put(group,sections);
+   }
   }
   JSONArray rows=new JSONArray();
   for(String region:groups.keySet()){
@@ -1382,7 +1402,7 @@ class Research {
    List<String> names=groups.get(region);
    rows.put(new JSONArray().put(region).put(mapNames(names)));
   }
-  return rows.length()<2?null:new JSONObject().put("mapRows",rows).put("mapImage",image).put("inGame",localized);
+  return rows.length()<2?null:new JSONObject().put("mapRows",rows).put("zones",zones).put("mapImage",image).put("inGame",localized);
  }
  static String mapNames(List<String> names){
   StringBuilder b=new StringBuilder();

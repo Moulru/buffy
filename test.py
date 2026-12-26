@@ -325,6 +325,15 @@ if __name__=='__main__':
   assert E("$('title').textContent.includes('이미 충족')&&!document.querySelector('.batchMeter')&&$('results').textContent.includes('가루0개')")
   assert E("!JSON.stringify(cache).includes('17개 있는데')")
   assert not errors,errors
+  E("identify('연습장');heard('훈련장 C 사이트 주변 콜아웃만 보여줘',true);inferred(ai[0],'훈련장')")
+  assert E("args[2]==='훈련장 콜아웃 지도'&&queryContext.site==='C Site'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['훈련장','지도']],facts:{guide:{mapRows:[['C Site','동문'],['Mid','중앙']],inGame:true,zones:{'C Site':[['동문','East gate']]}}}})""")
+  assert E("$('results').textContent.includes('East gate')&&!$('results').textContent.includes('중앙')")
+  E("heard('훈련장 D 지점 쪽 콜아웃 알려줘',true);inferred(ai[0],'훈련장')")
+  assert E("$('title').textContent.includes('미확인')&&$('results').textContent.includes('중앙')")
+  E("lookup(current.q)")
+  assert E("!queryContext&&$('title').textContent.includes('구역별')")
   E("identify('연습장');heard('광물 1234에 가스 155이면 정찰선 몇 기까지 뽑아?',true)")
   assert E("!ai[1].includes('1234')")
   E("inferred(ai[0],'정찰선')")

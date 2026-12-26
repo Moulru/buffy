@@ -264,8 +264,40 @@ function showFacts(c){
    $('desc').textContent=g.inGame?'게임 내 지명 일부':'커뮤니티 명칭 · 게임 내 표기와 다를 수 있어요'
    $('desc').textContent+='　·　출처 '+c.label
    el.innerHTML='<div class="mapGuide">'+picture(g.mapImage)+'<div>'+g.mapRows.map(([area,names])=>'<section><b>'+esc(area)+'</b><div>'+esc(names)+'</div></section>').join('')+'</div></div>'
-   const img=el.querySelector('.mapGuide img')
-   if(img)img.onerror=()=>img.remove()
+   const site=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.site:null
+   const zone=site&&g.zones?.[site]
+   if(site&&!zone)$('title').textContent=c.subject+' · '+site+' 미확인 · 전체 지도'
+   const guide=el.querySelector('.mapGuide'),img=guide.querySelector('img')
+   if(zone?.length){
+    $('title').textContent=c.subject+'　·　'+site+' 콜아웃'
+    const panel=guide.querySelector('div')
+    panel.className=g.inGame?'zoneList bilingual':'zoneList'
+    const limit=g.inGame?10:4
+    panel.innerHTML=zone.slice(0,limit).map(([name,data])=>'<section><b>'+esc(name)+'</b><div>'+esc(g.inGame?data:data.join(' · '))+'</div></section>').join('')
+    if(zone.length>limit)$('desc').textContent+=' · 일부 표시'
+    if(img&&g.inGame&&zone.length>=2&&zone.every(row=>row.length===4)){
+     const box=document.createElement('span')
+     box.className='zoneCrop'
+     img.replaceWith(box);box.append(img)
+     const zoom=()=>{
+      if(!img.naturalWidth||img.naturalWidth!==img.naturalHeight)return
+      const axis=i=>zone.map(row=>row[i])
+      const bounds=i=>[Math.min(...axis(i)),Math.max(...axis(i))]
+      const [l,r]=bounds(2),[t,b]=bounds(3)
+      const scale=Math.min(2.5,100/(Math.max(r-l,b-t)+20))
+      if(scale<=1||l===r&&t===b)return
+      const pivot=center=>Math.max(0,Math.min(100,(center*scale-50)/(scale-1)))+'%'
+      img.style.transformOrigin=pivot((l+r)/2)+' '+pivot((t+b)/2)
+      img.style.transform='scale('+scale+')'
+     }
+     img.onload=zoom
+     if(img.complete)zoom()
+    }
+   }
+   if(img){
+    img.onerror=()=>{(img.closest('.zoneCrop')||img).remove()}
+    if(img.complete&&!img.naturalWidth)img.onerror()
+   }
    return true
   }
   if(g.frameRows){

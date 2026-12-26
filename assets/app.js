@@ -116,7 +116,7 @@ function lookup(q,force=false,view='',clock=null,stats=null,wallet=null,target=n
  gearStats=stats&&{stats,request:seq+1}
  skillClock=clock&&{...clock,request:seq+1}
  warm=null;discard();idle();if(current&&current.q!==q)previous=current.q
- clearTimeout(deadline);let n=++seq,hit=stored(q),stale=hit&&(target?.streak&&!hit.facts?.guide?.drawRule||!hit.version16||!hit.photos||Date.now()-hit.time>1800000)
+ clearTimeout(deadline);let n=++seq,hit=stored(q),stale=hit&&(target?.site&&!hit.facts?.guide?.zones||target?.streak&&!hit.facts?.guide?.drawRule||!hit.version16||!hit.photos||Date.now()-hit.time>1800000)
  if(!view){view=hit?.view||viewFrom(q);remember(hit?.subject||subjectText(q)||q)}
  wake()
  if(hit&&!force&&!stale){render(hit,'');summarize(hit);return}

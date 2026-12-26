@@ -553,11 +553,12 @@ function turn(q,spoken,wallet=null){
  }
  const callout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:맵 *)?(?:미니맵|콜아웃)/)
  if(title&&spoken&&!follow&&callout&&!/층|지하|던전/.test(q)&&/콜아웃|(?:구역|지역|장소|위치) *(?:명칭|이름)/.test(q)){
-  const phrase=callout[1].trim()
+  const zone=callout[1].trim().match(/^(.+?) +([a-z]) *(?:사이트|지점|site) *(?:쪽|주변|근처|내부)?$/i)
+  const phrase=(zone?zone[1]:callout[1]).trim()
   return think(promptFor('Copy only the map name verbatim, omitting introductory fillers.',phrase),18,raw=>{
    const name=raw.trim()
    const target=safe(name)&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
-   submit(target+' 콜아웃 지도','guide',target)
+   submit(target+' 콜아웃 지도','guide',target,null,null,zone?{site:zone[2].toUpperCase()+' Site'}:null)
   })
  }
  const punish=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(?:막고|막으면|가드 *후|가드하면) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:(?:이?랑|하고|와|과|또는|,|대) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:중(?:에|에서)? *)?(?:(?:뭐가|어느 *쪽이|어떤 *게|뭘로) *)?(?:딜캐|확정|반격|퍼니시|가능)|(?:으로 *)?(?:딜캐|확정 *반격|반격|퍼니시))/)
