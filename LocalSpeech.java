@@ -50,7 +50,7 @@ final class LocalSpeech extends ModelFile {
      offset+=n;
      if(offset<frame.length)continue;
      offset=0;
-     short[] clip=gate.add(frame,voiced(handle,frame));
+     short[] clip=gate.add(frame,voiced(handle,frame),hints.isEmpty());
      if(clip!=null)queue.offer(clip,gate.endedAt(android.os.SystemClock.elapsedRealtime()));
     }
    }catch(IllegalStateException ignored){ /* Session loop handles a stopped reader. */ }

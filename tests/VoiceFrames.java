@@ -52,6 +52,18 @@ public class VoiceFrames {
   if(gate.endedAt(1000)!=400||clip.length!=61*320||clip[11*320]!=7)throw new AssertionError();
   for(int i=0;i<499;i++)if(gate.add(frame,true)!=null)throw new AssertionError();
   if(gate.add(frame,true).length!=160000||gate.endedAt(12000)!=12000)throw new AssertionError();
+  for(int count:new int[]{20,84,85}){
+   for(int i=0;i<count;i++)gate.add(frame,true,true);
+   int tail=count<=84?44:30;
+   for(int i=1;i<tail;i++)if(gate.add(frame,false,true)!=null)throw new AssertionError();
+   if(gate.add(frame,false,true).length!=(count+30)*320||gate.endedAt(2000)!=2000-tail*20)
+    throw new AssertionError("standalone name or timing");
+  }
+  for(int i=0;i<65;i++)gate.add(frame,true,true);
+  for(int i=0;i<39;i++)if(gate.add(frame,false,true)!=null)throw new AssertionError("name split");
+  for(int i=0;i<60;i++)gate.add(frame,true,true);
+  for(int i=0;i<29;i++)gate.add(frame,false,true);
+  if(gate.add(frame,false,true).length!=(65+39+60+30)*320)throw new AssertionError("lost follow-up");
   System.out.println("Speech frame boundaries OK");
  }
 }

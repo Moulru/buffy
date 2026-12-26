@@ -577,7 +577,11 @@ function showFacts(c){
    $('title').textContent=list?g.skillOwner+'　·　고유 기술 '+metrics.length+'개':(g.skillOwner||c.subject)+'　·　'+prefix+answer
    $('desc').textContent=g.caption||g.condition||(g.edition?'확장팩　'+g.edition:label==='강화 피해'?'기본 → 강화 후':label)
    const entry=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.entry:null
-   const admission=admissionSummary(label,answer,entry)
+   if(g.historical){
+    $('title').textContent=c.subject+'　·　현재 입장 명성 미확인'
+    $('desc').textContent='아래 수치는 해당 시즌 공지 기준입니다'
+   }
+   const admission=!g.historical&&admissionSummary(label,answer,entry)
    if(admission){
     $('tag').innerHTML=I('layers')+admission.comparison
     $('title').textContent=c.subject+'　·　'+admission.verdict
@@ -623,7 +627,7 @@ function showFacts(c){
     el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+info.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(String(v))+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
     return true
    }
-   const rows=metrics.slice(g.cardPair?2:list||g.paired?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
+   const rows=metrics.slice(g.cardPair?2:list||g.paired||g.historical?0:1).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
    const cycle=g.category==='보스 체력'&&metrics.find(([key])=>key==='다음 회차')
    const rate=g.spawnRate
    const visual=Number.isFinite(rate)&&rate>=0&&rate<=100?'<span class="chanceDial" style="--rate:'+rate+'%"><strong>'+rate+'%</strong></span>':picture(g.image)

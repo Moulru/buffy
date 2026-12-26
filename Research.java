@@ -1333,6 +1333,21 @@ class Research {
    }finally{for(Future<?> job:pending)job.cancel(true);}
   }finally{if(titles!=null)titles.cancel(true);}
  }
+ static Page launchNotice(String game,String topic)throws Exception{
+  Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+topic));
+  int remaining=2;
+  for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
+   String url=destination(a);
+   if(!Web.safe(url)||!a.text().matches("시즌 [0-9]{1,2} Act [0-9]{1,2}[.] "+java.util.regex.Pattern.quote(topic)+" - .*"+java.util.regex.Pattern.quote(game)+".*"))continue;
+   if(remaining--<=0||Thread.currentThread().isInterrupted())break;
+   Document d=Web.doc(url);
+   if(!Web.host(url).equals(Web.host(d.location())))continue;
+   Page p=new Page(d.location());
+   p.facts.launchEntry(d,game,topic);
+   if(p.facts.guide!=null){p.add(topic,"시즌 공지",p.url);return p;}
+  }
+  return null;
+ }
  static Page raid(String game,String q,String topic)throws Exception{
   String mode=q.substring(topic.length(),q.lastIndexOf(" 입장 ")).trim();
   Document hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+q));
@@ -1340,20 +1355,24 @@ class Research {
   try{
    for(Element a:hits.select(".result:not(.result--ad) a.result__a")){
     String url=destination(a);
-    if(!Web.safe(url)||!norm(Evidence.raidTitle(a.text())).equals(norm(topic)))continue;
+    if(!Web.safe(url))continue;
+    if(!mode.isEmpty()&&manual==null&&a.text().contains(" "+topic+" 패턴 정리 | ")){
+     manual=readers.submit(()->Web.doc(url));continue;
+    }
+    if(!Evidence.raidIdentity(a.text(),game,topic))continue;
     if(Web.host(url).contains("wiki")){
      if(wiki==null)wiki=readers.submit(()->Web.doc(url));
     }else if(!mode.isEmpty()&&manual==null&&norm(a.text()).equals(norm(topic)))
      manual=readers.submit(()->Web.doc(url));
    }
-   if(wiki==null)return null;
+   if(wiki==null)return mode.isEmpty()?launchNotice(game,topic):null;
    Document d=wiki.get();
    Page p=new Page(d.location());
    Document reference=manual==null?null:manual.get();
    p.facts.raidGuide(d,reference,game,topic,mode);
    if(p.facts.guide==null)return null;
    p.add(topic,q,p.url);
-   if(reference!=null)p.add(topic,q,reference.location());
+   if(reference!=null)p.add(topic,mode+" 최저 입장 레벨 대조",reference.location());
    return p;
   }finally{
    if(wiki!=null)wiki.cancel(true);
@@ -1559,7 +1578,7 @@ class Research {
   return null;
  }
  static Page query(String game,String q,String topic,String id)throws Exception{
-  if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
   boolean season=q.equals(topic+" 이번 시즌 인기 빌드 패시브");
   if(season||q.equals(topic+" 룬 순서")){
    try{

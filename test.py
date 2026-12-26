@@ -352,6 +352,14 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  assert E("spokenAdmission('하드 빛 몇 렙부터 갈 수 있어?').join(' ')==='빛 하드 입장 레벨'")
+  assert E("!spokenAdmission('하드 안개 성 가려면 명성 얼마 필요해?')")
+  assert E("!spokenAdmission('123456 가려면 명성 얼마 필요해?')")
+  E("transcribed('지금 연습장 켰어');transcribed('시험 레이드 가려면 명성 얼마 필요해?')")
+  assert E("args[2]==='시험 레이드 입장 명성'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['시험 레이드','공지']],
+    facts:{guide:{category:'시즌 공지',historical:true,profile:true,metrics:[['당시 명성','1,234'],['당시 레벨','80']]}}})""")
+  assert E("$('title').textContent.includes('현재 입장 명성 미확인')&&$('results').textContent.includes('1,234')")
   assert E("entryCheck('내 레벨이 85인데 하드 안개 성 갈 수 있어?').query==='안개 성 하드 입장 레벨'")
   assert E("entryCheck('지금 팔십오렙인데 안개 성 입장 돼?').value===85")
   assert E("!entryCheck('내 번호 12345인데 안개 성 입장 가능해?')")

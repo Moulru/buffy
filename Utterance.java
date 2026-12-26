@@ -76,7 +76,8 @@ final class Utterance {
  private final short[] pcm=new short[FRAME*500];
  private int frames,voice,quiet,tailMs;
  long endedAt(long now){return now-tailMs;}
- short[] add(short[] frame,boolean speech){
+ short[] add(short[] frame,boolean speech){return add(frame,speech,false);}
+ short[] add(short[] frame,boolean speech,boolean noHints){
   if(!speech && voice==0 && frames==PRE){
    System.arraycopy(pcm,FRAME,pcm,0,(PRE-1)*FRAME);
    frames--;
@@ -84,8 +85,12 @@ final class Utterance {
   System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
   if(speech){voice++;quiet=0;}
   else if(voice>0)quiet++;
-  if(quiet<30 && frames*FRAME<pcm.length)return null;
-  short[] result=voice>=16?Arrays.copyOf(pcm,frames*FRAME):null;
+  // A short unprompted name may be followed by a pause before the request.
+  // Wait a little longer but keep the original decoder tail for standalone names.
+  int silence=noHints&&voice>=16&&voice<=84?44:30;
+  if(quiet<silence && frames*FRAME<pcm.length)return null;
+  int retained=frames-Math.max(0,quiet-30);
+  short[] result=voice>=16?Arrays.copyOf(pcm,retained*FRAME):null;
   tailMs=quiet*20;
   frames=voice=quiet=0;
   return result;

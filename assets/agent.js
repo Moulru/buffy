@@ -376,6 +376,14 @@ function inferGenre(fn){
 }
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
+function spokenAdmission(q){
+ const level=/^(하드|노말|이지|익스트림|헬) +([가-힣A-Za-z0-9 ]{1,30}?) +몇 *(?:렙|레벨) *부터 *(?:갈 수|갈수|들어갈 수|입장할 수) *(?:있어|있지|있나요|있을까)[.?!]*$/.exec(q)
+ if(level&&safe(level[2])&&!/하드|노말|이지|익스트림|헬/.test(level[2]))
+  return [level[2],level[1]+' 입장 레벨']
+ const fame=/^([가-힣A-Za-z0-9 ]{2,30}?) +(?:가려면|들어가려면|입장하려면) +명성(?:이)? *(?:얼마|몇) *(?:필요해|필요하지|필요한데|필요할까|필요한가요)[.?!]*$/.exec(q)
+ if(fame&&safe(fame[1])&&!/하드|노말|이지|익스트림|헬/.test(fame[1]))return [fame[1],'입장 명성']
+ return null
+}
 function intro(q){
  const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금은?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
@@ -421,7 +429,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -705,6 +713,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   const subject=phrase.replace(/^(?:혹시|그) (?=\S+ +\S)/,'')
   return submit(subject+(/막히면|가드/.test(frames[3])?' 가드 프레임':' 발동 프레임'),'guide',subject)
  }
+ const admission=title&&!follow&&spokenAdmission(q)
+ if(admission)return submit(admission.join(' '),'guide',admission[0])
  const raid=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,34}?) +(?:(하드|노말|이지|익스트림|헬) *(?:몇 *(?:렙|레벨) *(?:부터|에) *(?:갈|들어|입장)|입장 *레벨)|입장 *명성)/)
  if(title&&spoken&&!follow&&raid&&safe(raid[1])){
   const phrase=raid[1].trim()

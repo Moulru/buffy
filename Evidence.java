@@ -2148,8 +2148,40 @@ final class Evidence {
   if(!value.matches("[1-9][0-9]{0,6}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}")||m.find())return "";
   return value;
  }
+ static boolean raidIdentity(String title,String game,String topic){
+  String name=raidTitle(title);
+  return norm(name).equals(norm(topic))||norm(name).equals(norm(topic+game))&&
+   name.matches(Pattern.quote(topic)+" *\\("+Pattern.quote(game)+"\\)");
+ }
+ static boolean raidChart(Document d,String game,String topic){
+  if(!d.select("h1").text().equals(topic+" 패턴 정리")||sequel(d.title(),game))return false;
+  for(Element a:d.select("a[title]"))if(a.attr("title").equals(game+" 사이트 열기"))return true;
+  return false;
+ }
+ // A launch notice is historical evidence only. Never compare it with live player stats.
+ void launchEntry(Document d,String game,String topic)throws JSONException{
+  if(!Research.belongs(d,game)||sequel(d.title(),game))return;
+  String heading=d.selectFirst("h1")==null?"":d.selectFirst("h1").text();
+  Matcher season=Pattern.compile("(시즌 [0-9]{1,2} Act [0-9]{1,2})[.] "+Pattern.quote(topic)).matcher(heading);
+  if(!season.matches())return;
+  Matcher amount=Pattern.compile("<"+Pattern.quote(topic)+"> 채널은 명성 ([1-9][0-9]{0,2},[0-9]{3})부터 입장이 가능합니다").matcher(d.body().text());
+  if(!amount.find())return;
+  String fame=amount.group(1);
+  if(amount.find())return;
+  for(Element table:d.select("table")){
+   Map<String,String> data=new HashMap<>();
+   for(Element tr:table.select("tr"))if(tr.childrenSize()==2&&data.put(tr.child(0).text(),tr.child(1).text())!=null)return;
+   if(!fame.equals(data.get("권장 명성")))continue;
+   String level=data.getOrDefault("입장 레벨",""),party=data.getOrDefault("권장 파티 인원","");
+   if(!level.matches("[0-9]{2,3}레벨")||!party.matches("[0-9]{1,2}인"))return;
+   JSONArray rows=new JSONArray().put(pair("당시 명성",fame)).put(pair("당시 레벨",level)).put(pair("당시 권장 인원",party));
+   guide=new JSONObject().put("category",season.group(1)+" · 시즌 공지").put("metrics",rows)
+    .put("profile",true).put("historical",true).put("condition","현재 입장 명성 미확인").put("image","");
+   return;
+  }
+ }
  void raidGuide(Document wiki,Document manual,String game,String topic,String mode)throws JSONException{
-  if(!linkedGame(wiki,game)||!norm(raidTitle(wiki.title())).equals(norm(topic)))return;
+  if(!linkedGame(wiki,game)||!raidIdentity(wiki.title(),game,topic))return;
   String text=wiki.body().text();
   String image=wiki.select("meta[property=og:image]").attr("abs:content");
   JSONArray rows=new JSONArray();
@@ -2170,12 +2202,26 @@ final class Evidence {
    }
    note="기본 모드 기준　·　다른 난이도 제외";
   }else{
-   if(manual==null||!norm(manual.select("h1").text()).equals(norm(topic)))return;
+   if(manual==null)return;
+   boolean chart=raidChart(manual,game,topic);
+   if(!chart&&!norm(manual.select("h1").text()).equals(norm(topic)))return;
    Matcher level=Pattern.compile("입장 가능 레벨 ([0-9]{1,3}) 출현 지역 ([가-힣 ]{1,20}?) 주요 보상").matcher(text);
    if(!level.find())return;
    boolean verified=false;
    for(Element table:manual.select("table")){
     Element head=table.selectFirst("tr");
+    if(chart){
+     if(head==null||head.childrenSize()<3||!head.child(0).text().equals("난이도")||
+        !head.child(1).text().equals("입장 레벨")||!head.child(2).text().equals("보스 레벨"))continue;
+     for(Element tr:table.select("tr")){
+      if(tr.childrenSize()==0||!tr.child(0).text().equals(mode))continue;
+      if(verified||tr.childrenSize()!=head.childrenSize()||!tr.child(1).text().equals(level.group(1))||
+         !tr.child(2).text().matches("[0-9]{1,3}"))return;
+      rows.put(pair("최소 레벨",level.group(1))).put(pair("보스 레벨",tr.child(2).text()));
+      verified=true;
+     }
+     continue;
+    }
     if(head==null||head.childrenSize()!=2||!Arrays.asList(head.child(1).text().split(" */ *")).contains(mode))continue;
     for(Element tr:table.select("tr")){
      if(tr.childrenSize()!=2||!tr.child(0).text().equals("최저 입장 가능 레벨"))continue;
@@ -2184,7 +2230,8 @@ final class Evidence {
     }
    }
    if(!verified)return;
-   rows.put(pair("최소 레벨",level.group(1))).put(pair("출현 지역",level.group(2)));
+   if(!chart)rows.put(pair("최소 레벨",level.group(1)));
+   rows.put(pair("출현 지역",level.group(2)));
    String guideText=manual.body().text();
    Matcher quest=Pattern.compile("선행 퀘스트 *- *'([^']{1,32})'").matcher(guideText);
    if(quest.find())rows.put(pair("선행 퀘스트",quest.group(1)));
