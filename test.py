@@ -284,6 +284,16 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
   assert E("$('title').textContent.includes('가루 8개')&&document.querySelector('.batchMeter').textContent.includes('3개 남음')")
+  E("heard('예비 도구 13개 만들려는데 모래 5개랑 끈 7개 있어. 각각 몇 개 더 필요해?',true)")
+  assert E("!ai[1].includes('모래')&&!ai[1].includes('13')")
+  E("inferred(ai[0],'예비 도구')")
+  assert E("args[2]==='예비 도구 묶음 제작법 재료'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['예비 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
+  assert E("$('title').textContent.includes('1종 부족')&&$('results').textContent.includes('3개 부족')&&$('results').textContent.includes('충분')")
+  E("heard('예비 도구 13개 제작하려는데 모래 5개랑 가루 3개 있는데 몇 개 더 필요해?',true);inferred(ai[0],'예비 도구')")
+  assert E("$('title').textContent.includes('일부 재고 미확인')&&$('results').textContent.includes('보유 8개')&&!JSON.stringify(cache).includes('모래 5개')")
+  assert E("growthInventory('끈 1개랑 끈 2개',true)===null")
   assert E("intro('다시 연습장 하는 중이야').name==='연습장'")
   E("heard('연습 도구 지금 17개 있는데 총 30개 채우려면 재료 얼마나 필요해?',true)")
   assert E("!ai[1].includes('17')&&!ai[1].includes('30')")

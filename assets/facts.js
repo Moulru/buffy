@@ -622,7 +622,7 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+(g.label||(g.weapon?'무기 정보':'제작 재료'))
    const request=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const refill=g.yieldCount&&request?.refill
-   const wanted=refill?Math.max(0,refill.goal-refill.owned):Number(c.q?.match(/ ([1-9]\d{0,2})개 제작법 재료$/)?.[1])
+   const wanted=refill?Math.max(0,refill.goal-refill.owned):request?.goal||Number(c.q?.match(/ ([1-9]\d{0,2})개 제작법 재료$/)?.[1])
    const runs=wanted&&g.yieldCount?Math.ceil(wanted/g.yieldCount):0
    const amounts=runs||refill?g.catalog.map(([name,v])=>[name,parseInt(v,10)*runs+'개']):g.catalog
    const ingredient=request?.ingredient
@@ -637,6 +637,22 @@ function showFacts(c){
    if(refill){
     $('title').textContent=c.subject+'　'+refill.owned+'개 → 목표 '+refill.goal+'개　·　'+(runs?'추가 제작 '+runs+'회':'이미 충족')
     $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회 = '+total+'개 제작':'추가 재료 없음')+'　·　최종 '+(total+refill.owned)+'개　·　'+g.note
+   }
+   if(runs&&request?.materials){
+    const held=amounts.map(()=>null)
+    const options=amounts.map(([name])=>name.split(' 또는 ').map(digest))
+    for(const {material,owned} of request.materials){
+     const hits=options.map(group=>group.includes(digest(material)))
+     if(hits.filter(Boolean).length!==1)continue
+     const index=hits.indexOf(true)
+     held[index]=(held[index]||0)+owned
+    }
+    const missing=amounts.map(([,v],i)=>held[i]===null?null:Math.max(0,parseInt(v,10)-held[i]))
+    const count=missing.filter(n=>n>0).length
+    $('title').textContent=c.subject+' '+wanted+'개 목표　·　'+(count?'재료 '+count+'종 부족':missing.includes(null)?'일부 재고 미확인':'재료 충분')
+    amounts.forEach((row,i)=>{
+     row[1]='필요 '+row[1]+'　·　'+(held[i]===null?'보유량 미확인':'보유 '+held[i]+'개　·　'+(missing[i]?missing[i]+'개 부족':'충분'))
+    })
    }
    const meter=split&&runs?'<section class="batchMeter" style="--needed:'+100*wanted/total+'%"><span>'+(refill?'부족분 ':'필요 ')+wanted+'개</span><strong>'+remainder+'</strong></section>':''
    el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+amounts.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'

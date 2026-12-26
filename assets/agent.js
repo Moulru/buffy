@@ -31,13 +31,13 @@ function shopBalance(q){
  if(attack&&cool)return null
  return {gold,keep,income,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
-function growthInventory(text){
+function growthInventory(text,allowSingle=false){
  const entries=text.trim().split(/개 *(?:이?랑|하고|와|과|,|그리고) */)
  if(entries.length>3)return null
  const items=[]
  for(const entry of entries){
-  const m=entry.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개?$/)
-  if(!m||/\d *개/.test(m[1]))return null
+  const m=entry.match(/^([가-힣A-Za-z0-9 '-]{1,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개?$/)
+  if(!m||(!allowSingle&&m[1].trim().length<2)||/\d *개/.test(m[1]))return null
   const owned=spokenAmount(m[2])
   if(!Number.isInteger(owned))return null
   items.push({material:m[1].trim(),owned})
@@ -240,6 +240,8 @@ function bossHits(q){
 }
 function resolve(s,spoken,wallet=null){
  let q=s.normalize('NFC').trim()
+ if(spoken&&/개 *(?:만들려는데|제작하려는데|만들건데|만들 건데) /.test(q))
+  q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
  const fight=!wallet&&bossHits(q)
  if(fight){q=fight.query;wallet={strike:fight.strike}}
  if(spoken&&!wallet){
@@ -418,15 +420,19 @@ function turn(q,spoken,wallet=null){
    submit(target+' 약점 속성','boss',target,null,null,duel?{elements:[duel[2],duel[3]]}:null)
   })
  }
+ const supplies=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,26}?) +([1-9]\d{0,2}|[일이삼사오육칠팔구십백]{1,5}) *개 *(?:만들려는데|제작하려는데|만들 *건데) +(?:지금 +)?([가-힣A-Za-z0-9 ',\-]{2,110}?개) *(?:있는데|있어|가지고 있는데)[., ]+(?:각각 *)?(?:몇 *개|얼마나) *더/)
  const refill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z0-9 '-]{2,26}?) +(?:지금 +)?([0-9]{1,4}|[일이삼사오육칠팔구십백천]{1,7}) *개 *(?:있는데|남았는데|가지고 *있는데|있어)[, ]+(?:총 *|전부 *)?([1-9]\d{0,3}|[일이삼사오육칠팔구십백천]{1,7}) *개(?:까지|로|를)? *(?:채우려면|맞추려면|만들려면|제작하려면) *(?:무슨 *|어떤 *)?재료/)
- if(title&&refill&&!follow&&safe(refill[1])){
-  const owned=spokenAmount(refill[2]),goal=spokenAmount(refill[3])
+ if(title&&supplies&&!follow&&!safe(supplies[1]))return nextTurn()
+ if(title&&(supplies||refill)&&!follow&&safe((supplies||refill)[1])){
+  const stock=supplies&&growthInventory(supplies[3],true)
+  if(supplies&&!stock)return nextTurn()
+  const owned=supplies?0:spokenAmount(refill[2]),goal=spokenAmount(supplies?supplies[2]:refill[3])
   if(!Number.isInteger(owned)||!Number.isInteger(goal)||goal<1)return nextTurn()
-  const item=refill[1].trim()
+  const item=(supplies||refill)[1].trim()
   return think(promptFor('Extract the item name without Korean particles.',item),24,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['','이','가','은','는','을','를'].some(p=>name+p===item)?name:item
-   submit(subject+' 묶음 제작법 재료','guide',subject,null,null,{refill:{owned,goal}})
+   submit(subject+' 묶음 제작법 재료','guide',subject,null,null,stock?{goal,materials:stock.items||[stock]}:{refill:{owned,goal}})
   })
  }
  const loadout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(대탄|대용량 *탄창|확장 *탄창|(?:보라|파랑|파란|흰)(?:색)? *탄창)(?:을|를)? *(.*)$/)
