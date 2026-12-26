@@ -762,7 +762,16 @@ function showFacts(c){
     })
    }
    const meter=split&&runs?'<section class="batchMeter" style="--needed:'+100*wanted/total+'%"><span>'+(refill?'부족분 ':'필요 ')+wanted+'개</span><strong>'+remainder+'</strong></section>':''
-   el.innerHTML='<section class="fieldGuide catalog">'+picture(g.image)+'<div class="fieldList">'+amounts.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   if(!runs&&!refill&&g.yieldCount)$('title').textContent+='　·　한 번에 '+g.yieldCount+'개'
+   const pattern=Array.isArray(g.grid)&&g.grid.length===9&&g.catalog.length===1?
+    '<section class="craftPattern" aria-label="제작대 배치">'+g.grid.map(filled=>'<i class="'+(filled?'filled':'')+'"></i>').join('')+'</section>':''
+   const peak=!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
+    Math.max(...amounts.map(([,v])=>parseInt(v,10))):0
+   const ingredientRow=([k,v])=>{
+    const style=peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
+    return '<div'+style+'><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'
+   }
+   el.innerHTML='<section class="fieldGuide catalog">'+pattern+picture(g.image)+'<div class="fieldList">'+amounts.map(ingredientRow).join('')+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    const img=el.querySelector('img')
    if(img&&g.yieldCount){
     img.onload=()=>{if(img.naturalWidth<=64)img.style.imageRendering='pixelated'}

@@ -8,12 +8,27 @@ function speechLabels(){
  const title=names[game]
  return [...new Set([title&&title!==AUTO&&safe(title)?title:'',...speechWords()].filter(Boolean))]
 }
+// Only bias decoding with a short local subject from the same game.
+// Never import page text, prior questions or quantities into speech labels.
+function addRecentSubject(terms,title){
+ if(!title||title===AUTO||!safe(title))return
+ const now=Date.now()
+ for(const card of cache){
+  const subject=card.subject
+  if(names[card.g]!==title||!card.version16||card.legacy||!card.rows?.length||!card.facts?.guide||
+     !Number.isFinite(card.time)||card.time>now||now-card.time>86400000||
+     typeof subject!=='string'||!/^[가-힣A-Za-z]{2,16}$/.test(subject)||!card.q?.startsWith(subject+' '))continue
+  if([...terms,subject].join(', ').length<=160)terms.add(subject)
+  break
+ }
+}
 let hintTimer,transcriptTimer
 function primeSpeech(name){
  if(!window.Device||!Device.speechMode||!precise()||!safe(name))return
  clearTimeout(hintTimer)
- const terms=[...new Set([name,...speechWords()])]
- Device.speechMode(true,terms.join(', ').slice(0,160))
+ const terms=new Set([name,...speechWords()])
+ addRecentSubject(terms,name)
+ Device.speechMode(true,[...terms].join(', ').slice(0,160))
  hintTimer=setTimeout(syncSpeech,150000)
 }
 function syncSpeech(){
@@ -21,6 +36,7 @@ function syncSpeech(){
  if(!window.Device||!Device.speechMode)return
  if(!active)usingWhisper=precise()
  const terms=new Set(speechLabels())
+ if(precise())addRecentSubject(terms,names[game])
  // In automatic mode bias only the decoder. Never replace text with a past title.
  if(precise()&&names[game]===AUTO){
   let added=0

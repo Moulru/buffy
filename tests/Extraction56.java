@@ -22,6 +22,18 @@ class Extraction56 {
   check(!e.recipeEquation(Jsoup.parse(eq.replace("끈","가루")),"결과물"));
   check(!e.recipeEquation(Jsoup.parse(eq.replace("3개","0개")),"결과물"));
   check(!e.recipeEquation(Jsoup.parse(eq),"다른 물건"));
+  String empty="<span class=invslot></span>";
+  String layout=grid.replace(slot+slot,slot+empty+slot+empty+slot+empty+slot+empty+slot);
+  check(e.craftingGrid(Jsoup.parse(layout),"결과물"));
+  check(e.guide.getJSONArray("grid").length()==9&&!e.guide.getJSONArray("grid").getBoolean(1));
+  String box="<table id=infoboxtable><tr><th id=infoboxheader>결과물<tr><td id=infoboxsection>제작"+
+   "<tr><td id=infoboxsection>제작법 입수처<td id=infoboxdetail>상점"+
+   "<tr><td id=infoboxsection>재료<td id=infoboxdetail><span class=nametemplate><a title='돌'>돌</a> (4)</span></table>";
+  check(e.craftingBox(Jsoup.parse(box),"결과물")&&e.guide.toString().contains("4개")&&!e.guide.has("yieldCount"));
+  check(!e.craftingBox(Jsoup.parse(box),"다른 물건"));
+  check(!e.craftingBox(Jsoup.parse(box.replace(">제작<",">사용<")),"결과물"));
+  check(!e.craftingBox(Jsoup.parse(box.replace("(4)","(4) 또는 (5)")),"결과물"));
+  check(!e.craftingBox(Jsoup.parse(box+box),"결과물"));
   String html="<title>결과물 | 시험 Database</title><section class=recipe-contents>"+
    "<header><a class=recipe-part>결과물×3</a></header><div class=recipe-requirements><a>공방</a></div>"+
    "<ul class=recipe-ingredients><li>재료×2<details>대체품×2</details></li><li>목재×4</li></ul></section>";

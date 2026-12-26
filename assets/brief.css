@@ -323,3 +323,9 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 .affinity .guideData .compared{background:#183946;box-shadow:inset 0 0 0 2px #74c8f2}
 .affinity .guideData .compared b{color:#cff1ff}
 .timing.countdown{font-variant-numeric:tabular-nums;background:linear-gradient(to right,var(--mint) var(--ready),#344958 var(--ready)) bottom/100% 5px no-repeat,#14232f}
+.craftPattern{display:grid;grid-template-columns:repeat(3,1fr);width:min(17vw,24vh);aspect-ratio:1;gap:.55vh}
+.craftPattern i{border-radius:.6vh;background:#223240;border:1px solid #405462}
+.craftPattern .filled{background:#74e3ca;border-color:#a9f6e8}
+.fieldGuide.catalog .craftPattern+img{width:11%;max-height:16vh}
+.catalog .fieldList .ingredientAmount{position:relative;overflow:hidden}
+.ingredientAmount:after{content:"";position:absolute;left:0;bottom:0;height:.4vh;width:var(--share);background:#66dbc2}

@@ -435,6 +435,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weakAsk=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
  if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
   return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
+ // Short, explicit recipe requests need no separate intent or genre inference.
+ const recipe=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
+ if(title&&recipe&&!follow&&safe(recipe[1])&&digest(title)!==digest(recipe[1])&&!/^(강화|돌파|승급|육성|진화|제작|조합)$/.test(recipe[1]))
+  return submit(recipe[1]+' 제작법 재료','guide',recipe[1])
  const forecast=recoveryForecast(q)
  const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)
  if(title&&!follow&&(forecast||fill&&safe(fill[1]))){

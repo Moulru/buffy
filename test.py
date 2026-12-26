@@ -32,6 +32,21 @@ if __name__=='__main__':
   assert E("context==='연습게임, 테스트월드'&&speechLabels().length===0")
   E("cache=[];names.splice(1);syncSpeech()")
   assert E("context===''")
+  E("""voice('on');transcribed('나 연습장 켰어');transcribed('시험도구 재료 뭐야?')""")
+  assert E("args.slice(1,4)")==['연습장','시험도구 제작법 재료','시험도구']
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['시험도구','설명']],
+   facts:{guide:{note:'제작',catalog:[['나무','3개']],yieldCount:2,grid:[true,false,false,true,false,false,true,false,false]}}})""")
+  assert E("context==='연습장, 시험도구' && !localStorage.speechWords && document.querySelectorAll('.craftPattern .filled').length===3 && $('title').textContent.includes('한 번에 2개')")
+  E("primeSpeech('다른게임')")
+  assert E("context==='다른게임'")
+  E("primeSpeech('연습장')")
+  assert E("context==='연습장, 시험도구'")
+  E("cache[0].time-=86400001;syncSpeech()")
+  assert E("context==='연습장'")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("Device.speechReady=()=>true;Device.speechMode=(on,words)=>window.context=words")
   E("voice('on');transcribed('오늘은 가상세계 켰어。그림자왕 약점이랑 어떤 속성이 잘 먹히는지 알려줘')")
   assert E('!window.ai')
   assert E("args.slice(1,4)")==['가상세계','그림자왕 약점 속성','그림자왕']

@@ -573,7 +573,7 @@ class Research {
     if(q.endsWith(" 제작법 재료")){
      if(!norm(d.select("h1").text()).equals(norm(topic)))return null;
      Page recipe=new Page(d.location());
-     if(!recipe.facts.craftingGrid(d,topic)&&!recipe.facts.recipeEquation(d,topic))return null;
+     if(!recipe.facts.craftingGrid(d,topic)&&!recipe.facts.recipeEquation(d,topic)&&!recipe.facts.craftingBox(d,topic))return null;
      recipe.add(topic,d.title(),recipe.url);recipe.score=300;return recipe;
     }
     return article(d,game,topic,q,linked);
