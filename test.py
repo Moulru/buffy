@@ -94,6 +94,19 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  assert E("String(forecastStock(10,31,30,6))==='15,16' && String(forecastStock(10,30,30,6))==='15,15'")
+  assert E("String(forecastStock(29,31,30,6))==='30,30' && String(forecastStock(35,31,30,6))==='35,35'")
+  assert E("forecastStock(5,30,30,0)===null && !recoveryForecast('활력 25인데 두 시 뒤에 몇 개 돼?')")
+  assert E("recoveryForecast('활력 25인데 2시간 30분 후 얼마야?').ahead===150")
+  E("""transcribed('오늘 연습장 켰어');transcribed('활력 지금 이십오인데. 두 시간 반 뒤에 몇 개 돼?')
+   inferred(ai[0],'활력')""")
+  assert E("args[2]==='활력 자연 회복 주기' && !ai[1].includes('이십오') && queryContext.stock===25 && queryContext.ahead===150")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['활력','회복']],
+    facts:{guide:{capacity:60,recoveryMinutes:8,comparisonHost:'example.com'}}})""")
+  assert E("$('title').textContent.includes('43 ~ 44개') && !JSON.stringify(cache).includes('ahead')")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E("String(rechargeWindow(25,30,40,7))==='28,35' && String(rechargeWindow(40,40,40,7))==='0,0'")
   assert E("rechargeWindow(25,41,40,7)===null && rechargeWindow(-1,5,40,7)===null")
   assert E("recoveryTime(new Date(2025,11,31,23,55).getTime(),10)==='내일 00:05'")

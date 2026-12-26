@@ -62,7 +62,7 @@ final class LocalSpeech extends ModelFile {
     int heat=activity.brain.heat();
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
-    String text=Utterance.recognize(hints,terms->{
+    String text=Utterance.recognize(clip.prompt(hints),terms->{
      byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3);
      if(bytes==null)throw new IllegalStateException();
      return new String(bytes,StandardCharsets.UTF_8).trim();

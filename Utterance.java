@@ -3,10 +3,16 @@ import java.util.Arrays;
 
 // 20 ms frames. Retain quiet onsets and enough trailing audio for final consonants.
 final class Utterance {
+ // Short, context-free speech often introduces a title. Give Whisper a domain,
+ // without sending audio off device or supplying any particular game name.
+ private static final String DOMAIN="게임 이름, 캐릭터 이름, 장비, 스킬, 공략.";
  static final class Clip {
   final short[] pcm;
   final long ended;
   Clip(short[] pcm,long ended){this.pcm=pcm;this.ended=ended;}
+  String prompt(String hints){
+   return hints.isEmpty()&&pcm.length<=4*16000?DOMAIN:hints;
+  }
   long age(long now){return Math.max(0,now-ended);}
  }
  // A short introduction and its follow-up can arrive while a prior decode runs.
@@ -34,6 +40,7 @@ final class Utterance {
  interface Decoder { String read(String terms); }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
   String text=decoder.read(terms);
+  if(DOMAIN.equals(terms)&&text.replaceAll("[ ,.]", "").contains(DOMAIN.replaceAll("[ ,.]", "")))return "";
   if(!repeats(text))return text;
   if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
    text=decoder.read("");

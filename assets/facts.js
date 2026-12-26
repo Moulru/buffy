@@ -192,6 +192,11 @@ function purchaseWait(price,gold,keep,income){
  const minutes=Math.floor(seconds/60),rest=seconds%60
  return '약 '+(minutes?minutes+'분':'')+(minutes&&rest?' ':'')+(rest?rest+'초':'')+' 후'
 }
+function forecastStock(stock,minutes,cap,period){
+ if(![stock,minutes,cap,period].every(Number.isSafeInteger)||stock<0||minutes<0||cap<=0||period<=0)return null
+ const add=n=>Math.max(stock,Math.min(cap,stock+n))
+ return [add(Math.floor(minutes/period)),add(Math.ceil(minutes/period))]
+}
 function rechargeWindow(stock,goal,cap,period){
  if(![stock,goal,cap,period].every(Number.isSafeInteger)||stock<0||goal<0||cap<=0||period<=0)return null
  if(stock>=goal)return [0,0]
@@ -246,7 +251,7 @@ function showFacts(c){
    el.innerHTML='<section class="gameStats weakness"><div class="needed">'+Object.entries(rows).map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div><small>'+esc(c.label)+' 커뮤니티 공략 · 현재 패치 적용 여부 미확인</small></section>'
    return true
   }
-  if(g.recoveryMinutes){
+  if(Number.isSafeInteger(g.recoveryMinutes)&&g.recoveryMinutes>0&&Number.isSafeInteger(g.capacity)&&g.capacity>0){
    const ctx=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const rate=g.recoveryMinutes,cap=g.capacity
    const span=m=>(m>=60?Math.floor(m/60)+'시간 ':'')+(m%60||!m?m%60+'분':'')
@@ -256,7 +261,18 @@ function showFacts(c){
    $('desc').textContent='저장 상한 '+cap+'　·　추가 충전과 소비 제외'
    let detail=tile('저장 상한',cap)+tile('하루 회복량 · 상한 미도달 시',Math.floor(1440/rate))
    let bar=''
-   if(Number.isInteger(ctx?.stock)&&Number.isInteger(ctx.goal)){
+   if(Number.isInteger(ctx?.stock)&&Number.isInteger(ctx.ahead)){
+    const {stock,ahead,at}=ctx
+    const [low,high]=forecastStock(stock,ahead,cap,rate)
+    const range=(a,b)=>a===b?String(a):a+' ~ '+b
+    const pct=n=>Math.min(100,n*100/cap)
+    const full=rechargeWindow(stock,cap,cap,rate)
+    $('title').textContent=c.subject+'　·　'+span(ahead).trim()+' 뒤 '+range(low,high)+'개'
+    $('desc').textContent=recoveryTime(at,ahead)+' 예상　·　'+(stock>=cap?'이미 상한 이상':low>=cap?'상한 도달':low===high?'자연 회복 기준':'다음 회복 시점에 따라 달라져요')+'　·　예비 재화 제외'
+    bar='<div class="rechargeTrack"><div style="width:'+pct(high)+'%"></div><div style="width:'+pct(stock)+'%"></div></div>'
+    detail=tile('현재 / 상한',stock+' / '+cap)+tile('예상 회복량','+'+range(low-stock,high-stock))+
+     tile('상한 도달 예상',stock>=cap?'가득 참':recoveryTime(at,full[0])+' ~ '+recoveryTime(at,full[1]))
+   }else if(Number.isInteger(ctx?.stock)&&Number.isInteger(ctx.goal)){
     const {stock,goal,at}=ctx
     const reach=rechargeWindow(stock,goal,cap,rate),full=rechargeWindow(stock,cap,cap,rate)
     const times=range=>recoveryTime(at,range[0])+' ~ '+recoveryTime(at,range[1])

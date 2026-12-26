@@ -11,6 +11,10 @@ public class VoiceFrames {
   pending.offer(noise,7000);
   pending.offer(question,16000);
   if(pending.poll().pcm!=question)throw new AssertionError();
+  String domain=intro.prompt("");
+  if(domain.isEmpty()||!intro.prompt("용어").equals("용어")||!new Utterance.Clip(new short[64001],0).prompt("").isEmpty())throw new AssertionError();
+  if(!Utterance.recognize(domain,t->t,()->false).isEmpty())throw new AssertionError();
+  if(!Utterance.recognize(domain,t->"장비",()->false).equals("장비"))throw new AssertionError();
   String loop="나 나나나나나나나";
   int[] calls={0};
   Utterance.Decoder decoder=terms->{calls[0]++;return terms.isEmpty()?"두 번째":loop;};

@@ -257,6 +257,18 @@ function bossHits(q){
  const percent=hp[1].endsWith('반')?50:parseInt(hp[1],10)
  return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
 }
+// Only accept a relative interval with explicit units, never a time of day.
+function recoveryForecast(q){
+ const m=/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:(?:지금|현재) +)?(\d{1,4}|[일이삼사오육칠팔구십백천 ]{1,14}) *(?:개|포인트)? *(?:인데|있는데|있어)[, .]+(.{1,24}?) *(?:후|뒤) *에? *(?:몇 *개|얼마(?:나)?) *(?:돼|되|차|모|있|남|야|일까)[가-힣 ?!.]*$/.exec(q)
+ if(!m||!safe(m[1]))return null
+ const duration=m[3].replace(/ /g,'').match(/^(?:(\d{1,2}|[가-힣]{1,4})시간)?(?:(반)|(\d{1,3}|[가-힣]{1,6})분)?$/)
+ if(!duration||duration[2]&&!duration[1])return null
+ const stock=spokenAmount(m[2]),hours=duration[1]?spokenCount(duration[1]):0
+ const minutes=duration[2]?30:duration[3]?spokenCount(duration[3]):0
+ const ahead=hours*60+minutes
+ if(!(stock<=9999&&ahead>0&&ahead<=1440)||duration[1]&&minutes>=60)return null
+ return {name:m[1].trim(),stock,ahead}
+}
 // Recognize elapsed time locally. Only the skill name goes to lookup.
 function recentCast(s){
  const m=/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +(?:(\d{1,2}|[일이삼사오육칠팔구십 ]{1,6}|한|두|세|네) *분 *)?(?:(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,9}|한|두|세|네) *초 *)?전 *에? *(?:썼어|썼는데|사용했어|사용했는데|빠졌어|빠졌는데)[,.?! ]+다시 *(?:쓰려면|사용하려면) *(?:몇 *초|얼마나) *(?:기다려야|남았|걸려)[가-힣 ?!.]*$/.exec(s)
@@ -267,6 +279,7 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ if(recoveryForecast(q))q=q.replace(/(인데|있는데|있어)[.] +/,'$1 ')
  if(recentCast(q))q=q.replace(/[.?!]+ +(?=다시)/,' ')
  if(spoken&&/개 *(?:만들려는데|제작하려는데|만들건데|만들 건데) /.test(q))
   q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
@@ -384,7 +397,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recentCast(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -422,6 +435,18 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weakAsk=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
  if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
   return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
+ const forecast=recoveryForecast(q)
+ const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)
+ if(title&&!follow&&(forecast||fill&&safe(fill[1]))){
+  agentLabel('대화 이해 중')
+  const phrase=forecast?.name||fill[1].trim()
+  return think(promptFor('Copy just the resource name without a Korean topic particle.',phrase),18,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&[name+'은',name+'는',name+'이',name+'가'].includes(phrase)?name:phrase
+   const context=forecast?{stock:forecast.stock,ahead:forecast.ahead}:{stock:+fill[2],goal:+fill[3]}
+   submit(target+' 자연 회복 주기','guide',target,null,null,{...context,at:saidAt})
+  })
+ }
  if(!ready()){
   if(!title&&splitRequest(q)){const a=splitRequest(q);identify(a.name);remember(a.subject);lookup(a.query,false,viewFrom(a.query));return nextTurn()}
   if(!title){nextTurn();return toast('게임 이름을 먼저 말하거나 상단에서 선택하세요')}
@@ -432,15 +457,6 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
- const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)
- if(title&&fill&&!follow&&safe(fill[1])){
-  const phrase=fill[1].trim()
-  return think(promptFor('Copy just the resource name without a Korean topic particle.',phrase),18,raw=>{
-   const name=raw.trim()
-   const target=safe(name)&&name.length>=2&&[name+'은',name+'는',name+'이',name+'가'].includes(phrase)?name:phrase
-   submit(target+' 자연 회복 주기','guide',target,null,null,{stock:+fill[2],goal:+fill[3],at:now})
-  })
- }
  const sale=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:한|1) *마리(?:를|당)? *(?:팔면|팔 *때|판매하면|판매가|가격|얼마)/)
  if(title&&sale&&!follow&&safe(sale[1])){
   const phrase=sale[1].trim()
