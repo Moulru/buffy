@@ -43,8 +43,13 @@ final class LocalSpeech extends ModelFile {
    Utterance gate=new Utterance();
    short[] frame=new short[320];
    try{
+    int offset=0;
     while(live(id)&&!Thread.currentThread().isInterrupted()){
-     if(mic.read(frame,0,320)!=320)break;
+     int n=mic.read(frame,offset,frame.length-offset);
+     if(n<=0)break;
+     offset+=n;
+     if(offset<frame.length)continue;
+     offset=0;
      short[] clip=gate.add(frame,voiced(handle,frame));
      if(clip!=null)queue.offer(clip,gate.endedAt(android.os.SystemClock.elapsedRealtime()));
     }
@@ -59,6 +64,8 @@ final class LocalSpeech extends ModelFile {
     Utterance.Clip clip=queue.poll();
     if(!reader.isAlive())throw new IllegalStateException();
     if(clip==null||!live(id))continue;
+    queue.awaitUpdate();
+    if(!live(id))break;
     int heat=activity.brain.heat();
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
@@ -81,7 +88,12 @@ final class LocalSpeech extends ModelFile {
      post(id,"speechBusy('듣는 중');toast('받아쓰기가 반복돼 질문을 인식하지 못했어요')");
      continue;
     }
-    post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+","+age+")");
+    String code="speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+","+age+")";
+    Runnable done=queue.beginUpdate();
+    activity.runOnUiThread(()->{
+     if(live(id)&&!activity.isDestroyed())activity.web.evaluateJavascript(code,ignored->done.run());
+     else done.run();
+    });
    }
   }finally{
    reader.interrupt();

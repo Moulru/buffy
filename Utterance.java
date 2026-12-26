@@ -19,6 +19,17 @@ final class Utterance {
  static final class Pending {
   private final java.util.ArrayDeque<Clip> audio=new java.util.ArrayDeque<>(2);
   private long latest;
+  // Decoder owns this reference. Each WebView completion signals only its own turn.
+  private java.util.concurrent.CountDownLatch update;
+  Runnable beginUpdate(){
+   update=new java.util.concurrent.CountDownLatch(1);
+   return update::countDown;
+  }
+  boolean awaitUpdate() throws InterruptedException{
+   java.util.concurrent.CountDownLatch current=update;
+   update=null;
+   return current==null||current.await(120,java.util.concurrent.TimeUnit.MILLISECONDS);
+  }
   synchronized void offer(short[] clip,long now){
    if(now-latest>8000)audio.clear();
    if(audio.size()==2)audio.removeFirst();

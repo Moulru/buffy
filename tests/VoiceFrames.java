@@ -2,6 +2,14 @@ package app.sidekick.guide;
 public class VoiceFrames {
  public static void main(String[] args)throws Exception{
   Utterance.Pending pending=new Utterance.Pending();
+  if(!pending.awaitUpdate())throw new AssertionError();
+  Runnable late=pending.beginUpdate();
+  if(pending.awaitUpdate())throw new AssertionError("missing UI callback must time out");
+  pending.beginUpdate();
+  late.run();
+  if(pending.awaitUpdate())throw new AssertionError("stale callback");
+  pending.beginUpdate().run();
+  if(!pending.awaitUpdate())throw new AssertionError("completed hint update");
   short[] start={1},question={2},noise={3};
   pending.offer(noise,100);
   pending.offer(start,2000);

@@ -257,6 +257,30 @@ function bossHits(q){
  const percent=hp[1].endsWith('반')?50:parseInt(hp[1],10)
  return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
 }
+// Interpret a spoken letter sequence only in the rank slot of a draw question.
+function spokenRank(value){
+ let s=value.replaceAll(' ','').toUpperCase()
+ if(/^[A-Z]{1,5}$/.test(s))return s
+ if(/^[1-9일이삼사오육칠팔구]성$/.test(s))return spokenAmount(s[0])+'성'
+ const alphabet='에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트'.split(' ')
+ let rank=''
+ while(s&&rank.length<5){
+  let index=-1
+  for(let i=0;i<alphabet.length;i++)
+   if(s.startsWith(alphabet[i])&&(index<0||alphabet[i].length>alphabet[index].length))index=i
+  if(index<0)return ''
+  rank+=String.fromCharCode(65+index)
+  s=s.slice(alphabet[index].length)
+ }
+ return !s&&rank.length>=2?rank:''
+}
+function drawThreshold(q){
+ const m=/^([가-힣A-Za-z0-9 ]{2,22}?) +몇 *(?:(?:뽑|회|연차) *(?:해야|하면|뽑으면)|뽑아야) +([가-힣a-zA-Z1-9 ]{1,17}?) *(?:하나라도|한 *명이라도|한 *번이라도|최소 *한 *번) *(?:나올|뜰|뽑을|얻을) *확률(?:이|은)? *([1-9]\d?|[일이삼사오육칠팔구십 ]{1,8}) *(?:%|퍼센트|퍼|프로)(?:를|가)? *(넘어|넘을까|이상|돼|될까)(?:이야|돼|될까|요)?[?.! ]*$/.exec(q)
+ if(!m||!safe(m[1]))return null
+ const rank=spokenRank(m[2]),percent=spokenAmount(m[3])
+ if(!rank||!(percent>0&&percent<100))return null
+ return {pool:m[1].trim(),rank,percent,strict:m[4].startsWith('넘')}
+}
 // Only accept a relative interval with explicit units, never a time of day.
 function recoveryForecast(q){
  const m=/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:(?:지금|현재) +)?(\d{1,4}|[일이삼사오육칠팔구십백천 ]{1,14}) *(?:개|포인트)? *(?:인데|있는데|있어)[, .]+(.{1,24}?) *(?:후|뒤) *에? *(?:몇 *개|얼마(?:나)?) *(?:돼|되|차|모|있|남|야|일까)[가-힣 ?!.]*$/.exec(q)
@@ -439,6 +463,16 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const recipe=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
  if(title&&recipe&&!follow&&safe(recipe[1])&&digest(title)!==digest(recipe[1])&&!/^(강화|돌파|승급|육성|진화|제작|조합)$/.test(recipe[1]))
   return submit(recipe[1]+' 제작법 재료','guide',recipe[1])
+ const threshold=drawThreshold(q)
+ if(title&&!follow&&threshold&&digest(threshold.pool)!==digest(title)){
+  const {pool,rank,percent,strict}=threshold
+  const search=name=>submit(name+' '+rank+' 등급 확률','guide',name,null,null,{threshold:{percent,strict,rank}})
+  if(!/^(혹시|그) /.test(pool))return search(pool)
+  return think(promptFor('Copy only the recruitment pool name, excluding introductory words.',pool),16,raw=>{
+   const name=raw.trim()
+   search(safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name].includes(pool)?name:pool)
+  })
+ }
  const forecast=recoveryForecast(q)
  const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)
  if(title&&!follow&&(forecast||fill&&safe(fill[1]))){
