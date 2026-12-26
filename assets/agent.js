@@ -215,7 +215,7 @@ function pullBalance(q){
  return days>0&&days<=366&&daily>0&&daily<=99999?{...funds,days,daily}:null
 }
 function unitBalance(q){
- const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|인데|있으면|있는데|으로|에|,) +(?:(?:남은 *)?(?:인구수?|보급품)(?:가|는)? *(\d{1,3}|[일이삼사오육칠팔구십백]{1,5}) *(?:밖에 *)?(?:남았으면|남았는데|남으면|남아|남았을 *때|이면) +)?([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)/)
+ const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|인데|있으면|있는데|으로|에|,) +(?:(?:남은 *)?(?:인구수?|보급품)(?:가|는)? *(\d{1,3}|[일이삼사오육칠팔구십백]{1,5}) *(?:밖에 *)?(?:남았으면|남았는데|남으면|남아|남았을 *때|이면|남았어[.,]?) +)?([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)|([1-9]\d{0,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,5}) *(?:기|대|마리|명)(?:를|을)? *(?:뽑으려면|생산하려면|만들려면) *(?:뭐가 *)?(?:얼마나 *)?(?:더 *)?(?:필요|부족|모자라))/)
  if(!m||!safe(m[4])||/^(인구|보급품)/.test(m[4]))return null
  const resources=[Number(m[1]),Number(m[2])]
  if(m[3]){
@@ -223,7 +223,9 @@ function unitBalance(q){
   if(!Number.isInteger(free)||free<0||free>999)return null
   resources.push(free)
  }
- return {query:m[4]+' 생산 비용',resources}
+ const unitGoal=m[5]?spokenCount(m[5]):null
+ if(m[5]&&(!Number.isInteger(unitGoal)||unitGoal<1||unitGoal>999))return null
+ return {query:m[4]+' 생산 비용',resources,unitGoal}
 }
 function bossHits(q){
  if(!/몇 *대/.test(q))return null
@@ -257,7 +259,7 @@ function resolve(s,spoken,wallet=null){
     if(entry){q=entry.query;wallet={entry}}
     else{
      const stock=unitBalance(q)
-     if(stock){q=stock.query;wallet={resources:stock.resources}}
+     if(stock){q=stock.query;wallet={resources:stock.resources,unitGoal:stock.unitGoal}}
     }
    }
   }

@@ -8,7 +8,7 @@ function nextDraws(base,rule,{missed,draws}){
  for(let i=1;i<=draws;i++)miss*=1-rate(missed+i)/100
  return {draws,miss:100*miss,certain:rate(missed+draws)===100,next:rate(missed+1),increasing:step>0}
 }
-function unitCapacity(rows,stock){
+function unitCapacity(rows,stock,goal=null){
  if(!Array.isArray(stock)||![2,3].includes(stock.length)||!stock.every(n=>Number.isSafeInteger(n)&&n>=0))return null
  const keys=['광물','가스','인구수'].slice(0,stock.length)
  const prices=keys.map(k=>rows.filter(r=>r[0]===k))
@@ -18,7 +18,8 @@ function unitCapacity(rows,stock){
  if(!Number.isFinite(count))return null
  const left=stock.map((n,i)=>n-costs[i]*count)
  const missing=keys.map((k,i)=>costs[i]>left[i]?k+' '+(costs[i]-left[i]):'').filter(Boolean)
- return {count,remain:keys.map((k,i)=>k+' '+left[i]).join(' · '),need:missing.join(' · ')}
+ const plan=goal?keys.map((key,i)=>({key,total:costs[i]*goal,held:stock[i],delta:stock[i]-costs[i]*goal})):null
+ return {count,plan,remain:keys.map((k,i)=>k+' '+left[i]).join(' · '),need:missing.join(' · ')}
 }
 function compareElements(data,pair){
  if(pair.length!==2||pair[0]===pair[1])return null
@@ -568,8 +569,9 @@ function showFacts(c){
   }
   if(g.production){
    $('tag').innerHTML=I('layers')+'생산 비용'
-   const stock=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.resources:null
-   const cap=unitCapacity(g.production,stock)
+   const budget=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const stock=budget?.resources,goal=budget?.unitGoal
+   const cap=unitCapacity(g.production,stock,goal)
    const count=cap?.count??(Number(c.q?.match(/ ([1-9]\d{0,2})기 생산 비용$/)?.[1])||1)
    $('title').textContent=c.subject+'　·　'+count+'기'
    $('desc').textContent=count>1?(g.note.includes('원작')?g.note:'유닛 생산 합계 · 건물 비용 제외'):g.note
@@ -582,12 +584,19 @@ function showFacts(c){
     $('title').textContent=c.subject+'　최대 '+count+'기　·　한 기 더 뽑으려면 '+cap.need+' 부족'
     $('desc').textContent='생산 후 남는 자원　'+cap.remain+(g.note.includes('원작')?'　·　원작 기준':'')
    }
+   if(cap?.plan){
+    const short=cap.plan.filter(r=>r.delta<0)
+    $('title').textContent=c.subject+' '+goal+'기　·　'+(short.length?short.map(r=>r.key+' '+(-r.delta)).join(' · ')+' 부족':'생산 가능')
+    $('desc').textContent='현재 최대 '+cap.count+'기　·　생산 조건 충족 가정'+(g.note.includes('원작')?'　·　원작 기준':'')
+   }
    if(stock&&!cap){
     $('title').textContent=c.subject+'　·　1기 생산 비용'
     $('desc').textContent='필요 자원 정보가 불완전해 최대 생산량을 계산할 수 없어요'
    }
    if(cap||count>1)details.unshift(['1기 기준',costs.map(([k,v])=>k+' '+v).join('　')])
-   el.innerHTML='<section class="unitCost"><div class="resources">'+totals.map(metric).join('')+'</div><div class="unitDetails">'+picture(g.unitIcon)+'<div class="fieldList">'+details.map(metric).join('')+'</div></div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
+   const cards=cap?.plan?cap.plan.map(({key,total,held,delta})=>
+    '<div class="unitPlan"><span>'+key+'　'+(key==='인구수'?'여유 ':'보유 ')+held+' / 필요 '+total+'</span><b class="'+(delta<0?'minus':'plus')+'">'+(delta<0?-delta+' 부족':delta?delta+' 남음':'수량 일치')+'</b></div>').join(''):totals.map(metric).join('')
+   el.innerHTML='<section class="unitCost"><div class="resources">'+cards+'</div><div class="unitDetails">'+picture(g.unitIcon)+'<div class="fieldList">'+details.map(metric).join('')+'</div></div><small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
    const icon=el.querySelector('img')
    if(icon)icon.onerror=()=>icon.remove()
    return true

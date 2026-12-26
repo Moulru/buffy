@@ -1357,6 +1357,23 @@ final class Evidence {
   }
   return labels;
  }
+ // Only use the default cell of a unit variant gallery on an edition-qualified sheet.
+ static String defaultUnitIcon(Document d){
+  String image="";
+  for(Element cell:d.select("td:has(img[alt^=btn-unit-])")){
+   if(!cell.text().equals("기본")||cell.select("img").size()!=1)continue;
+   Element icon=cell.selectFirst("img[alt^=btn-unit-][src]");
+   Element row=cell.parent(),gallery=row.previousElementSibling();
+   if(icon==null||gallery==null||row.childrenSize()<2||!gallery.text().isEmpty()||
+      gallery.select("img").size()<row.childrenSize()||
+      row.select("img[alt^=btn-unit-]").size()!=row.childrenSize())continue;
+   String url=icon.absUrl("src");
+   if(!Visuals.usable(url))continue;
+   if(!image.isEmpty()&&!image.equals(url))return "";
+   image=url;
+  }
+  return image;
+ }
  void productionGuide(Document d,String game,String topic)throws JSONException{
   productionGuide(d,game,topic,Collections.emptyMap());
  }
@@ -1459,6 +1476,7 @@ final class Evidence {
     Element icon=first==null?null:first.selectFirst("img[src][alt~=\\b(?i:icon)\\b]");
     if(icon!=null&&Visuals.usable(icon.absUrl("src")))image=icon.absUrl("src");
    }
+   if(qualified&&image.isEmpty())image=defaultUnitIcon(d);
    guide=new JSONObject().put("production",rows).put("unitIcon",image).put("note",original?"원작 자료 기준 · 리마스터 별도 검증 필요":"유닛 1기 기준");
    return;
   }

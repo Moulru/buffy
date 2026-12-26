@@ -34,6 +34,11 @@ class Extraction59 {
     ||read("연습 2","탐사선","가스")==null||read("연습","정찰선","가스")!=null
     ||read("연습 2","다른 함선","가스")!=null||read("연습 2","정찰선","광물")!=null)
    throw new AssertionError();
+  String variants="<table><tr><td><img><img></td></tr><tr><td>기본<img alt='btn-unit-base' src='https://example.org/base.png'></td><td>강화<img alt='btn-unit-plus' src='https://example.org/plus.png'></td></tr></table>";
+  if(!Evidence.defaultUnitIcon(Jsoup.parse(variants)).endsWith("/base.png")||
+     !Evidence.defaultUnitIcon(Jsoup.parse(variants.replace("기본","한정"))).isEmpty()||
+     !Evidence.defaultUnitIcon(Jsoup.parse(variants+variants.replace("base.png","other.png"))).isEmpty())
+   throw new AssertionError();
   System.out.println("PASS roster identity, edition, linked labels and unit icon");
  }
 }

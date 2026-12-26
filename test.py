@@ -344,6 +344,16 @@ if __name__=='__main__':
   assert E("unitCapacity([['광물','50'],['가스','25'],['인구수','2']],[300,50,0]).count===0")
   assert E("!unitBalance('광물 200에 가스 80인데 인구수 20 정찰선 몇 기 뽑아?')")
   assert E("!JSON.stringify(cache).includes('1234,155,5')")
+  E("heard('광물 1234에 가스 155인데 인구수 5 남았어. 정찰선 네 기 뽑으려면 뭐가 얼마나 부족해?',true)")
+  assert E("!ai[1].includes('1234')&&!ai[1].includes('네 기')")
+  E("inferred(ai[0],'정찰선')")
+  assert E("current.q==='정찰선 생산 비용'&&queryContext.unitGoal===4&&$('title').textContent.includes('가스 45 · 인구수 3 부족')")
+  assert E("$('results').textContent.includes('434 남음')&&$('desc').textContent.includes('최대 2기')")
+  E("heard('미네랄 400에 가스 100인데 보급품 4 남았어. 정찰선 2기 생산하려면 얼마나 더 필요해?',true);inferred(ai[0],'정찰선')")
+  assert E("$('title').textContent.includes('생산 가능')&&document.querySelectorAll('.unitPlan').length===3&&!JSON.stringify(cache).includes('unitGoal')")
+  E("lookup(current.q)")
+  assert E("!document.querySelector('.unitPlan')&&$('title').textContent.includes('1기')")
+  assert E("!unitBalance('광물 400에 가스 100인데 인구수 4 정찰선 2기 생산하려면 얼마나 부족해?')")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
