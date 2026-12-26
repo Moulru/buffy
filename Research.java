@@ -426,6 +426,31 @@ class Research {
   }
   return false;
  }
+ static Page localDrawGuide(String game,String q,String topic)throws Exception{
+  for(String term:new String[]{topic,"천장 계산기"}){
+   if(Thread.currentThread().isInterrupted())return null;
+   Document results=koreanResults(game+" "+term);
+   for(Element link:results.select("a[href^=https]")){
+    String url=link.absUrl("href"),label=link.text();
+    if(!Web.safe(url)||Evidence.sequel(label,game))continue;
+    if(term.equals(topic)){
+     if(!norm(label).equals(norm(game+topic)))continue;
+    }else{
+     String prefix=norm(label.split("천장 계산기",2)[0]);
+     if(!label.contains("천장 계산기")||prefix.length()<2||!norm(game).endsWith(prefix))continue;
+    }
+    if(Thread.currentThread().isInterrupted())return null;
+    try{
+     Document doc=Web.doc(url);
+     if(!Web.host(url).equals(Web.host(doc.location())))break;
+     Page page=article(doc,game,topic,q,false);
+     if(page.facts.guide!=null)return page;
+    }catch(java.io.IOException ignored){}
+    break;
+   }
+  }
+  return null;
+ }
  static Page koreanGuide(String game,String q,String topic)throws Exception{
   Document results=koreanResults(game+" "+topic);
   if(Evidence.production(q)){
@@ -1464,6 +1489,7 @@ class Research {
   Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
   boolean articleOnly=Evidence.focusedArticle(q)||Evidence.fullGrowth(q);
   if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
+  if(Evidence.draw(q)&&game.matches(".*[가-힣].*"))tasks.add(jobs.submit(()->localDrawGuide(game,q,topic)));
   tasks.add(jobs.submit(()->web(game,q,topic)));
   if((place(q)||gear(q))&&game.matches(".*[a-zA-Z].*")){
    String extra=topic+(place(q)?" location map":" best equipment build");

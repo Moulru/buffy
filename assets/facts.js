@@ -1,3 +1,13 @@
+function nextDraws(base,rule,{missed,draws}){
+ if(!rule||![missed,draws].every(n=>Number.isInteger(n)&&n>=1&&n<=999))return null
+ const {after,step}=rule
+ if(!(base>=0&&base<=100&&step>=0&&step<=100&&Number.isInteger(after)&&after>=0))return null
+ const rate=i=>Math.min(100,base+Math.max(0,i-after)*step)
+ if(rate(missed)>=100)return null
+ let miss=1
+ for(let i=1;i<=draws;i++)miss*=1-rate(missed+i)/100
+ return {draws,miss:100*miss,certain:rate(missed+draws)===100,next:rate(missed+1),increasing:step>0}
+}
 function unitCapacity(rows,stock){
  if(!Array.isArray(stock)||![2,3].includes(stock.length)||!stock.every(n=>Number.isSafeInteger(n)&&n>=0))return null
  const keys=['광물','가스','인구수'].slice(0,stock.length)
@@ -429,19 +439,21 @@ function showFacts(c){
    $('title').textContent=c.subject+'　·　'+rank+' '+rate
    $('desc').textContent='1회 기준　·　해당 등급 전체의 획득 확률'
    if(g.resetUnknown)$('desc').textContent='획득 후 초기화 조건 미확인 · 1회 기본 확률만 표시'
-   const forecast=g.forecast
+   const streak=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.streak:null
+   const forecast=streak?nextDraws(parseFloat(rate),g.drawRule,streak):g.forecast
+   if(streak&&!forecast)$('desc').textContent='연속 미획득 횟수 또는 확률 규칙 확인 필요 · 기본 확률만 표시'
    let summary=''
    if(forecast){
     const goal=forecast.minimum||1,hit=goal+'회 이상',below=goal===1?'미획득':(goal-1)+'회 이하'
     const pct=n=>forecast.certain||parseFloat(rate)===0?(n?'100%':'0%'):n>=99.995?'>99.99%':n<0.005?'<0.01%':n.toFixed(2)+'%'
     $('tag').innerHTML=I('layers')+esc(c.subject)+'　·　누적 확률 추정'
-    $('title').textContent=forecast.draws+'회 중 '+rank+' '+hit+'　'+pct(100-forecast.miss)
-    $('desc').textContent='누적 0회부터　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+(goal>1?'　·　중복 포함 등급 전체':'　·　등급 전체 기준')
+    $('title').textContent=(streak?'다음 ':'')+forecast.draws+'회 중 '+rank+' '+hit+'　'+pct(100-forecast.miss)
+    $('desc').textContent=(streak?'같은 모집 '+streak.missed+'회 미획득　·　다음 1회 '+Number(forecast.next.toFixed(6))+'%':'누적 0회부터')+'　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+(goal>1?'　·　중복 포함 등급 전체':'　·　등급 전체 기준')
     summary='<div class="drawSplit"><b>'+hit+' '+esc(pct(100-forecast.miss))+'</b><span>'+below+' '+esc(pct(forecast.miss))+'</span><i style="--hit:'+(100-forecast.miss)+'%"></i></div>'
    }
    const bars=g.distribution.map(([key,val])=>'<div><b>'+esc(key)+'</b><span><i style="width:'+parseFloat(val)+'%"></i></span><strong>'+esc(val)+'</strong></div>').join('')
    const rules=g.rules.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')
-   el.innerHTML=summary+'<section class="fieldGuide odds"><div class="rateBars">'+(forecast?'<small>1회 기준 · 등급별 확률</small>':'')+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+   el.innerHTML=summary+'<section class="fieldGuide odds"><div class="rateBars">'+(forecast?'<small>1회 기준 · 등급별 기본 확률</small>':'')+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
    return true
   }
   if(g.gearInfo||g.metrics){

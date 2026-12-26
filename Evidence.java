@@ -1923,7 +1923,8 @@ final class Evidence {
    if(!completeRates(rates)||!rates.containsKey(target))continue;
    JSONArray chart=new JSONArray().put(pair(target,rates.get(target)));
    for(Map.Entry<String,String> r:rates.entrySet())if(!r.getKey().equals(target))chart.put(pair(r.getKey(),r.getValue()));
-   guide=new JSONObject().put("distribution",chart).put("rules",notes);
+   guide=new JSONObject().put("distribution",chart).put("rules",notes)
+     .put("drawRule",new JSONObject().put("after",after).put("step",step));
    Matcher count=Pattern.compile(Pattern.quote(pool)+" ([1-9][0-9]{0,2})회 (?:([1-9]|10)회이상 )?"+Pattern.quote(target)+" 등급 확률").matcher(q);
    if(count.matches()){
     double base=Double.parseDouble(rates.get(target).replace("%",""));

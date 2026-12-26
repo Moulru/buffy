@@ -10,6 +10,8 @@ class Extraction58 {
     +"<tr><td>UR</td><td>10%</td></tr><tr><td>R</td><td>90%</td></tr></table>"
     +"기본 UR 확률은 10%이며 2번째에도 UR이 나오지 않을 경우 1회마다 UR 등장확률이 30%p씩 증가"),
     "연습장","모집","모집 "+attempts+"회 UR 등급 확률");
+  JSONObject rule=e.guide.getJSONObject("drawRule");
+  check(rule.getInt("after")==2&&rule.getDouble("step")==30);
   return e.guide.optJSONObject("forecast");
  }
  public static void main(String[] args)throws Exception{
