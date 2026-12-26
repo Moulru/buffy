@@ -1381,6 +1381,9 @@ class Research {
  }
  // Require cross-result evidence before accepting an untranslated game/map pair.
  static boolean pairedMap(Elements links,String pair,String game,String topic)throws Exception{
+  return pairedMap(links,pair,game,topic,"");
+ }
+ static boolean pairedMap(Elements links,String pair,String game,String topic,String catalog)throws Exception{
   if(!pair.matches("[a-z]{1,8}[0-9]+ [a-z]{3,20}"))return false;
   String[] parts=pair.split(" ");
   String version=game.replaceFirst("^.*?([0-9]+)$","$1");
@@ -1389,6 +1392,11 @@ class Research {
   for(Element link:links){
    String title=link.text().toLowerCase(Locale.ROOT);
    Element result=link.closest(".result");
+   // Check a localized abbreviation against a separately verified store title.
+   if(!catalog.isEmpty()&&title.startsWith(parts[0]+" ")&&title.contains(" - ")){
+    String expanded=norm(title.split(" - ",2)[1]);
+    if(expanded.startsWith(catalog)&&expanded.substring(catalog.length()).matches("(?:맵|지도|map).*"))full=true;
+   }
    if(title.startsWith(pair+" ")&&result!=null&&norm(result.text()).contains(norm(game))&&!Evidence.sequel(result.text(),game))full=true;
    if(title.matches(parts[0]+"(?:[^a-z0-9].*)?")&&title.contains(topic)&&
       destination(link).toLowerCase(Locale.ROOT).matches(".*[/_-]"+parts[1]+"[-_/].*"))localized=true;
@@ -1436,7 +1444,8 @@ class Research {
   }
   boolean localized=!groups.isEmpty();
   if(!localized)for(Element h:doc.select("h2")){
-   String group=h.text().replaceFirst(" 콜아웃$","");
+   if(!h.text().endsWith(" 콜아웃"))continue;
+   String group=h.text().replaceFirst(" 콜아웃$","").replaceFirst("^([A-Z]) 사이트$","$1 Site");
    if(group.equals(h.text())||!group.matches("[a-zA-Z ]{2,18}"))continue;
    List<String> names=new ArrayList<>();
    JSONArray sections=new JSONArray(),items=new JSONArray();
@@ -1449,7 +1458,7 @@ class Research {
     }
     for(Element b:e.select("li > b:first-child,li > strong:first-child")){
      String name=b.text().replaceFirst(":$","");
-     if(name.matches("[a-zA-Z0-9 '-]{2,20}")&&!names.contains(name)&&names.size()<36){names.add(name);items.put(name);}
+     if(name.matches("[a-zA-Z0-9 '-]{2,20}(?: [(][a-zA-Z0-9 ]{1,14}[)])?")&&!names.contains(name)&&names.size()<36){names.add(name);items.put(name);}
     }
    }
    if(items.length()>0)sections.put(new JSONArray().put(heading).put(items));
@@ -1478,7 +1487,9 @@ class Research {
  static Page calloutMap(String game,String topic)throws Exception{
   Document search=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+topic+" 콜아웃"));
   Elements links=search.select(".result:not(.result--ad) a.result__a");
-  int count=0;
+  // Reserve the last fetch for a corroborated bilingual match on numbered titles.
+  boolean numbered=game.matches(".*[가-힣].*[0-9]$");
+  int count=0;String catalog=null;
   for(Element a:links){
    String url=destination(a),title=a.text().toLowerCase(Locale.ROOT);
    if(!Web.safe(url)||!title.matches(".*(콜아웃|callouts?).*"))continue;
@@ -1486,8 +1497,13 @@ class Research {
    if(!title.contains(topic)){
     if(!title.matches("^[a-z]+[0-9]+ [a-z]+ (콜아웃|callouts?).*"))continue;
     pair=title.split(" ")[0]+" "+title.split(" ")[1];
-    if(!pairedMap(links,pair,game,topic))continue;
+    if(!pairedMap(links,pair,game,topic)){
+     if(!numbered||!pair.split(" ")[0].replaceAll("[a-z]","").equals(game.replaceAll("[^0-9]","")))continue;
+     if(catalog==null)catalog=catalogName(Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game)),game);
+     if(!pairedMap(links,pair,game,topic,catalog))continue;
+    }
    }
+   if(numbered&&pair.isEmpty()&&count>=2)continue;
    if(++count>3)break;
    try{
     Document doc=Web.doc(url);

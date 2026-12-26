@@ -257,12 +257,13 @@ function bossHits(q){
  const percent=hp[1].endsWith('반')?50:parseInt(hp[1],10)
  return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
 }
+const letterNames='에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트'.split(' ')
 // Interpret a spoken letter sequence only in the rank slot of a draw question.
 function spokenRank(value){
  let s=value.replaceAll(' ','').toUpperCase()
  if(/^[A-Z]{1,5}$/.test(s))return s
  if(/^[1-9일이삼사오육칠팔구]성$/.test(s))return spokenAmount(s[0])+'성'
- const alphabet='에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트'.split(' ')
+ const alphabet=letterNames
  let rank=''
  while(s&&rank.length<5){
   let index=-1
@@ -384,8 +385,16 @@ function spokenAdmission(q){
  if(fame&&safe(fame[1])&&!/하드|노말|이지|익스트림|헬/.test(fame[1]))return [fame[1],'입장 명성']
  return null
 }
+// Keep the spoken site separate from the map and from the shared map cache.
+function siteRequest(q){
+ const m=/^([가-힣A-Za-z0-9 '-]{2,24}?)(?: +맵)?에서 +([A-Za-z]|[가-힣]{1,3}?) *(?:사이트|지점|site) *(?:쪽|주변|근처|내부)? *(?:콜아웃|(?:구역|지역|장소|위치) *(?:명칭|이름))/.exec(q)
+ if(!m||!safe(m[1])||/층|지하|던전|(?:^| )맵$/.test(m[1])||/층|지하|던전/.test(q))return null
+ const index=letterNames.indexOf(m[2]==='시'?'씨':m[2])
+ const letter=index<0?m[2].toUpperCase():String.fromCharCode(65+index)
+ return /^[A-Z]$/.test(letter)?{name:m[1].trim(),site:letter+' Site'}:null
+}
 function intro(q){
- const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금은?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
+ const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금[은의]?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
 function splitRequest(q){
@@ -429,7 +438,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -684,6 +693,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(subject+(food?' '+food[2]+' 음식 회복량':' 배치 조건'),'guide',subject)
   })
  }
+ const siteMap=title&&!follow&&siteRequest(q)
+ if(siteMap)return submit(siteMap.name+' 콜아웃 지도','guide',siteMap.name,null,null,{site:siteMap.site})
  const callout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:맵 *)?(?:미니맵|콜아웃)/)
  if(title&&spoken&&!follow&&callout&&!/층|지하|던전/.test(q)&&/콜아웃|(?:구역|지역|장소|위치) *(?:명칭|이름)/.test(q)){
   const zone=callout[1].trim().match(/^(.+?) +([a-z]) *(?:사이트|지점|site) *(?:쪽|주변|근처|내부)?$/i)

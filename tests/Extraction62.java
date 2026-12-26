@@ -30,6 +30,15 @@ class Extraction62 {
   if(!Research.pairedMap(Jsoup.parse(hits,url).select("a"),"xy2 arena","가상 게임 2","연습장")||
       Research.pairedMap(Jsoup.parse(hits,url).select("a"),"xy2 arena","가상 게임 3","연습장"))
    throw new AssertionError();
+  String translated=groups.replace("A Site 콜아웃","A 사이트 콜아웃").replace("Box:","Box (1st):");
+  parts=Research.mapData(Jsoup.parse(translated,url),"연습장","").getJSONObject("zones").getJSONArray("A Site");
+  if(!parts.getJSONArray(1).getJSONArray(1).getString(0).equals("Box (1st)"))throw new AssertionError();
+  String more=hits.replace("가상 게임 2","")+"<div class=result><a>XY2 맵 - Example 2 맵 가이드</a></div>";
+  org.jsoup.select.Elements links=Jsoup.parse(more,url).select("a");
+  if(!Research.pairedMap(links,"xy2 arena","가상 게임 2","연습장","example2")||
+     Research.pairedMap(links,"xy2 arena","가상 게임 2","연습장","other2")||
+     Research.pairedMap(links,"xy2 arena","가상 게임 3","연습장","example2")||
+     Research.pairedMap(links,"xy2 arena","가상 게임 2","본부","example2"))throw new AssertionError();
   System.out.println("PASS map callouts");
  }
 }

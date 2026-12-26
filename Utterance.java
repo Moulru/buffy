@@ -13,9 +13,11 @@ final class Utterance {
   String prompt(String hints){
    return hints.isEmpty()&&pcm.length<=4*16000?DOMAIN:hints;
   }
-  // Keep the larger encoder window to a cold start with no title hint.
+  // Avoid shrinking the encoder window as a question crosses four seconds.
   int minContext(String terms,int heat){
-   return heat==0&&pcm.length<=4*16000&&DOMAIN.equals(terms)?512:320;
+   boolean shortIntro=pcm.length<=4*16000&&DOMAIN.equals(terms);
+   boolean question=pcm.length>4*16000&&pcm.length<=6*16000;
+   return heat==0&&(shortIntro||question)?512:320;
   }
   long age(long now){return Math.max(0,now-ended);}
  }

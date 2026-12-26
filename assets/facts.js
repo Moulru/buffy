@@ -318,7 +318,10 @@ function showFacts(c){
     const panel=guide.querySelector('div')
     panel.className=g.inGame?'zoneList bilingual':'zoneList'
     const limit=g.inGame?10:4
-    panel.innerHTML=zone.slice(0,limit).map(([name,data])=>'<section><b>'+esc(name)+'</b><div>'+esc(g.inGame?data:data.join(' · '))+'</div></section>').join('')
+    panel.innerHTML=zone.slice(0,limit).map(([name,data])=>{
+     const labels=g.inGame?data:(data.length>1?data.filter(label=>label!==name):data).join(' · ')
+     return '<section><b>'+esc(name)+'</b><div>'+esc(labels)+'</div></section>'
+    }).join('')
     if(zone.length>limit)$('desc').textContent+=' · 일부 표시'
     if(img&&g.inGame&&zone.length>=2&&zone.every(row=>row.length===4)){
      const box=document.createElement('span')
