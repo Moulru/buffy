@@ -1340,6 +1340,66 @@ class Research {
   }
   return null;
  }
+ // Bind both numbers to the named resource. Ignore daily production and overflow pools.
+ static String recoveryRule(String text,String topic){
+  String s=text.replace(" ","").toLowerCase(Locale.ROOT);
+  String label=java.util.regex.Pattern.quote(topic.replace(" ","").toLowerCase(Locale.ROOT));
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?<!예비)(?<!비축)(?<!보너스)"+label+
+    "(?:[(][가-힣]{1,8}[)])?(?:은|는|이|가)(?:최대(?:치)?([1-9][0-9]{1,3}),)?"+
+    "([1-9][0-9]{0,2})분(?:마다|에)1(?:개|포인트|pt)?(?:씩|,)").matcher(s);
+  while(m.find()){
+   String tail=s.substring(m.end(),Math.min(s.length(),m.end()+88));
+   if(!tail.matches(".{0,32}회복.*"))continue;
+   String limit=m.group(1);
+   if(limit==null){
+    java.util.regex.Matcher cap=java.util.regex.Pattern.compile(
+     "회복(?:되고|되며|됩니다[.]|된다[.])[,]?(?:저장)?(?:최대치|최대|상한)(?:는|은)?"+
+     "(?:[0-9]+에서(?:[0-9]+(?:을|를)거쳐)?[0-9.]+버전부터)?([1-9][0-9]{1,3})(?![0-9,]|에서)").matcher(tail);
+    if(!cap.find())continue;
+    limit=cap.group(1);
+   }
+   return m.group(2)+":"+limit;
+  }
+  return "";
+ }
+ static Page recovery(String game,String topic)throws Exception{
+  Document results=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+topic+" 자연 회복 최대"));
+  Map<String,String> sources=new LinkedHashMap<>();
+  String rule="";
+  for(Element item:results.select(".result:not(.result--ad)")){
+   Element a=item.selectFirst("a.result__a");
+   if(a==null||!norm(a.text()).contains(norm(game))||Evidence.sequel(a.text(),game))continue;
+   String url=destination(a);
+   if(!Web.safe(url))continue;
+   String parsed=recoveryRule(item.select(".result__snippet").text(),topic);
+   if(parsed.isEmpty())continue;
+   if(!rule.isEmpty()&&!rule.equals(parsed))return null;
+   rule=parsed;
+   sources.put(Web.host(url).replaceFirst("^(?:www|m)[.]",""),url);
+  }
+  if(sources.size()<2)return null;
+  int attempts=0;
+  for(String url:sources.values()){
+   if(++attempts>3)break;
+   try{
+    Document doc=Web.doc(url);
+    String heading=doc.title().isEmpty()?doc.select("h1").text():doc.title();
+    if(!Web.host(url).equals(Web.host(doc.location()))||!norm(heading).contains(norm(game))||Evidence.sequel(heading,game))continue;
+    String found=recoveryRule(doc.text(),topic);
+    if(found.isEmpty())continue;
+    if(!rule.equals(found))return null;
+    String[] values=rule.split(":");
+    Page p=new Page(doc.location());
+    String other="";
+    for(String alt:sources.values())if(!alt.equals(url)){other=alt;break;}
+    p.facts.guide=new JSONObject().put("recoveryMinutes",Integer.parseInt(values[0]))
+      .put("capacity",Integer.parseInt(values[1])).put("comparisonHost",Web.host(other));
+    p.add(topic,heading,p.url);p.add(topic,"검색 요약 대조 · "+Web.host(other),other);p.score=300;
+    return p;
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
   if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
@@ -1356,6 +1416,7 @@ class Research {
     }
    }catch(java.io.IOException ignored){}
   }
+  if(q.equals(topic+" 자연 회복 주기"))return recovery(game,topic);
   if(q.equals(topic+" 콜아웃 지도"))return calloutMap(game,topic);
   if(Evidence.raidEntry(q)&&q.startsWith(topic+" "))return raid(game,q,topic);
   if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));

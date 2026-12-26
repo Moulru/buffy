@@ -99,6 +99,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/까지(?:차려면|충전되려면|회복되려면)/,'자연 회복 주기'],
  [/미니맵|콜아웃/,'지도'],
  [/\d+개필요하면.{1,15}몇개(?:써|필요|들어)/,'제작 재료'],
  [/(?:잡을때|상대로|상대할때|잡으려면|한테).{3,24}중(?:에|에서)?(?:뭐|어느|어떤).*(?:세|강|좋|잘들어|유리)/,'약점 속성'],
@@ -355,6 +356,15 @@ function turn(q,spoken,wallet=null){
   return nextTurn()
  }
  agentLabel('대화 이해 중')
+ const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)
+ if(title&&fill&&!follow&&safe(fill[1])){
+  const phrase=fill[1].trim()
+  return think(promptFor('Copy just the resource name without a Korean topic particle.',phrase),18,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&name.length>=2&&[name+'은',name+'는',name+'이',name+'가'].includes(phrase)?name:phrase
+   submit(target+' 자연 회복 주기','guide',target,null,null,{stock:+fill[2],goal:+fill[3],at:now})
+  })
+ }
  const sale=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:한|1) *마리(?:를|당)? *(?:팔면|팔 *때|판매하면|판매가|가격|얼마)/)
  if(title&&sale&&!follow&&safe(sale[1])){
   const phrase=sale[1].trim()

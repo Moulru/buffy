@@ -33,6 +33,9 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  assert E("String(rechargeWindow(25,30,40,7))==='28,35' && String(rechargeWindow(40,40,40,7))==='0,0'")
+  assert E("rechargeWindow(25,41,40,7)===null && rechargeWindow(-1,5,40,7)===null")
+  assert E("recoveryTime(new Date(2025,11,31,23,55).getTime(),10)==='내일 00:05'")
   assert E("remainingSeconds(20,4,2100)===14 && remainingSeconds(9,10,0)===0")
   E("""identify('연습장');remember('연습생 물의 장벽')
     lookup('연습생 물의 장벽 쿨타임',false,'guide',{at:Date.now(),seconds:5})

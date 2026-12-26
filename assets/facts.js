@@ -144,6 +144,18 @@ function terrainMap(c,panel,main){
  }
  load(m.zoom)
 }
+function rechargeWindow(stock,goal,cap,period){
+ if(![stock,goal,cap,period].every(Number.isSafeInteger)||stock<0||goal<0||cap<=0||period<=0)return null
+ if(stock>=goal)return [0,0]
+ if(goal>cap)return null
+ return [(goal-stock-1)*period,(goal-stock)*period]
+}
+function recoveryTime(at,minutes){
+ const d=new Date(at+minutes*60000),start=new Date(at)
+ const day=t=>Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())
+ const offset=(day(d)-day(start))/86400000
+ return (offset===1?'내일 ':offset>1?offset+'일 후 ':'')+d.toTimeString().slice(0,5)
+}
 function remainingSeconds(base,elapsed,age){
  return Math.max(0,Math.ceil(base-elapsed-Math.max(0,age)/1000))
 }
@@ -173,6 +185,31 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.recoveryMinutes){
+   const ctx=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const rate=g.recoveryMinutes,cap=g.capacity
+   const span=m=>(m>=60?Math.floor(m/60)+'시간 ':'')+(m%60||!m?m%60+'분':'')
+   const tile=(k,v)=>'<div>'+esc(k)+'<b>'+esc(String(v))+'</b></div>'
+   $('tag').innerHTML=I('layers')+'자연 회복'
+   $('title').textContent=c.subject+'　·　'+rate+'분마다 1 회복'
+   $('desc').textContent='저장 상한 '+cap+'　·　추가 충전과 소비 제외'
+   let detail=tile('저장 상한',cap)+tile('하루 회복량 · 상한 미도달 시',Math.floor(1440/rate))
+   let bar=''
+   if(Number.isInteger(ctx?.stock)&&Number.isInteger(ctx.goal)){
+    const {stock,goal,at}=ctx
+    const reach=rechargeWindow(stock,goal,cap,rate),full=rechargeWindow(stock,cap,cap,rate)
+    const times=range=>recoveryTime(at,range[0])+' ~ '+recoveryTime(at,range[1])
+    const answer=!reach?'자연 회복 상한 초과':!reach[1]?'이미 달성':span(reach[0])+' ~ '+span(reach[1])
+    $('title').textContent=c.subject+'　·　'+answer
+    $('desc').textContent='질문 시점 기준　·　다음 회복까지 남은 시간에 따라 달라져요'
+    const pct=n=>Math.min(100,n*100/cap)
+    bar='<div class="rechargeTrack"><div style="width:'+pct(goal)+'%"></div><div style="width:'+pct(stock)+'%"></div></div>'
+    detail=tile('보유 → 목표'+(goal>stock?'　+'+(goal-stock):''),stock+' → '+goal)+tile('목표 도달 예상',!reach?'상한보다 '+(goal-cap)+' 높음':reach[1]?times(reach):'충족')+
+     tile('상한 '+cap+' 도달 예상',full[1]?times(full):'가득 참')
+   }
+   el.innerHTML='<section class="gameStats recharge">'+bar+'<div class="needed">'+detail+'</div><small>1 회복에 '+rate+'분　·　소비와 추가 충전 제외　·　'+esc(c.label)+' 원문 / '+esc(g.comparisonHost)+' 검색 요약　·　패치 미확인</small></section>'
+   return true
+  }
   if(g.mapRows){
    $('tag').innerHTML=I('layers')+'미니맵'
    $('title').textContent=c.subject+'　·　구역별 콜아웃'

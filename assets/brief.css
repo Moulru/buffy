@@ -297,3 +297,8 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
  main.answered article:has(.mapGuide) #tag{display:none}
  main.answered article:has(.mapGuide) #title{font-size:min(3.35vh,2.2vw)}
 }
+.rechargeTrack{height:2.5vh;position:relative;background:#203443;border-radius:1.3vh;overflow:hidden}
+.rechargeTrack div{position:absolute;inset:0 auto 0 0;background:#42799e}
+.rechargeTrack div:last-child{background:var(--mint)}
+.recharge .needed>div{flex:1;padding-block:3vh}
+.recharge .needed b{font-size:min(2.55vw,4vh);margin-top:1.6vh}
