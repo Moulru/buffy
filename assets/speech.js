@@ -10,12 +10,20 @@ function speechLabels(){
 }
 // Only bias decoding with a short local subject from the same game.
 // Never import page text, prior questions or quantities into speech labels.
+function hasSubjectEvidence(card){
+ if(card.facts?.guide)return true
+ // A gear table may be parsed independently of the structured guide.
+ // Require the literal local subject and request in the source heading.
+ return card.table?.length>=2&&typeof card.rows?.[0]?.[0]==='string'&&
+  /^(장비|무기|세팅|빌드)$/.test(card.q?.slice(card.subject?.length+1))&&
+  card.rows[0][0].includes(card.q)
+}
 function addRecentSubject(terms,title){
  if(!title||title===AUTO||!safe(title))return
  const now=Date.now()
  for(const card of cache){
   const subject=card.subject
-  if(names[card.g]!==title||!card.version16||card.legacy||!card.rows?.length||!card.facts?.guide||
+  if(names[card.g]!==title||!card.version16||card.legacy||!card.rows?.length||!hasSubjectEvidence(card)||
      !Number.isFinite(card.time)||card.time>now||now-card.time>86400000||
      typeof subject!=='string'||!/^[가-힣A-Za-z]{2,16}$/.test(subject)||!card.q?.startsWith(subject+' '))continue
   if([...terms,subject].join(', ').length<=160)terms.add(subject)
@@ -39,15 +47,18 @@ function syncSpeech(){
  if(precise())addRecentSubject(terms,names[game])
  // In automatic mode bias only the decoder. Never replace text with a past title.
  if(precise()&&names[game]===AUTO){
-  let added=0
+  let added=0,latest
   for(const card of cache){
    const title=names[card.g]
    if(card.legacy||!card.rows?.length||!title||title===AUTO||terms.has(title)||
-      title.length>30||!safe(title)||Date.now()-card.time>7*86400000)continue
+      title.length>30||!safe(title)||!Number.isFinite(card.time)||card.time>Date.now()||Date.now()-card.time>7*86400000)continue
    if([...terms,title].join(', ').length>160)continue
    terms.add(title)
+   if(!latest)latest=title
    if(++added===2)break
   }
+  // Leave explicit vocabulary in control. Reuse at most one recent subject in AUTO.
+  if(latest&&!speechWords().length)addRecentSubject(terms,latest)
  }
  Device.speechMode(precise(),[...terms].join(', ').slice(0,160))
 }
@@ -86,7 +97,7 @@ function speechSettings(offer=false){
  modal('한국어 음성 인식','<p>Whisper large-v3 turbo · 기기에서 발화가 끝난 뒤 받아써요. 긴 대화는 지연되거나 일부 빠질 수 있어요.</p>'+
  '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
  '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
- '<small>자동 인식 시 최근 7일간 조회한 게임명 최대 2개를 기기에서 참고해요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
+ '<small>자동 인식 시 최근 7일간 조회한 게임명 최대 2개와 지난 하루의 검색 대상 1개를 기기에서 참고해요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
  '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
  (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
  '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+
@@ -120,11 +131,13 @@ function speechProgress(n){
 
 function clearTranscript(){
  clearTimeout(transcriptTimer)
+ $('editSpeech').textContent='수정'
  $('editSpeech').hidden=true
  $('query').placeholder='게임에 대해 물어보세요'
 }
 function showTranscript(s,done){
  clearTimeout(transcriptTimer)
+ $('editSpeech').textContent='수정'
  $('query').placeholder=s
  $('editSpeech').hidden=!done||s.length>120
  transcriptTimer=setTimeout(clearTranscript,20000)

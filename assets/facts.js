@@ -517,7 +517,9 @@ function showFacts(c){
      return true
     }
     $('title').textContent='추가 '+fmt(available)+'뽑 가능　·　'+(delta<0?fmt(-delta)+'개 부족':keep?'천장 후 총 '+fmt(delta+keep)+'개 남음':delta?'천장 후 '+fmt(delta)+'개 남음':'천장 비용과 일치')
+    if(funds.showGap)$('title').textContent=delta<0?g.currency+' '+fmt(-delta)+'개 더 필요':'추가 재화 없이 천장 가능'
     const rows=[['보유량',fmt(funds.balance)+'개'],['1회 비용',fmt(g.unit)+'개'],['천장까지',fmt(remaining)+'회 · '+fmt(cost)+'개']]
+    if(funds.showGap&&delta<0)rows.push(['부족분',fmt(cost)+' − '+fmt(funds.balance)+' = '+fmt(-delta)+'개'])
     if(keep)rows[0]=["사용 가능",fmt(funds.balance)+" − "+fmt(keep)+" (보관) = "+fmt(funds.balance-keep)+"개"]
     if(g.reset)rows.push(['초기화',g.reset])
     if(g.carry)rows.push(['이월',g.carry])
@@ -525,7 +527,7 @@ function showFacts(c){
     const progress='<div class="pullProgress"><strong>누적 '+fmt(funds.used)+' / '+fmt(g.pulls)+'회</strong>'+
       '<div><i style="width:'+100*funds.used/g.pulls+'%"></i><i style="width:'+100*paid/g.pulls+'%"></i></div>'+
       '<span>보유분으로 '+fmt(paid)+'회</span><b>'+(short?fmt(short)+'회 부족':remaining?'천장 도달 가능':'천장 도달')+'</b></div>'
-    el.innerHTML='<section class="fieldGuide">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
+    el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
     return true
    }
    $('tag').innerHTML=I('layers')+'픽업 천장'

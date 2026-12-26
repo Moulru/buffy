@@ -208,6 +208,13 @@ function spokenCount(value){
 }
 function pullBalance(q){
  q=q.replace(/^(이번 *)?픽 +업/,'$1픽업').replace(/(있어|있는데|남았는데)\. +(?=\d|[일이삼사오육칠팔구십백천만])/,'$1 ')
+ // A conditional balance is a snapshot, not daily income or a ticket count.
+ const conditional=q.replace(/( +)([1-9]) *(천|만) *(?=개 *(?:라?면|있으면))/,(_,space,n,unit)=>space+Number(n)*(unit==='천'?1000:10000))
+ const gap=/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, .]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개 *(?:면|라면|있으면)[, ]*천 *장 *까지 *(?:얼마나|얼마|몇 *개) *더 *(?:필요해|필요할까|모아야 *(?:돼|해|될까))[?!. ]*$/.exec(conditional)
+ if(gap){
+  const used=spokenAmount(gap[1]),balance=spokenAmount(gap[3])
+  return used<=999&&balance<=9999999?{used,currency:gap[2],balance,showGap:true}:null
+ }
  const ticket=q.match(/^(?:이번 *)?(?:픽업|한정) +(?:지금 *)?(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,12}) *(?:뽑|회|연차) *(?:했고|했는데|돌렸고|돌렸는데)[, ]+([가-힣A-Za-z]{2,12}) +([\d,]{1,11}|[일이삼사오육칠팔구십백천만 ]{1,26}) *개? *(?:이?랑|하고|와|,|에) *(10 *연차?|십 *연차?|단챠|단차|1 *회|단일) *(?:티켓|뽑기권|모집권) *(\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,6}) *장 *(?:이면|있으면|있는데) *천장 *(?:돼|되나|가능해|가능할까|갈 수 있어|찍을 수 있어)[?! ]*$/)
  if(ticket){
   const used=spokenAmount(ticket[1]),balance=spokenAmount(ticket[3])
@@ -313,6 +320,14 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  if(!wallet){
   wallet=pullBalance(q)
   if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
+  else if(spoken&&/(?:[0-9]|백|십|뽑|연차).*개.*천 *장 *까(?:지|진).*(?:더|부족|필요|모아)/.test(q)){
+   // Never send a damaged balance question to the generic search router.
+   if(!held&&$('shade').style.display!=='flex'){
+    $('editSpeech').textContent='수량 확인'
+    toast('누적 뽑기 횟수와 보유량을 구분하지 못했어요')
+   }
+   return
+  }
   else if(/^(?:이번 *)?(?:픽 *업|한정).*(?:뽑|회|연차).*개.*(?:남겨|남기|빼고).*천 *장/.test(q))return toast('누적 횟수와 보유량, 남겨둘 수량을 확인해 주세요')
   else if(spoken){
    const purchase=shopBalance(q)
@@ -438,7 +453,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -627,6 +642,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
  if(title&&(spoken||wallet)&&!follow&&budget&&safe(budget[1])){
   const currency=budget[1]
+  // A validated budget already contains a single currency. Avoid a second model pass.
+  if(wallet?.showGap&&wallet.currency===currency)return submit(currency+' 천장 재화','guide',currency)
   return think(promptFor('Copy just the currency name from this game question. Preserve original spelling.',wallet?currency:q),16,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['','이','가','은','는'].some(p=>name+p===currency)?name:currency
