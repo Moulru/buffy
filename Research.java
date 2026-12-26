@@ -1,6 +1,7 @@
 package app.sidekick.guide;
 
 import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
 import org.json.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -1237,6 +1238,108 @@ class Research {
    if(manual!=null)manual.cancel(true);
   }
  }
+ // Require cross-result evidence before accepting an untranslated game/map pair.
+ static boolean pairedMap(Elements links,String pair,String game,String topic)throws Exception{
+  if(!pair.matches("[a-z]{1,8}[0-9]+ [a-z]{3,20}"))return false;
+  String[] parts=pair.split(" ");
+  String version=game.replaceFirst("^.*?([0-9]+)$","$1");
+  if(!version.matches("[0-9]+")||!parts[0].replaceAll("[a-z]","").equals(version))return false;
+  boolean full=false,localized=false;
+  for(Element link:links){
+   String title=link.text().toLowerCase(Locale.ROOT);
+   Element result=link.closest(".result");
+   if(title.startsWith(pair+" ")&&result!=null&&norm(result.text()).contains(norm(game))&&!Evidence.sequel(result.text(),game))full=true;
+   if(title.matches(parts[0]+"(?:[^a-z0-9].*)?")&&title.contains(topic)&&
+      destination(link).toLowerCase(Locale.ROOT).matches(".*[/_-]"+parts[1]+"[-_/].*"))localized=true;
+  }
+  return full&&localized;
+ }
+ static JSONObject mapData(Document doc,String topic,String pair)throws Exception{
+  String title=doc.title().toLowerCase(Locale.ROOT);
+  if(!title.matches(".*(콜아웃|callouts?).*"))return null;
+  String key=pair.isEmpty()?topic:pair.split(" ")[1];
+  if(pair.isEmpty()?!title.contains(topic):!title.startsWith(pair+" "))return null;
+  String image="";
+  for(Element img:doc.select("img[src]")){
+   String src=img.absUrl("src"),path=src.toLowerCase(Locale.ROOT).split("[?#]")[0];
+   if(!Visuals.usable(src)||!Web.host(src).equals(Web.host(doc.location())))continue;
+   if((img.attr("alt").contains(topic)&&img.attr("alt").contains("콜아웃")&&path.matches(".*[-_/]callouts?[.](png|webp|jpe?g)"))||
+      path.matches(".*[/_-]"+java.util.regex.Pattern.quote(key.toLowerCase(Locale.ROOT))+"[-_]interactive[-_]map[.](jpg|png|webp)")){
+    image=src;break;
+   }
+  }
+  if(image.isEmpty())return null;
+  Map<String,List<String>> groups=new LinkedHashMap<>();
+  for(Element script:doc.select("script[type=application/json]")){
+   String data=script.data();int pos=data.indexOf("\"callouts\":[");
+   if(pos<0||data.length()>500000)continue;
+   JSONArray calls=new JSONArray(data.substring(pos+11));
+   for(int i=0;i<Math.min(100,calls.length());i++){
+    JSONObject call=calls.optJSONObject(i);
+    if(call==null||!call.optBoolean("inGame"))continue;
+    String group=call.optString("region"),name=call.optString("name");
+    if(group.isEmpty()||name.isEmpty()||group.length()>24||name.length()>24)continue;
+    if(!groups.containsKey(group))groups.put(group,new ArrayList<>());
+    groups.get(group).add(name);
+   }
+   break;
+  }
+  boolean localized=!groups.isEmpty();
+  if(!localized)for(Element h:doc.select("h2")){
+   String group=h.text().replaceFirst(" 콜아웃$","");
+   if(group.equals(h.text())||!group.matches("[a-zA-Z ]{2,18}"))continue;
+   List<String> names=new ArrayList<>();
+   for(Element e=h.nextElementSibling();e!=null&&!e.tagName().equals("h2")&&names.size()<9;e=e.nextElementSibling()){
+    for(Element b:e.select("li > b:first-child,li > strong:first-child")){
+     String name=b.text().replaceFirst(":$","");
+     if(name.matches("[a-zA-Z0-9 '-]{2,20}")&&!names.contains(name))names.add(name);
+    }
+   }
+   if(names.size()>=2)groups.put(group,names);
+  }
+  JSONArray rows=new JSONArray();
+  for(String region:groups.keySet()){
+   if(rows.length()>=5)break;
+   List<String> names=groups.get(region);
+   rows.put(new JSONArray().put(region).put(mapNames(names)));
+  }
+  return rows.length()<2?null:new JSONObject().put("mapRows",rows).put("mapImage",image).put("inGame",localized);
+ }
+ static String mapNames(List<String> names){
+  StringBuilder b=new StringBuilder();
+  for(String name:names){
+   if(b.length()+name.length()>54)break;
+   if(b.length()>0)b.append(" · ");
+   b.append(name);
+  }
+  return b.toString();
+ }
+ static Page calloutMap(String game,String topic)throws Exception{
+  Document search=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+topic+" 콜아웃"));
+  Elements links=search.select(".result:not(.result--ad) a.result__a");
+  int count=0;
+  for(Element a:links){
+   String url=destination(a),title=a.text().toLowerCase(Locale.ROOT);
+   if(!Web.safe(url)||!title.matches(".*(콜아웃|callouts?).*"))continue;
+   String pair="";
+   if(!title.contains(topic)){
+    if(!title.matches("^[a-z]+[0-9]+ [a-z]+ (콜아웃|callouts?).*"))continue;
+    pair=title.split(" ")[0]+" "+title.split(" ")[1];
+    if(!pairedMap(links,pair,game,topic))continue;
+   }
+   if(++count>3)break;
+   try{
+    Document doc=Web.doc(url);
+    if(!Web.host(url).equals(Web.host(doc.location())))continue;
+    String identity=doc.title()+" "+doc.select("meta[name=keywords]").attr("content")+" "+doc.select("h1").text();
+    if(pair.isEmpty()&&(!norm(identity).contains(norm(game))||Evidence.sequel(identity,game)))continue;
+    JSONObject data=mapData(doc,topic,pair);
+    if(data==null)continue;
+    Page p=new Page(doc.location());p.facts.guide=data;p.add(topic,doc.title(),p.url);p.score=300;return p;
+   }catch(java.io.IOException|JSONException ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
   if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
@@ -1253,6 +1356,7 @@ class Research {
     }
    }catch(java.io.IOException ignored){}
   }
+  if(q.equals(topic+" 콜아웃 지도"))return calloutMap(game,topic);
   if(Evidence.raidEntry(q)&&q.startsWith(topic+" "))return raid(game,q,topic);
   if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);

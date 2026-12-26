@@ -285,3 +285,15 @@ main.lootMode #desc{position:absolute;bottom:1.25em;right:2em}
 .frames .fieldList>div{padding-block:.65vh}
 .frames .fieldList small{margin-top:.3vh}
 .fieldList.bossHits>div:first-child{background:linear-gradient(90deg,#21443e var(--left),#16232c var(--left));box-shadow:inset 0 -3px 0 #65e7c53a}
+.mapGuide{height:100%;display:flex;gap:2vw;align-items:center}
+#results .mapGuide img{width:56%;height:100%;object-fit:contain;border-radius:1vh}
+.mapGuide>div{flex:1;display:grid;gap:1.3vh}
+.mapGuide section{font-size:min(2.1vh,1.45vw);line-height:1.4;word-break:keep-all}
+.mapGuide b{display:block;color:#78dbff;font-size:1.12em}
+@media(min-aspect-ratio:6/5){
+ main.answered article:has(.mapGuide img){position:relative;--mapWidth:min(68vh,45%);padding-left:var(--mapWidth);box-sizing:border-box}
+ main.answered #results .mapGuide img{position:absolute;inset:0;width:var(--mapWidth);background:#090e15}
+ main.answered article:has(.mapGuide) #hero.compact{flex-basis:24%}
+ main.answered article:has(.mapGuide) #tag{display:none}
+ main.answered article:has(.mapGuide) #title{font-size:min(3.35vh,2.2vw)}
+}

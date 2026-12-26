@@ -99,6 +99,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/미니맵|콜아웃/,'지도'],
  [/\d+개필요하면.{1,15}몇개(?:써|필요|들어)/,'제작 재료'],
  [/(?:잡을때|상대로|상대할때|잡으려면|한테).{3,24}중(?:에|에서)?(?:뭐|어느|어떤).*(?:세|강|좋|잘들어|유리)/,'약점 속성'],
  [/(?:승급|돌파).*개.*(?:더|필요|부족)/,'육성 재료'],
@@ -514,6 +515,15 @@ function turn(q,spoken,wallet=null){
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['그 '+name,'혹시 '+name,name+'은',name+'는',name+'을',name+'를'].includes(phrase)?name:phrase
    submit(subject+(food?' '+food[2]+' 음식 회복량':' 배치 조건'),'guide',subject)
+  })
+ }
+ const callout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:맵 *)?(?:미니맵|콜아웃)/)
+ if(title&&spoken&&!follow&&callout&&!/층|지하|던전/.test(q)&&/콜아웃|(?:구역|지역|장소|위치) *(?:명칭|이름)/.test(q)){
+  const phrase=callout[1].trim()
+  return think(promptFor('Copy only the map name verbatim, omitting introductory fillers.',phrase),18,raw=>{
+   const name=raw.trim()
+   const target=safe(name)&&['혹시 '+name,'그 '+name].includes(phrase)?name:phrase
+   submit(target+' 콜아웃 지도','guide',target)
   })
  }
  const punish=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(?:막고|막으면|가드 *후|가드하면) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:(?:이?랑|하고|와|과|또는|,|대) *([1-9][0-9]?) *(?:프레임|[fF]) *(?:중(?:에|에서)? *)?(?:(?:뭐가|어느 *쪽이|어떤 *게|뭘로) *)?(?:딜캐|확정|반격|퍼니시|가능)|(?:으로 *)?(?:딜캐|확정 *반격|반격|퍼니시))/)

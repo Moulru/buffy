@@ -173,6 +173,16 @@ function showFacts(c){
  if(f.guide){
   const g=f.guide
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.mapRows){
+   $('tag').innerHTML=I('layers')+'미니맵'
+   $('title').textContent=c.subject+'　·　구역별 콜아웃'
+   $('desc').textContent=g.inGame?'게임 내 지명 일부':'커뮤니티 명칭 · 게임 내 표기와 다를 수 있어요'
+   $('desc').textContent+='　·　출처 '+c.label
+   el.innerHTML='<div class="mapGuide">'+picture(g.mapImage)+'<div>'+g.mapRows.map(([area,names])=>'<section><b>'+esc(area)+'</b><div>'+esc(names)+'</div></section>').join('')+'</div></div>'
+   const img=el.querySelector('.mapGuide img')
+   if(img)img.onerror=()=>img.remove()
+   return true
+  }
   if(g.frameRows){
    $('tag').innerHTML=I('layers')+'프레임 데이터'
    $('title').textContent=c.subject+'　·　'+g.headline
