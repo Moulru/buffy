@@ -320,3 +320,5 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 .weakness .needed>div{display:flex;align-items:center;gap:2vw;padding:2.3vh 1.6vw;font-weight:bold}
 .weakness .needed b{font-size:min(2.3vw,3.4vh);word-break:keep-all;flex:1}
 .weakness .needed>div:not(:first-child) b{color:#dce6f4;font-size:min(1.8vw,2.8vh)}
+.affinity .guideData .compared{background:#183946;box-shadow:inset 0 0 0 2px #74c8f2}
+.affinity .guideData .compared b{color:#cff1ff}

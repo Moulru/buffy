@@ -14,10 +14,26 @@ final class Utterance {
    latest=now;
    notifyAll();
   }
+  synchronized boolean idle(){return audio.isEmpty();}
   synchronized short[] poll()throws InterruptedException{
    if(audio.isEmpty())wait(200);
    return audio.pollFirst();
   }
+ }
+ // Some biased decodes loop on a syllable. Never retry ordinary recognition errors.
+ private static final java.util.regex.Pattern loop=java.util.regex.Pattern.compile("([가-힣])\\1{6,}|([가-힣]{2,4})\\2{3,}");
+ static boolean repeats(String text){
+  return text.length()<=256&&loop.matcher(text.replace(" ","")).find();
+ }
+ interface Decoder { String read(String terms); }
+ static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
+  String text=decoder.read(terms);
+  if(!repeats(text))return text;
+  if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
+   text=decoder.read("");
+   if(!repeats(text))return text;
+  }
+  return "";
  }
  private static final int FRAME=320, PRE=11;
  private final short[] pcm=new short[FRAME*500];

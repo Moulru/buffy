@@ -859,8 +859,8 @@ function showFacts(c){
    const tip=!weak?'':g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
    $('desc').textContent=weak?tip:label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
    const pair=weak&&typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.elements:null
+   const result=pair&&compareElements(data,pair)
    if(pair){
-    const result=compareElements(data,pair)
     $('tag').innerHTML=I('swords')+'속성 비교 · '+esc(result?.winner||'자료 부족')
     if(result){
      $('title').textContent=c.subject+'　·　'+result.text
@@ -889,7 +889,7 @@ function showFacts(c){
    }
    function datum([key,value]){
     const item=highlights.get(key)
-    const state=weak&&g.best.includes(key)?'top':item?.missing?'materialUncertain':item||plan?.name===key?'materialFocus':''
+    const state=result&&pair.includes(key)?'compared':weak&&g.best.includes(key)?'top':item?.missing?'materialUncertain':item||plan?.name===key?'materialFocus':''
     const amount=item&&!item.missing?item.owned+' / '+value+' · '+(item.left?item.left+' 부족':'충족'):item?'후보 · '+value:value
     return '<div class="'+state+'"><span>'+esc(key)+'</span><b>'+esc(String(amount))+'</b></div>'
    }

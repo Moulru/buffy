@@ -325,6 +325,16 @@ if __name__=='__main__':
   assert E("!compareElements([['빛','—'],['물','★']],queryContext.elements)")
   assert E("!compareElements([['물','×2']],queryContext.elements)")
   assert not errors,errors
+  assert E("!spokenDuel('연습몹한테 물이 더 세 아니면 물이 더 세?')")
+  assert E("!spokenDuel('연습몹한테 물이 더 세 아니면 빛이 더 좋아?')")
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("transcribed('오늘 연습장 켰어. 연습몹한테 빛이 더 세? 아니면 바다가 더 세?')")
+  assert E("!window.ai&&args.slice(1,4).join()==='연습장,연습몹 약점 속성,연습몹'&&queryContext.elements.join()==='빛,바다'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['속성','약점']],
+   facts:{guide:{chart:[['빛','★★'],['바다','★'],['흙','★★★']],best:['흙']}}})""")
+  assert E("document.querySelectorAll('.compared').length===2&&$('title').textContent.includes('빛 ★★ > 바다 ★')")
+  assert not errors,errors
   assert E("remainingHits('1,001',{percent:50,damage:250}).hits===3")
   assert E("remainingHits('1,000',{percent:50,damage:250}).last===250")
   assert E("!remainingHits('1,00',{percent:50,damage:250})&&!remainingHits('100',{percent:101,damage:250})")

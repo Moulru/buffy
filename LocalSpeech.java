@@ -11,6 +11,7 @@ final class LocalSpeech extends ModelFile {
  private static native boolean voiced(long handle,short[] frame);
  private static native byte[] decode(long handle,short[] pcm,String terms,int threads);
  volatile String hints="";
+ private long retryAfter; // Accessed only by the serial session executor.
  private final ExecutorService sessions=Executors.newSingleThreadExecutor();
  LocalSpeech(Main a){
   super(a,"speech.bin","speech.part",574041195L,
@@ -61,9 +62,17 @@ final class LocalSpeech extends ModelFile {
     int heat=activity.brain.heat();
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
-    byte[] bytes=decode(handle,clip,hints,heat>=2?1:3);
-    if(bytes==null)throw new IllegalStateException();
-    String text=new String(bytes,StandardCharsets.UTF_8).trim();
+    String text=Utterance.recognize(hints,terms->{
+     byte[] bytes=decode(handle,clip,terms,heat>=2?1:3);
+     if(bytes==null)throw new IllegalStateException();
+     return new String(bytes,StandardCharsets.UTF_8).trim();
+    },()->{
+     if(!live(id)||!queue.idle()||activity.brain.heat()>=2||
+        android.os.SystemClock.elapsedRealtime()<retryAfter)return false;
+     retryAfter=android.os.SystemClock.elapsedRealtime()+60000;
+     post(id,"speechBusy('이름 힌트 없이 다시 듣는 중')");
+     return true;
+    });
     post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+")");
    }
   }finally{

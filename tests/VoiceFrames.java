@@ -10,6 +10,14 @@ public class VoiceFrames {
   pending.offer(noise,7000);
   pending.offer(question,16000);
   if(pending.poll()!=question)throw new AssertionError();
+  String loop="나 나나나나나나나";
+  int[] calls={0};
+  Utterance.Decoder decoder=terms->{calls[0]++;return terms.isEmpty()?"두 번째":loop;};
+  if(!"두 번째".equals(Utterance.recognize("단어",decoder,()->true))||calls[0]!=2)throw new AssertionError();
+  if(!Utterance.recognize("단어",decoder,()->false).isEmpty()||calls[0]!=3)throw new AssertionError();
+  if(!Utterance.recognize("단어",terms->loop,()->true).isEmpty())throw new AssertionError();
+  if(!Utterance.recognize("",terms->loop,()->{throw new AssertionError();}).isEmpty())throw new AssertionError();
+  if(Utterance.repeats("스킬 쓰고 다시 스킬 쓰고")||!Utterance.repeats("가나 가나 가나 가나"))throw new AssertionError();
   Utterance gate=new Utterance();
   short[] frame=new short[320];
   for(int i=0;i<1000;i++)if(gate.add(frame,false)!=null)throw new AssertionError();

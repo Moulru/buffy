@@ -117,6 +117,12 @@ function resetAgent(){
  gameHint=null
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
+// Keep the two alternatives separate when speech repeats the predicate.
+function spokenDuel(text){
+ const m=/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|한테|에게) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이|가) *더 *(아파|세|좋아|강해|유리해|잘 *들어가)[?？, ]*(?:아니면|혹은|또는) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이|가) *더 *(아파|세|좋아|강해|유리해|잘 *들어가)[.?!？ ]*$/.exec(text.trim())
+ if(!m||m[2]===m[4]||digest(m[3])!==digest(m[5]))return null
+ return [m[0],m[1],m[2],m[4]]
+}
 const patterns=[
  [/에서.{1,6}(?:시간|분)(?:더|동안)?(?:잡을|낚을)수/,'출현 시간 장소'],
  [/까지(?:차려면|충전되려면|회복되려면)/,'자연 회복 주기'],
@@ -369,7 +375,7 @@ function turn(q,spoken,wallet=null){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&patterns.some(([r])=>r.test(z))){
+ if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet)
@@ -444,7 +450,12 @@ function turn(q,spoken,wallet=null){
    submit('한정 캐릭터 천장 예산','guide',currency)
   })
  }
- const duel=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이랑|랑|하고|과|와) +([가-힣]{1,8}?)(?: *속성| *타입)? *중(?:에서|에)? *(?:뭐|어느|어떤).{0,14}(?:세|강|좋|잘 *들어|유리)/)
+ const alternatives=spokenDuel(q)
+ if(title&&alternatives&&!follow&&safe(alternatives[1])&&!/[을를]$/.test(alternatives[1])){
+  const target=alternatives[1].trim()
+  return submit(target+' 약점 속성','boss',target,null,null,{elements:alternatives.slice(2)})
+ }
+ const duel=alternatives||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이랑|랑|하고|과|와) +([가-힣]{1,8}?)(?: *속성| *타입)? *중(?:에서|에)? *(?:뭐|어느|어떤).{0,14}(?:세|강|좋|잘 *들어|유리)/)
  const matchup=duel||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
  if(title&&matchup&&!follow&&safe(matchup[1])){
   const phrase=matchup[1].trim()
