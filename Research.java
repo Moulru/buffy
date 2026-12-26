@@ -1523,8 +1523,32 @@ class Research {
   }
   return null;
  }
+ static Page rankedGuide(String game,String q,String topic)throws Exception{
+  Document hits=koreanResults(game+" "+q);
+  Set<String> visited=new HashSet<>();
+  for(Element a:hits.select("a[href^=https]")){
+   String url=a.absUrl("href");
+   if(!Evidence.titleMatch(a.text(),game,topic)||!Web.safe(url)||!visited.add(url))continue;
+   if(visited.size()>2||Thread.currentThread().isInterrupted())break;
+   try{
+    Document doc=Web.doc(url);
+    Page p=new Page(doc.location());
+    p.facts.guide=q.endsWith("룬 순서")?Evidence.orderedRunes(doc,game,topic):Evidence.passiveGuide(doc,game,topic);
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||norm(topic).length()<2||topic.length()>80||game.length()>80||q.length()>140)return null;
+  boolean season=q.equals(topic+" 이번 시즌 인기 빌드 패시브");
+  if(season||q.equals(topic+" 룬 순서")){
+   try{
+    Page ranked=rankedGuide(game,q,topic);
+    if(ranked!=null)return ranked;
+   }catch(java.io.IOException ignored){}
+   if(season)return null;
+  }
   if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
    String owner=Evidence.owner(topic);
    try{

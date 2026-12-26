@@ -37,7 +37,7 @@ final class LocalSpeech extends ModelFile {
   int channel=AudioFormat.CHANNEL_IN_MONO, format=AudioFormat.ENCODING_PCM_16BIT;
   int buffer=AudioRecord.getMinBufferSize(16000,channel,format);
   AudioRecord mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,channel,format,Math.max(buffer*2,16000));
-  ArrayBlockingQueue<short[]> queue=new ArrayBlockingQueue<>(1);
+  Utterance.Pending queue=new Utterance.Pending();
   Thread reader=new Thread(()->{
    Utterance gate=new Utterance();
    short[] frame=new short[320];
@@ -45,7 +45,7 @@ final class LocalSpeech extends ModelFile {
     while(live(id)&&!Thread.currentThread().isInterrupted()){
      if(mic.read(frame,0,320)!=320)break;
      short[] clip=gate.add(frame,voiced(handle,frame));
-     if(clip!=null&&!queue.offer(clip)){queue.poll();queue.offer(clip);}
+     if(clip!=null)queue.offer(clip,android.os.SystemClock.elapsedRealtime());
     }
    }catch(IllegalStateException ignored){ /* Session loop handles a stopped reader. */ }
    finally{cancelDecode(handle);}
@@ -55,7 +55,7 @@ final class LocalSpeech extends ModelFile {
    reader.start();
    post(id,"voice('on')");
    while(live(id)){
-    short[] clip=queue.poll(200,TimeUnit.MILLISECONDS);
+    short[] clip=queue.poll();
     if(!reader.isAlive())throw new IllegalStateException();
     if(clip==null||!live(id))continue;
     int heat=activity.brain.heat();

@@ -32,7 +32,7 @@ if __name__=='__main__':
   assert E("context==='연습게임, 테스트월드'&&speechLabels().length===0")
   E("cache=[];names.splice(1);syncSpeech()")
   assert E("context===''")
-  E("voice('on');transcribed('오늘은 가상세계 켰어. 그림자왕 약점이랑 어떤 속성이 잘 먹히는지 알려줘')")
+  E("voice('on');transcribed('오늘은 가상세계 켰어。그림자왕 약점이랑 어떤 속성이 잘 먹히는지 알려줘')")
   assert E('!window.ai')
   assert E("args.slice(1,4)")==['가상세계','그림자왕 약점 속성','그림자왕']
   E("window.last=args;transcribed('오늘은 가상세계 켰어. 우리집 전화번호는 뭐야')")

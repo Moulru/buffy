@@ -1156,6 +1156,75 @@ final class Evidence {
    guide=new JSONObject().put("unlock",rows).put("scope","획득 조건");
   }
  }
+ static boolean titleMatch(String title,String game,String topic){
+  String key=norm(game),t=norm(title);
+  return t.contains(key)&&t.contains(norm(topic))&&!t.matches(".*"+Pattern.quote(key)+"[0-9].*");
+ }
+ static JSONObject orderedRunes(Document d,String game,String topic)throws JSONException{
+  if(!titleMatch(d.title(),game,topic)||!norm(d.title()).contains(norm(topic)+"룬워드"))return null;
+  String[] ord={"첫번째","두번째","세번째","네번째","다섯번째","여섯번째"};
+  JSONObject result=null;
+  for(Element table:d.select("table")){
+   if(!norm(table.text()).contains("첫번째"))continue;
+   JSONArray steps=new JSONArray(),info=new JSONArray();
+   String slots="",base="";
+   for(Element row:table.select("tr")){
+    if(row.childrenSize()!=2)return null;
+    String key=norm(row.child(0).text()),v=row.child(1).text();
+    if(key.endsWith("번째")){
+     if(steps.length()>=ord.length||!key.equals(ord[steps.length()])||!v.matches("[가-힣]{1,8} *룬"))return null;
+     steps.put(v);
+    }else if(key.matches("필요(홈|소켓)")){
+     if(!slots.isEmpty())return null;
+     slots=norm(v);
+    }else if(key.equals("제작가능부위"))base=v;
+   }
+   if(result!=null||steps.length()<2||!slots.matches(steps.length()+"(홈|소켓)"))return null;
+   info.put(pair("필요한 홈",slots));
+   if(base.matches("[가-힣, /]{1,24}"))info.put(pair("장비",base));
+   result=new JSONObject().put("catalog",info).put("runes",steps).put("note","왼쪽부터 순서대로 장착");
+  }
+  return result;
+ }
+ static JSONObject passiveGuide(Document d,String game,String topic)throws JSONException{
+  if(!titleMatch(d.title(),game,topic)||!norm(d.title()).contains(norm(topic)+"추천빌드"))return null;
+  String name="",phase="";
+  JSONArray stages=new JSONArray();
+  boolean active=false;
+  for(Element e:d.select("p,h2,h3,table")){
+   String line=e.text();
+   if(!e.tagName().equals("table")){
+    if(e.closest("table")!=null)continue;
+    Matcher header=Pattern.compile("^[0-9]{1,2}[.] *(.{1,65})$").matcher(line);
+    if(header.matches()){
+     if(active)break;
+     active=!name.isEmpty()&&norm(header.group(1)).equals(norm(name)+"패시브스킬트리");
+    }
+    if(active&&line.matches("(초반|중반|후반|엔드게임) 성장 우선순위"))phase=line.split(" ")[0];
+    continue;
+   }
+   if(!active&&norm(line).startsWith("순위추천빌드추천전직")){
+    List<Element> rows=e.select("tr");
+    if(rows.size()<2||!name.isEmpty())return null;
+    Element first=rows.get(1);
+    if(first.childrenSize()<3||!first.child(0).text().equals("1위"))return null;
+    name=first.child(1).text()+" "+first.child(2).text();
+    if(!name.matches("[가-힣A-Za-z0-9 ]{3,28}"))return null;
+   }
+   if(!active||phase.isEmpty()||!norm(line).startsWith("우선순위투자방향"))continue;
+   List<Element> rows=e.select("tr");
+   if(rows.size()<4)return null;
+   List<String> picks=new ArrayList<>();
+   for(int i=1;i<=3;i++){
+    Element row=rows.get(i);
+    if(row.childrenSize()!=2||!row.child(0).text().equals(i+"순위")||!row.child(1).text().matches("[가-힣 ]{2,16}"))return null;
+    picks.add(row.child(1).text());
+   }
+   stages.put(pair(phase,String.join(" → ",picks)));phase="";
+   if(stages.length()==3)break;
+  }
+  return stages.length()==0?null:new JSONObject().put("passivePlan",stages).put("buildName",name);
+ }
  static boolean processQuery(String q){return q.endsWith(" 룬 순서")||q.endsWith(" 진화 사탕");}
  void processGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=norm(d.title());

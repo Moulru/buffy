@@ -482,7 +482,16 @@ function turn(q,spoken,wallet=null){
    submit(target+' '+tier+' 탄창 장탄수','guide',target,null,null,reserve?{rounds,goal}:null)
   })
  }
- const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로)/)
+ const seasonal=q.trim().match(/^(?:이번|최신|현재) *시즌 +([가-힣A-Za-z0-9'-]{2,18}(?: +[가-힣A-Za-z0-9'-]{1,12})?) +(?:인기|추천) *빌드.*패시브/)
+ if(title&&seasonal&&!follow&&safe(seasonal[1])){
+  const phrase=seasonal[1]
+  return think(promptFor('Copy the class name without a trailing Korean particle.',phrase),12,raw=>{
+   const name=raw.trim()
+   const role=name.length>=2&&safe(name)&&['의','로','으로'].some(p=>name+p===phrase)?name:phrase
+   submit(role+' 이번 시즌 인기 빌드 패시브','build',role)
+  })
+ }
+ const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로|(?:넣는 *)?순서)/)
  const passive=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(진화|돌파|업그레이드)(?:시키려면|하려면|할 때|하려는데) *(?:무슨|어떤|어느)? *(?:패시브|지원품|보조 *스킬|장신구)/)
  const combine=passive||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
  if(title&&!follow&&(socketOrder||combine)){

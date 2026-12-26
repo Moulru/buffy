@@ -687,6 +687,14 @@ function showFacts(c){
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
+  if(g.passivePlan&&g.buildName){
+   $('tag').innerHTML=I('layers')+esc(c.subject)+' · 공략 작성자 추천 1위'
+   $('title').textContent=g.buildName
+   $('desc').textContent='패시브 투자 우선순위　·　현재 시즌 및 실제 사용률 미확인'
+   const stages=g.passivePlan.map(([stage,picks])=>'<div><span>'+esc(stage)+'</span><b>'+esc(picks)+'</b></div>').join('')
+   el.innerHTML='<section class="fieldGuide"><div class="fieldList">'+stages+'<small>출처　'+esc(c.label)+'　·　단계별 상위 3개</small></div></section>'
+   return true
+  }
   if(g.runes&&g.catalog){
    $('tag').innerHTML=I('layers')+'룬 삽입 순서'
    $('title').textContent=c.subject

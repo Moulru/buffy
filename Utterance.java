@@ -3,6 +3,22 @@ import java.util.Arrays;
 
 // 20 ms frames. Retain quiet onsets and enough trailing audio for final consonants.
 final class Utterance {
+ // A short introduction and its follow-up can arrive while a prior decode runs.
+ static final class Pending {
+  private final java.util.ArrayDeque<short[]> audio=new java.util.ArrayDeque<>(2);
+  private long latest;
+  synchronized void offer(short[] clip,long now){
+   if(now-latest>8000)audio.clear();
+   if(audio.size()==2)audio.removeFirst();
+   audio.addLast(clip);
+   latest=now;
+   notifyAll();
+  }
+  synchronized short[] poll()throws InterruptedException{
+   if(audio.isEmpty())wait(200);
+   return audio.pollFirst();
+  }
+ }
  private static final int FRAME=320, PRE=11;
  private final short[] pcm=new short[FRAME*500];
  private int frames,voice,quiet;

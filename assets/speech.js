@@ -53,7 +53,7 @@ function transcribed(text){
  if(!active)return
  // A single recording can contain both an introduction and a question.
  // Preserve embedded dots (URLs, decimals) for the privacy filter.
- const s=text.replace(/^([^.!?]{2,60})[.!?]+ +(?=[가-힣])/, (all,first)=>{
+ const s=text.replace(/^([^.!?]{2,60})(?:[.!?]+ +|[。？！]+ *)(?=[가-힣])/, (all,first)=>{
   const h=intro(first)
   return h&&!h.rest?first+' ':all
  }).replace(/[.?!。？！]+$/,'').replace(/，/g,',')
