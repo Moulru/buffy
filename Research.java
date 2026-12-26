@@ -566,7 +566,7 @@ class Research {
   if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
   if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
   if(Evidence.months(q)){
-   terms=topic+" 북반구";alt=topic+" 남반구 도감";
+   terms=topic+" 아이템 검색";alt=topic+" 북반구";
    try{
     Document hits=koreanResults(game+" "+topic+" 아이템 검색");
     for(Element link:hits.select("a[href^=https]")){
@@ -699,7 +699,9 @@ class Research {
      continue;
     }
     if(Evidence.months(q)){
-     if(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))&&line.contains(norm(game)))
+     String label=a.text().split(" [-|–] ")[0];
+     if((norm(label).equals(norm(topic))&&line.contains(norm(game)))||
+        (Evidence.contractedLabel(label,topic)&&norm(a.text()).contains(norm(game))))
       checkMeta.add(new String[]{a.text(),preview,url});
      continue;
     }
@@ -842,6 +844,17 @@ class Research {
     return null;
    });
   }
+  if(Evidence.months(q)){
+   boolean exact=false;
+   Set<String> names=new HashSet<>();
+   for(String[] hit:checkMeta){
+    String label=norm(hit[0].split(" [-|–] ")[0]);
+    names.add(label);
+    if(label.equals(norm(topic)))exact=true;
+   }
+   if(exact)checkMeta.removeIf(hit->!norm(hit[0].split(" [-|–] ")[0]).equals(norm(topic)));
+   else if(names.size()>1)return null;
+  }
   candidates.addAll(checkMeta);
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic))&&norm(r[0]).contains("육성재료")&&norm(r[0]).contains(norm(game)))return -4;
@@ -901,7 +914,16 @@ class Research {
    if((Evidence.processQuery(q)||Evidence.unlock(q))&&(!norm(row[0]).contains(norm(game))||!norm(row[0]).contains(norm(topic))))continue;
    String link=row[2],host=Web.host(link);
    if(!seen.add(host)||host.endsWith("youtube.com")||host.equals("youtu.be"))continue;
-   if(Evidence.frames(q)){
+   if(Evidence.months(q)&&Evidence.contractedLabel(row[0].split(" [-|–] ")[0],topic)){
+    String label=row[0].split(" [-|–] ")[0];
+    reads.add(()->{
+     Document doc=Web.doc(link);
+     if(!Web.host(doc.location()).equals(host))return null;
+     Page page=article(doc,game,label,q,false);
+     if(page.facts.guide!=null)page.facts.guide.put("catalogName",label);
+     return page;
+    });
+   }else if(Evidence.frames(q)){
     reads.add(()->{
      Document page=Web.doc(link);
      Set<String> roster=new LinkedHashSet<>(fighters);

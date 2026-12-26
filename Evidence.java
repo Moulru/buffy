@@ -610,6 +610,29 @@ final class Evidence {
   int hour=Integer.parseInt(m.group(1))%12+("pm".equalsIgnoreCase(m.group(3))?12:0);
   return String.format(Locale.ROOT,"%02d:%s",hour,m.group(2)==null?"00":m.group(2));
  }
+ // Allow one contracted Korean vowel only when the full listing confirms the game.
+ static boolean contractedLabel(String longName,String shortName){
+  String a=norm(longName),b=norm(shortName);
+  if(b.length()<3||a.length()!=b.length()+1)return false;
+  for(int i=0;i<b.length();i++){
+   int syllable=a.charAt(i)-'가';
+   if(syllable<0||syllable>=11172||syllable%588!=20*28||a.charAt(i+1)!='아')continue;
+   String merged=a.substring(0,i)+(char)(a.charAt(i)-18*28)+a.substring(i+2);
+   if(merged.equals(b))return true;
+  }
+  return false;
+ }
+ static String dailyRanges(String start,String end){
+  String[] from=start.split(" */ *",-1),to=end.split(" */ *",-1);
+  if(from.length!=to.length||from.length>4)return "";
+  List<String> spans=new ArrayList<>();
+  for(int i=0;i<from.length;i++){
+   String a=clock24(from[i]),b=clock24(to[i]);
+   if(a.isEmpty()||b.isEmpty()||a.equals(b))return "";
+   spans.add(a+" - "+b);
+  }
+  return String.join(" / ",spans);
+ }
  void seasonalGuide(Document d,String game,String topic)throws JSONException{
   if(!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))||!Research.belongs(d,game)||sequel(d.title(),game))return;
   String range="(?:1[0-2]|[1-9])월 *(?:-|~|–) *(?:1[0-2]|[1-9])월";
@@ -633,8 +656,8 @@ final class Evidence {
    JSONArray rows=new JSONArray().put(pair("장소",place)).put(pair("북반구",north)).put(pair("남반구",south));
    if("하루종일".equals(data.get("시작시간"))&&"하루종일".equals(data.get("종료시간")))rows.put(pair("시간","하루 종일"));
    else{
-    String from=clock24(data.getOrDefault("시작시간","")),to=clock24(data.getOrDefault("종료시간",""));
-    if(!from.isEmpty()&&!to.isEmpty()&&!from.equals(to))rows.put(pair("시간",from+" - "+to));
+    String times=dailyRanges(data.getOrDefault("시작시간",""),data.getOrDefault("종료시간",""));
+    if(!times.isEmpty())rows.put(pair("시간",times));
    }
    guide=new JSONObject().put("habitat",rows);
    for(Element img:d.select("img[alt][src]"))if(norm(img.attr("alt")).equals(norm(topic))&&Visuals.usable(img.absUrl("src"))){

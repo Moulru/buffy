@@ -127,6 +127,15 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("window.trip=catchQuestion('은어 가을에 맑은 날 오후 5시 35분인데 호수에서 두 시간 더 낚을 수 있어?')")
+  assert E("trip.place==='호수'&&trip.span===120&&trip.weather==='맑음'&&trip.minute===1055")
+  E("window.spots=[['계절','가을'],['날씨','맑음'],['위치','호수'],['시간대','08:00 - 18:00 / 21:00 - 03:00']]")
+  assert E("catchWindow(spots,trip).text.includes('95분 부족')&&catchWindow(spots,trip).hint.includes('다음 21:00')")
+  assert E("catchWindow(spots,{...trip,place:'강'}).text.includes('미확인')")
+  assert E("catchWindow(spots,{...trip,minute:1380}).text.includes('미확인')")
+  assert E("catchWindow(spots,{...trip,minute:15,span:30}).text.includes('30분 더')")
+  assert E("catchWindow(spots,{...trip,minute:1200}).text.includes('시간 밖')")
+  assert E("catchWindow(spots,{...trip,season:'겨울'}).text.includes('불일치')")
   assert E("catchQuestion('은어 오전 열두 시 반에 잡혀?').minute===30")
   assert E("catchQuestion('은어 오후 열두 시에 낚여?').minute===720")
   assert E("!catchQuestion('은어 오후 13시에 낚여?')")

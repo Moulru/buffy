@@ -15,6 +15,11 @@ class Extraction46 {
    +"<img width=200 height=120 src='https://example.org/"+path+".png'></div>";
  }
  public static void main(String[] args)throws Exception{
+  check(Evidence.dailyRanges("8am / 6pm","1pm / 2am").equals("08:00 - 13:00 / 18:00 - 02:00"));
+  check(Evidence.dailyRanges("8am / 6pm","1pm").isEmpty());
+  check(Evidence.dailyRanges("8am / 6pm","1pm / 13pm").isEmpty());
+  check(Evidence.contractedLabel("가시니아","가시냐"));
+  check(!Evidence.contractedLabel("가시니아","가시나")&&!Evidence.contractedLabel("가시니아 2","가시냐"));
   String loc="<div><div>입수</div><div>해안</div></div>";
   String rows="<section><div><div>북반구</div><div>11월 - 2월</div></div>"
    +"<div><div>남반구</div><div>5월 - 8월</div></div></section>";

@@ -47,7 +47,7 @@ function growthInventory(text){
  return names.size===items.length?{items}:null
 }
 function catchQuestion(q){
- const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월(?:에)? *|(봄|여름|가을|겨울)(?:에|인데)? *(?:(비|눈) *(?:가|이)? *(?:오는데|올 때|오는 날) *)?)?(?:(오전|오후|밤|새벽) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?)? *(?:에도|에|엔|이면|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나)/)
+ const m=q.match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:(북반구|남반구)(?:에서|는)? *([0-9]{1,2}|[일이삼사오육칠팔구십]{1,2}) *월(?:에)? *|(봄|여름|가을|겨울)(?:에|인데)? *(?:(비|눈) *(?:가|이)? *(?:오는데|올 때|오는 날) *|맑은 *날 *)?)?(?:(오전|오후|밤|새벽) *([0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *시(?: *(반|[0-5]?[0-9] *분))?)? *(?:에도|에|엔|이면|면)? *(?:잡을 *수|낚을 *수|잡혀|낚여|나와|나오나|(?:인데요?|인데|부터|에) +([가-힣 ]{1,12}?)에서 +(한|두|세|네|[1-9][0-9]{0,2}) *(시간|분) *(?:더|동안)? *(?:잡을|낚을) *수)/)
  if(!m||!m[2]&&!m[6])return null
  const result={subject:m[1].trim()}
  if(m[2]){
@@ -55,7 +55,12 @@ function catchQuestion(q){
   if(!(month>=1&&month<=12))return null
   Object.assign(result,{region:m[2],month})
  }
- if(m[4])Object.assign(result,{season:m[4],weather:m[5]})
+ if(m[4])Object.assign(result,{season:m[4],weather:m[5]||(/맑은 *날/.test(m[0])?'맑음':undefined)})
+ if(m[9]){
+  const span=spokenCount(m[10])*(m[11]==='시간'?60:1)
+  if(!m[6]||!(result.month||result.season)||!(span>0&&span<=720))return null
+  Object.assign(result,{place:m[9].trim(),span})
+ }
  if(!m[6])return result
  const hour=spokenCount(m[7])
  if(!(hour>=1&&hour<=12)||m[6]==='밤'&&hour<6||m[6]==='새벽'&&hour>6&&hour!==12)return null
@@ -108,6 +113,7 @@ function resetAgent(){
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
 const patterns=[
+ [/에서.{1,6}(?:시간|분)(?:더|동안)?(?:잡을|낚을)수/,'출현 시간 장소'],
  [/까지(?:차려면|충전되려면|회복되려면)/,'자연 회복 주기'],
  [/미니맵|콜아웃/,'지도'],
  [/\d+개필요하면.{1,15}몇개(?:써|필요|들어)/,'제작 재료'],

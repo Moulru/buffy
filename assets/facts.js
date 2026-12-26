@@ -77,6 +77,24 @@ function catchWindow(rows,context){
   const outside=conditions.includes(false)
   const status=outside?'출현 조건 불일치':time&&!time.inside?'출현 시간 밖':missing?'일부 조건 미확인':'조건 충족'
   const hint=outside?date?.hint||'계절·날씨 확인':!time?'시간 확인 필요':conditions.includes(undefined)?'추가 조건 확인 필요':time.hint
+  if(context.span){
+   const sites=rows.filter(([k])=>/^(위치|장소|서식지|출현장소)$/.test(k))
+   const site=sites.length===1?sites[0]:null
+   const placeOK=site&&site[1].split(/[,·•│]/).some(s=>s.trim()===context.place)
+   if(placeOK)checks[site[0]]=true
+   const wanted=context.span
+   const unrestricted=time?.allDay
+   const unknown=missing||!placeOK||minute+wanted>1440||
+     rows.some(([k,v])=>/조건/.test(k)||k==='날씨'&&!weather&&!/^(무관|모든 날씨)$/.test(v))
+   if(outside||!time?.inside||unknown){
+    const reason=outside?'출현 조건 불일치':time&&!time.inside?'출현 시간 밖':!placeOK?'장소 미확인':'일부 조건 미확인'
+    return {checks,text:reason,hint:label+'　·　'+hint}
+   }
+   const enough=unrestricted||time.wait>=wanted
+   const text=enough?(wanted%60?wanted+'분':wanted/60+'시간')+' 더 낚시 가능':'종료까지 '+time.wait+'분　·　'+(wanted-time.wait)+'분 부족'
+   const next=time.next?'　·　다음 '+time.next:''
+   return {checks,text,hint:label+' 기준　·　'+time.hint+next}
+  }
   const countdown=!outside&&!missing&&time.wait&&time.wait<=60?' ('+time.wait+'분 후 '+(time.inside?'종료':'시작')+')':''
   return {checks,text:label+'　·　'+status,hint:hint+countdown}
  }
@@ -91,7 +109,19 @@ function catchWindow(rows,context){
   return {key:region,inside,text:region+' '+month+'월　·　'+(inside?'출현 기간':'비출현 기간'),hint:inside?end+'월까지 출현':start+'월부터 출현'}
  }
  if(!Number.isInteger(minute))return null
- if(range==='하루 종일')return {key:matches[0][0],inside:true,text:'하루 종일',hint:'시간 제한 없음'}
+ if(range==='하루 종일')return {key:matches[0][0],inside:true,allDay:true,text:'하루 종일',hint:'시간 제한 없음'}
+ if(range.includes('/')){
+  const ranges=range.split(/ *\/ */)
+  if(ranges.length>4)return null
+  const slots=ranges.map(v=>catchWindow([[matches[0][0],v]],{minute}))
+  if(slots.some(s=>!s||!s.wait))return null
+  const active=slots.filter(s=>s.inside)
+  if(active.length>1)return null
+  const upcoming=slots.filter(s=>!s.inside).sort((a,b)=>a.wait-b.wait)[0]
+  if(!active.length)return upcoming
+  if(!upcoming||upcoming.wait<=active[0].wait)return null
+  return {...active[0],next:upcoming.hint}
+ }
  const m=range.match(/^([01]?\d|2[0-3]):([0-5]\d) *[-~–] *([01]?\d|2[0-3]):([0-5]\d)$/)
  if(!m)return null
  const start=+m[1]*60+Number(m[2]),end=+m[3]*60+Number(m[4])
@@ -642,7 +672,8 @@ function showFacts(c){
    $('desc').textContent='장소와 시간 · 포획 조건　·　최신 패치 미확인'
    const check=catchWindow(g.habitat,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
    if(check){
-    $('title').textContent=c.subject+'　·　'+check.text
+    $('title').textContent=(g.catalogName||c.subject)+'　·　'+check.text
+    if(g.catalogName)$('tag').innerHTML=I('map-pin')+'도감 표기 · '+esc(g.catalogName)
     $('desc').textContent=check.hint+'　·　'+(g.habitat.find(([k])=>/^(장소|위치)$/.test(k))?.[1]||'포획 조건')+'　·　최신 패치 미확인'
    }
    const rowState=k=>check?.checks?.[k]??(check?.key===k?check.inside:undefined)
