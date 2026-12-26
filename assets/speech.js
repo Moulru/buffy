@@ -49,7 +49,7 @@ function joinSpeechNames(s){
  }
  return s
 }
-function transcribed(text){
+function transcribed(text,ageMs=0){
  if(!active)return
  // A single recording can contain both an introduction and a question.
  // Preserve embedded dots (URLs, decimals) for the privacy filter.
@@ -61,7 +61,7 @@ function transcribed(text){
  .replace(/,+/g,' ').replace(/ +/g,' ').trim()
  if(s.length>120||/(.{4,})\1\1/.test(s.replace(/ /g,'')))return
  if(!s||/^[(\[].*[)\]]$/.test(s))return
- heard(s,true)
+ heard(s,true,Date.now()-Math.max(0,ageMs))
 }
 function speechBusy(label){if(active)$('state').querySelector('b').textContent=label}
 function speechSettings(offer=false){

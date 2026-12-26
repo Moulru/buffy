@@ -3,19 +3,25 @@ import java.util.Arrays;
 
 // 20 ms frames. Retain quiet onsets and enough trailing audio for final consonants.
 final class Utterance {
+ static final class Clip {
+  final short[] pcm;
+  final long ended;
+  Clip(short[] pcm,long ended){this.pcm=pcm;this.ended=ended;}
+  long age(long now){return Math.max(0,now-ended);}
+ }
  // A short introduction and its follow-up can arrive while a prior decode runs.
  static final class Pending {
-  private final java.util.ArrayDeque<short[]> audio=new java.util.ArrayDeque<>(2);
+  private final java.util.ArrayDeque<Clip> audio=new java.util.ArrayDeque<>(2);
   private long latest;
   synchronized void offer(short[] clip,long now){
    if(now-latest>8000)audio.clear();
    if(audio.size()==2)audio.removeFirst();
-   audio.addLast(clip);
+   audio.addLast(new Clip(clip,now));
    latest=now;
    notifyAll();
   }
   synchronized boolean idle(){return audio.isEmpty();}
-  synchronized short[] poll()throws InterruptedException{
+  synchronized Clip poll()throws InterruptedException{
    if(audio.isEmpty())wait(200);
    return audio.pollFirst();
   }
@@ -37,7 +43,8 @@ final class Utterance {
  }
  private static final int FRAME=320, PRE=11;
  private final short[] pcm=new short[FRAME*500];
- private int frames,voice,quiet;
+ private int frames,voice,quiet,tailMs;
+ long endedAt(long now){return now-tailMs;}
  short[] add(short[] frame,boolean speech){
   if(!speech && voice==0 && frames==PRE){
    System.arraycopy(pcm,FRAME,pcm,0,(PRE-1)*FRAME);
@@ -48,6 +55,7 @@ final class Utterance {
   else if(voice>0)quiet++;
   if(quiet<30 && frames*FRAME<pcm.length)return null;
   short[] result=voice>=16?Arrays.copyOf(pcm,frames*FRAME):null;
+  tailMs=quiet*20;
   frames=voice=quiet=0;
   return result;
  }

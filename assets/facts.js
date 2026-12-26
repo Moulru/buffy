@@ -231,7 +231,12 @@ function showFacts(c){
  const f=c.facts,el=$('results')
  if(!f)return false
  if(f.guide){
-  const g=f.guide
+  let g=f.guide
+  const timed=typeof skillClock!=='undefined'&&skillClock?.request===seq
+  if(timed&&g.category==='재사용 대기시간'&&g.metrics?.[0]?.[0]==='재사용'){
+   const seconds=g.metrics[0][1].match(/^[1-9]\d*초/)?.[0]
+   if(seconds)g={seconds,image:g.image,extras:g.metrics.slice(1)}
+  }
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
   if(g.weakness){
    $('tag').innerHTML=I('swords')+'공략에 기록된 약점'
@@ -830,18 +835,20 @@ function showFacts(c){
     return '<div>'+esc(k)+'<b>'+esc(current===undefined?v:current+' → '+v)+'</b>'+(stats?'<small>'+hint+'</small>':'')+'</div>'
    }
    const content=skill?
-    '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast):
+    '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast)+(g.extras||[]).map(([k,v])=>row(k,v)).join(''):
     '<div class="needed">'+picture(g.image)+g.requirements.map(statCard).join('')+'</div>'+((g.weaponType||g.technique)?'<div class="weaponInfo">'+row('무기 유형',g.weaponType)+row('전투 기술',g.technique)+'</div>':'')+row('획득처',g.location)
    el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준 · 최신 패치 미확인')+'</small></section>'
-   if(skill&&typeof skillClock!=='undefined'&&skillClock?.request===seq){
+   if(skill&&timed){
     const clock=skillClock,base=parseFloat(g.seconds),value=el.querySelector('.timing b')
     const initial=remainingSeconds(base,clock.seconds,0)
     $('desc').textContent='기본 '+g.seconds+'　·　질문 시 '+initial+'초 남음　·　가속·초기화 제외'
+    value.parentElement.classList.add('countdown')
     el.querySelector('.timing span').textContent='예상 남은 시간'
     function tick(){
      if(!value.isConnected||skillClock!==clock||clock.request!==seq)return
      const left=remainingSeconds(base,clock.seconds,Date.now()-clock.at)
-     value.textContent=left?left+'초':'사용 가능 예상'
+     value.textContent=left>=60?Math.floor(left/60)+'분 '+String(left%60).padStart(2,'0')+'초':left?left+'초':'사용 가능 예상'
+     value.parentElement.style.setProperty('--ready',Math.max(0,100*(1-left/base))+'%')
      if(left)setTimeout(tick,1000)
     }
     tick()

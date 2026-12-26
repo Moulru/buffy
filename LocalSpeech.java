@@ -46,7 +46,7 @@ final class LocalSpeech extends ModelFile {
     while(live(id)&&!Thread.currentThread().isInterrupted()){
      if(mic.read(frame,0,320)!=320)break;
      short[] clip=gate.add(frame,voiced(handle,frame));
-     if(clip!=null)queue.offer(clip,android.os.SystemClock.elapsedRealtime());
+     if(clip!=null)queue.offer(clip,gate.endedAt(android.os.SystemClock.elapsedRealtime()));
     }
    }catch(IllegalStateException ignored){ /* Session loop handles a stopped reader. */ }
    finally{cancelDecode(handle);}
@@ -56,14 +56,14 @@ final class LocalSpeech extends ModelFile {
    reader.start();
    post(id,"voice('on')");
    while(live(id)){
-    short[] clip=queue.poll();
+    Utterance.Clip clip=queue.poll();
     if(!reader.isAlive())throw new IllegalStateException();
     if(clip==null||!live(id))continue;
     int heat=activity.brain.heat();
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
     String text=Utterance.recognize(hints,terms->{
-     byte[] bytes=decode(handle,clip,terms,heat>=2?1:3);
+     byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3);
      if(bytes==null)throw new IllegalStateException();
      return new String(bytes,StandardCharsets.UTF_8).trim();
     },()->{
@@ -73,7 +73,8 @@ final class LocalSpeech extends ModelFile {
      post(id,"speechBusy('이름 힌트 없이 다시 듣는 중')");
      return true;
     });
-    post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+")");
+    long age=clip.age(android.os.SystemClock.elapsedRealtime());
+    post(id,"speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+","+age+")");
    }
   }finally{
    reader.interrupt();

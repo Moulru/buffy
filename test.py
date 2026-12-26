@@ -81,6 +81,19 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  assert E("recentCast('회복 한 분 삼십 초 전에 썼어. 다시 쓰려면 몇 초 기다려야 돼?').seconds===90")
+  assert E("!recentCast('회복 1분 60초 전에 썼어 다시 쓰려면 얼마나 걸려?')")
+  assert E("!recentCast('회복 전에 썼어 다시 쓰려면 얼마나 걸려?')")
+  E("""transcribed('이번에 가상세계 다시 하는 중이야')
+   transcribed('회복 1분 5초 전에 썼어. 다시 쓰려면 몇 초 기다려야 돼?',4500)""")
+  assert E("args.slice(1,4).join()==='가상세계,회복 기본 재사용 시간,회복'&&skillClock.seconds===65&&Date.now()-skillClock.at>=4500")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['기술','설명']],
+     facts:{guide:{category:'재사용 대기시간',metrics:[['재사용','180초  ·  3분'],['사거리','150']]}}})""")
+  assert E("document.querySelector('.countdown b').textContent.startsWith('1분 5')&&document.querySelector('.extraLine b').textContent==='150'")
+  assert E("!JSON.stringify(cache).includes('saidAt')&&!JSON.stringify(cache).includes('seconds')")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E("String(rechargeWindow(25,30,40,7))==='28,35' && String(rechargeWindow(40,40,40,7))==='0,0'")
   assert E("rechargeWindow(25,41,40,7)===null && rechargeWindow(-1,5,40,7)===null")
   assert E("recoveryTime(new Date(2025,11,31,23,55).getTime(),10)==='내일 00:05'")

@@ -6,10 +6,11 @@ public class VoiceFrames {
   pending.offer(noise,100);
   pending.offer(start,2000);
   pending.offer(question,6500);
-  if(pending.poll()!=start||pending.poll()!=question)throw new AssertionError();
+  Utterance.Clip intro=pending.poll(),next=pending.poll();
+  if(intro.pcm!=start||next.pcm!=question||intro.age(7100)!=5100||next.age(7100)!=600)throw new AssertionError();
   pending.offer(noise,7000);
   pending.offer(question,16000);
-  if(pending.poll()!=question)throw new AssertionError();
+  if(pending.poll().pcm!=question)throw new AssertionError();
   String loop="나 나나나나나나나";
   int[] calls={0};
   Utterance.Decoder decoder=terms->{calls[0]++;return terms.isEmpty()?"두 번째":loop;};
@@ -29,9 +30,9 @@ public class VoiceFrames {
   frame[0]=0;
   for(int i=0;i<29;i++)if(gate.add(frame,false)!=null)throw new AssertionError();
   short[] clip=gate.add(frame,false);
-  if(clip.length!=61*320||clip[11*320]!=7)throw new AssertionError();
+  if(gate.endedAt(1000)!=400||clip.length!=61*320||clip[11*320]!=7)throw new AssertionError();
   for(int i=0;i<499;i++)if(gate.add(frame,true)!=null)throw new AssertionError();
-  if(gate.add(frame,true).length!=160000)throw new AssertionError();
+  if(gate.add(frame,true).length!=160000||gate.endedAt(12000)!=12000)throw new AssertionError();
   System.out.println("Speech frame boundaries OK");
  }
 }

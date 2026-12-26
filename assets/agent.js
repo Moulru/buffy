@@ -257,8 +257,17 @@ function bossHits(q){
  const percent=hp[1].endsWith('반')?50:parseInt(hp[1],10)
  return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
 }
-function resolve(s,spoken,wallet=null){
+// Recognize elapsed time locally. Only the skill name goes to lookup.
+function recentCast(s){
+ const m=/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +(?:(\d{1,2}|[일이삼사오육칠팔구십 ]{1,6}|한|두|세|네) *분 *)?(?:(\d{1,3}|[일이삼사오육칠팔구십백 ]{1,9}|한|두|세|네) *초 *)?전 *에? *(?:썼어|썼는데|사용했어|사용했는데|빠졌어|빠졌는데)[,.?! ]+다시 *(?:쓰려면|사용하려면) *(?:몇 *초|얼마나) *(?:기다려야|남았|걸려)[가-힣 ?!.]*$/.exec(s)
+ if(!m||(!m[2]&&!m[3])||!safe(m[1]))return null
+ const minutes=m[2]?spokenCount(m[2].trim()):0,seconds=m[3]?spokenCount(m[3].trim()):0
+ if(!(minutes<60&&seconds<(m[2]?60:1000))||minutes+seconds===0)return null
+ return {name:m[1],seconds:60*minutes+seconds}
+}
+function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ if(recentCast(q))q=q.replace(/[.?!]+ +(?=다시)/,' ')
  if(spoken&&/개 *(?:만들려는데|제작하려는데|만들건데|만들 건데) /.test(q))
   q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
  const fight=!wallet&&bossHits(q)
@@ -295,9 +304,9 @@ function resolve(s,spoken,wallet=null){
  if(/다음페이지|아래로|더보여/.test(z)){$('results').scrollTop+=$('results').clientHeight*.8;wake();return}
  if(/위로올려|처음으로/.test(z)){$('results').scrollTop=0;wake();return}
  if(spoken&&(/연락처|전화|계좌|번호|비밀|비번|주소|우리집|주민|카톡|로그인|이메일|식사|점심|저녁|택배|출근|퇴근|친구집|학교|회사|밥먹|날씨|여행|택시|주문|병원|엄마|아빠|카드값|송금|약속|메시지|돈빌|배달|잠깐만|고마워|[0-9]{4,}|[.@:/]/.test(z)))return
- if(routing&&spoken){voiceQueue.push([q,wallet]);voiceQueue=voiceQueue.slice(-2);return}
+ if(routing&&spoken){voiceQueue.push([q,wallet,saidAt]);voiceQueue=voiceQueue.slice(-2);return}
  if(routing){cancelRoute();discard()}
- turn(q,spoken,wallet)
+ turn(q,spoken,wallet,saidAt)
 }
 const AUTO='게임 자동 인식'
 let history4=[],voiceQueue=[],routing=false,runId=0,routeTimeout
@@ -314,7 +323,7 @@ function remember(term){
 }
 function nextTurn(){
  routing=false;clearTimeout(routeTimeout);idle()
- if(voiceQueue.length&&active&&!held)setTimeout(()=>{if(!routing&&voiceQueue.length&&active){const [q,wallet]=voiceQueue.shift();resolve(q,true,wallet)}},0)
+ if(voiceQueue.length&&active&&!held)setTimeout(()=>{if(!routing&&voiceQueue.length&&active){const [q,wallet,at]=voiceQueue.shift();resolve(q,true,wallet,at)}},0)
 }
 function identify(title){
  let i=names.findIndex(x=>digest(x)===digest(title))
@@ -347,7 +356,7 @@ function splitRequest(q){
  if(!/^[가-힣a-zA-Z ]{2,16}$/.test(suffix))return null
  return {name,subject,query:subject+' '+suffix}
 }
-function turn(q,spoken,wallet=null){
+function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const z=q.replace(/\s/g,''),now=Date.now()
  const title=names[game]===AUTO?'':names[game]
  const history=history4.filter(h=>now-h.time<180000).map(h=>h.term)
@@ -375,10 +384,10 @@ function turn(q,spoken,wallet=null){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(patterns.some(([r])=>r.test(z))||recentCast(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
-  if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet)
+  if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
  }
  const heading=(!title&&q.match(/^(.{2,38}?)에서\s+(.{2,})$/))||q.match(/^(?:(?:야|나|우리|자|그럼|오늘은|지금|이제)\s*)*([가-힣a-zA-Z0-9 :'-]{2,40}?)\s*(?:해\s?보자|시작하자|하자|할\s?거야|하는데|[을를]?\s?하고\s?있는데|플레이\s?중|게임\s?시작|로\s?바꿔|로\s?전환)(.*)$/)
  const userTurn=++runId;routing=true
@@ -399,6 +408,16 @@ function turn(q,spoken,wallet=null){
   else {routing=true;inferGenre(nextTurn)}
  }
  if(heading&&heading[1].trim().length>=2&&(!title||/^(오늘은|지금|이제)/.test(z)||/해보자|게임시작|로전환|로바꿔/.test(z)))return selectGame(heading[1].trim(),heading[2])
+ const cast=title&&!follow&&recentCast(q)
+ if(cast&&digest(cast.name)!==digest(title)){
+  const clock={at:saidAt,seconds:cast.seconds}
+  const search=name=>submit(name+(name.includes(' ')?' 쿨타임':' 기본 재사용 시간'),'guide',name,clock)
+  if(!/[을를]$/.test(cast.name))return search(cast.name)
+  return think(promptFor('Copy just the skill name without the final Korean object particle.',cast.name),14,raw=>{
+   const name=raw.trim()
+   search(safe(name)&&name.length>=2&&name===cast.name.slice(0,-1)?name:cast.name)
+  })
+ }
  // Explicit weakness questions already identify a target. Keep the CPU free for the next utterance.
  const weakAsk=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
  if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
@@ -836,7 +855,7 @@ function turn(q,spoken,wallet=null){
   const subject=focused[1]
   return think(promptFor('Copy just the Korean name of the equipment or the character and skill from the question. Omit verbs and stats. If unrelated to a game return 0.',q),20,raw=>{
    if(!raw||raw==='0'||!digest(q).includes(digest(raw))||!(digest(raw).startsWith(digest(subject))||subject.split(/ +/).some(word=>digest(word)===digest(raw))||digest(subject).endsWith(digest(raw))))return classify()
-   submit(subject+(use?' 필요 능력치':' 쿨타임'),'guide',subject,elapsed?{at:now,seconds:+elapsed[2]}:null)
+   submit(subject+(use?' 필요 능력치':' 쿨타임'),'guide',subject,elapsed?{at:saidAt,seconds:+elapsed[2]}:null)
   })
  }
  const targeted=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,3}?) +((?:승급|돌파|각성|진화|한계돌파|강화|승격|초월)\s*(?:재료|소재)|약점(?:\s*(?:속성|원소))?|(?:속성|원소)\s*약점)(?:이|가|은|는|를|을)?\s*(?:뭐|어떤|얼마|알려|어떻|필요|몇|추천|[?]|$)/)
