@@ -133,6 +133,13 @@ function materialQuestion(text){
  const goal=m[2]==='하나'?1:spokenCount(m[2].slice(0,-1).trim())
  return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3]}:null
 }
+function reloadQuestion(q){
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,8}){0,4}?) +(?:(?:탄|탄창|총알)(?:을)? *(?:갈려면|갈면|가는 *데|갈아 *끼우면|바꾸면|교체하면)|(?:재)?장전(?:하는 *데|하려면|하면)) *몇 *초 *(?:걸려|걸려요|걸리나요|걸리지|걸릴까|야|지)?[?!.]*$/.exec(q)
+ if(!m||!safe(m[1])||m[1].length<2||m[1].length>24)return ''
+ if(/^[A-Z]{1,3}(?: +[A-Z]{1,3})+$/.test(m[1])&&digest(m[1]).length<=5)return m[1].replaceAll(' ','')
+ const acronym=spokenLetters(m[1])
+ return acronym||m[1]
+}
 function attackQuestion(text){
  const hit=/^([가-힣A-Za-z0-9'-]{2,22}) *(?:한테|에게|상대로) *([가-힣]{1,8}?)(?: *속성| *타입)? *(?:을|를)? *(?:쓰면|쓰는데|때리면|공격하면) *(?:피해가|데미지가)? *몇 *배(?:로)? *(?:들어가|들어가요|야|지|나와)?[?!.]*$/.exec(text)
  if(hit)return {subject:hit[1],element:hit[2]}
@@ -287,11 +294,15 @@ function bossHits(q){
  return {query:parts[1]+' 체력 몇이야',strike:{percent,damage:Number(hit[1])}}
 }
 const letterNames='에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트'.split(' ')
-// Interpret a spoken letter sequence only in the rank slot of a draw question.
+// Interpret spelled letters only within a recognized rank or equipment request.
 function spokenRank(value){
  let s=value.replaceAll(' ','').toUpperCase()
  if(/^[A-Z]{1,5}$/.test(s))return s
  if(/^[1-9일이삼사오육칠팔구]성$/.test(s))return spokenAmount(s[0])+'성'
+ return spokenLetters(s)
+}
+function spokenLetters(value){
+ let s=value.replaceAll(' ','')
  const alphabet=letterNames
  let rank=''
  while(s&&rank.length<5){
@@ -550,7 +561,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -567,8 +578,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   lookup(query,false,view,clock,stats,wallet,target)
   nextTurn()
  }
- function selectGame(proposal,rest){
-  if(!proposal||!digest(proposal)||!safe(proposal)||!digest(q).includes(digest(proposal))||proposal.length<2||proposal.length>38)return nextTurn()
+ function selectGame(proposal,rest,decisionForTitle){
+  if(!proposal||!digest(proposal)||!safe(proposal)||!digest(q).includes(digest(proposal))||proposal.length<2||proposal.length>38){
+   const uncertain=spoken&&!title&&gameHint&&labels[decisionForTitle]
+   nextTurn()
+   if(uncertain)speechBusy('게임명 확인 필요')
+   return
+  }
   gameHint=null;identify(proposal)
   if(rest?.trim()){nextTurn();resolve(rest.trim(),spoken)}
   else {routing=true;inferGenre(nextTurn)}
@@ -583,6 +599,20 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
+ // A fragmented question about changing a magazine may lose its time unit.
+ if(spoken&&!title&&!follow&&/ +(?:탄|탄창|총알)(?:을)? *(?:가|갈|교체|바꾸).{0,12}몇 *(?:초|총)/.test(q)){
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
+ }
+ const reload=reloadQuestion(q)
+ if(reload&&!follow){
+  if(!title){
+   nextTurn()
+   if(spoken)speechBusy('게임명 확인 필요')
+   return toast('게임명을 확인하지 못했어요')
+  }
+  return submit(reload+' 재장전 시간','guide',reload)
+ }
  const material=materialQuestion(q)
  if(material&&!follow){
   if(!title){
@@ -1163,7 +1193,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    return think(titlePrompt(q),24,name=>{
     const at=q.toLowerCase().indexOf(name.toLowerCase())
     const rest=at<0?'':q.slice(at+name.length).replace(/^(?:에서|에선|은|는|의)?[ ,?]*/,'')
-    selectGame(name,rest.length>1?rest:'')
+    selectGame(name,rest.length>1?rest:'',decision)
    })
   }
   let view=labels[decision]||'guide'

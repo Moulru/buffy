@@ -73,18 +73,27 @@ final class Utterance {
   return false;
  }
  interface Decoder { String read(String terms); }
+ // Some decoders return the same complete sentence twice in one short clip.
+ // Keep an exact copy only, without guessing missing words or joining fragments.
+ static String singleSentence(String text){
+  int n=text.length();
+  if(n>=21&&n<=512&&n%2==1&&text.charAt(n/2)==' '&&".?!。？！".indexOf(text.charAt(n-1))>=0&&
+     text.regionMatches(0,text,n/2+1,n/2))return text.substring(0,n/2);
+  return text;
+ }
+ static boolean broken(String text){return text.indexOf('\uFFFD')>=0||repeats(text);}
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
-  String text=decoder.read(terms);
+  String text=singleSentence(decoder.read(terms));
   if(QUESTION.equals(terms)){
    String compact=text.replaceAll("[ ,.?!]","");
    if(compact.contains("어떤게임하고있어")||compact.contains("게임이름이뭐야"))return "";
   }
   String echo=terms.endsWith(TOPICS)?TOPICS:DOMAIN;
   if((DOMAIN.equals(terms)||echo.equals(TOPICS))&&text.replaceAll("[ ,.]", "").contains(echo.replaceAll("[ ,.]", "")))return "";
-  if(!repeats(text))return text;
+  if(!broken(text))return text;
   if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
-   text=decoder.read("");
-   if(!repeats(text))return text;
+   text=singleSentence(decoder.read(""));
+   if(!broken(text))return text;
   }
   return "";
  }

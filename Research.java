@@ -1222,11 +1222,15 @@ class Research {
  }
  // Resolve a translated store title only if an independent result uses the same title.
  static String catalogName(Document results,String game)throws Exception{
+  return catalogName(results.select(".result:not(.result--ad) a.result__a"),game);
+ }
+ static String catalogName(Elements links,String game)throws Exception{
   String digits=game.replaceAll("[^0-9]","");
   Set<String> independent=new HashSet<>(),storeNames=new HashSet<>();
-  for(Element link:results.select(".result:not(.result--ad) a.result__a")){
+  for(Element link:links){
    String host=Web.host(destination(link)),title=link.text().trim();
    if(host.equals("store.steampowered.com")){
+    if(!destination(link).contains("/app/"))continue;
     String name=title.replaceFirst("^Steam의 +","").replaceFirst("(?i)^Save [0-9]+% on ","").replaceFirst("(?i) on Steam$","");
     if(name.matches("[A-Za-z][A-Za-z0-9 :'-]{1,60}")&&digits.equals(name.replaceAll("[^0-9]","")))storeNames.add(norm(name));
    }else if(!host.isEmpty()&&!host.endsWith("steampowered.com"))independent.add(norm(title.replaceFirst(" +[-–] +나무위키$","")));
@@ -1280,39 +1284,47 @@ class Research {
    return null;
   }finally{name.cancel(true);}
  }
- static Page weaponStats(String game,String topic,boolean reload)throws Exception{
-  String engine="https://html.duckduckgo.com/html/?q=";
-  Future<Document> titles=reload?network.submit(()->Web.doc(engine+Web.enc(game))):null;
+ static Elements weaponLinks(String terms)throws Exception{
   try{
-   Document hits=Web.doc(engine+Web.enc(game+" "+topic));
-   if(!reload){
-    for(Element link:hits.select(".result:not(.result--ad) a.result__a")){
+   return Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(terms)).select(".result:not(.result--ad) a.result__a");
+  }catch(java.io.IOException unavailable){
+   if(Thread.currentThread().isInterrupted())throw unavailable;
+   return koreanResults(terms).select("a[href^=https]");
+  }
+ }
+ static Page weaponStats(String game,String topic,boolean reload)throws Exception{
+  boolean local=topic.matches(".*[가-힣].*");
+  Future<Elements> titles=reload&&!local?network.submit(()->weaponLinks(game)):null;
+  try{
+   Elements hits=weaponLinks(game+" "+topic);
+   if(!reload||local){
+    for(Element link:hits){
      String url=destination(link);
      if(!Web.safe(url)||!Evidence.exactTitle(link.text(),topic)||!Web.host(url).contains("wiki"))continue;
      Document d=Web.doc(url);
      Page p=new Page(d.location());
      p.facts.magazine(d,game,topic);
-     if(p.facts.guide!=null){p.add(topic,d.title(),p.url);return p;}
+     if(p.facts.guide!=null&&(!reload||p.facts.focusReload())){p.add(topic,d.title(),p.url);return p;}
      break;
     }
     return null;
    }
-   Document names=titles.get(6,TimeUnit.SECONDS);
+   Elements names=titles.get(6,TimeUnit.SECONDS);
    String alias=catalogName(names,game),title="";
-   for(Element link:names.select("a.result__a"))if(norm(link.text()).equals(alias)&&!alias.isEmpty()){title=link.text();break;}
+   for(Element link:names)if(norm(link.text()).equals(alias)&&!alias.isEmpty()){title=link.text();break;}
    if(title.isEmpty())return null;
    String english=title;
    CompletionService<Document> jobs=new ExecutorCompletionService<>(readers);
    List<Future<Document>> pending=new ArrayList<>();
    try{
-    for(Element link:hits.select(".result:not(.result--ad) a.result__a")){
+    for(Element link:hits){
      String url=destination(link);
      if(!Web.safe(url)||!norm(link.text()).startsWith(norm(topic))||!norm(link.text()).contains(alias))continue;
      pending.add(jobs.submit(()->Web.doc(url)));break;
     }
-    Document sources=Web.doc(engine+Web.enc(english+" "+topic+" reload time"));
+    Elements sources=weaponLinks(english+" "+topic+" reload time");
     Set<String> hosts=new HashSet<>();
-    for(Element link:sources.select(".result:not(.result--ad) a.result__a")){
+    for(Element link:sources){
      String url=destination(link);
      if(!Web.safe(url)||!link.text().toLowerCase(Locale.ROOT).contains("reload time")||!hosts.add(Web.host(url)))continue;
      pending.add(jobs.submit(()->Web.doc(url)));

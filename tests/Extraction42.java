@@ -13,6 +13,12 @@ class Extraction42 {
   check(e.guide==null);
   e.magazine(Jsoup.parse(doc),"연습장","새벽");
   check(e.guide.toString().contains("12발")&&e.guide.toString().contains("48발")&&e.guide.toString().contains("1.2초"));
+  check(e.focusReload()&&e.guide.getJSONArray("metrics").getJSONArray(0).getString(1).equals("1.2초"));
+  Evidence conflict=new Evidence();
+  conflict.magazine(Jsoup.parse(doc.replace("48 발","48 발 재장전 시간 2 초")),"연습장","새벽");
+  check(!conflict.focusReload());
+  conflict.magazine(Jsoup.parse(doc.replace("재장전","장착")),"연습장","새벽");
+  check(!conflict.focusReload());
   String rows="<title>Reload times</title>Demo 2<table><tr><th>Name</th><th>Reload (s)</th></tr>"
    +"<tr><td>Test-3</td><td>1.8</td></tr></table>";
   check(Evidence.reload(Jsoup.parse(rows),"Demo 2","Test-3").equals("1.8"));

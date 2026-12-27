@@ -966,10 +966,31 @@ final class Evidence {
    }
    JSONArray rows=new JSONArray().put(pair("탄창",size+"발")).put(pair("예비 탄약",reserve+"발"));
    Matcher stat=Pattern.compile("(장착|재장전) (?:속도|시간) ([0-9]+(?:[.][0-9]+)?) *초").matcher(text);
-   while(stat.find()&&rows.length()<4)rows.put(pair(stat.group(1),stat.group(2)+"초"));
+   Set<String> fields=new HashSet<>();
+   while(stat.find()){
+    if(!fields.add(stat.group(1)))return;
+    rows.put(pair(stat.group(1),stat.group(2)+"초"));
+   }
    guide=new JSONObject().put("metrics",rows).put("profile",true).put("category","탄창 용량").put("condition",game+"　·　기본 장비").put("image",image);
    return;
   }
+ }
+ boolean focusReload()throws JSONException{
+  if(guide==null||!guide.optString("category").equals("탄창 용량"))return false;
+  JSONArray source=guide.getJSONArray("metrics"),rows=new JSONArray();
+  JSONArray time=null;
+  for(int i=0;i<source.length();i++){
+   JSONArray row=source.getJSONArray(i);
+   if(row.getString(0).equals("재장전")){
+    if(time!=null)return false;
+    time=row;
+   }
+  }
+  if(time==null)return false;
+  rows.put(time);
+  for(int i=0;i<source.length();i++)if(source.getJSONArray(i)!=time)rows.put(source.getJSONArray(i));
+  guide.put("metrics",rows).put("category","재장전 시간");
+  return true;
  }
  static String reload(Document d,String title,String topic){
   if(!d.title().toLowerCase(Locale.ROOT).contains("reload")||sequel(d.title(),title))return "";

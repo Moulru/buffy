@@ -45,6 +45,11 @@ public class VoiceFrames {
   String repeated=phrase+". "+phrase+"! "+phrase+"? 여기서";
   if(!Utterance.repeats(repeated)||!Utterance.repeats(phrase+phrase+repeated)||Utterance.repeats(phrase+" "+phrase))throw new AssertionError();
   if(!"정상".equals(Utterance.recognize(domain,t->t.isEmpty()?"정상":repeated,()->true)))throw new AssertionError();
+  String sentence=phrase+"?";
+  if(!sentence.equals(Utterance.recognize(domain,t->sentence+" "+sentence,()->false)))throw new AssertionError();
+  if(!Utterance.singleSentence(sentence+" "+phrase+"!").equals(sentence+" "+phrase+"!"))throw new AssertionError();
+  if(!Utterance.recognize(domain,t->"깨진\uFFFD",()->false).isEmpty())throw new AssertionError();
+  if(!"정상".equals(Utterance.recognize(domain,t->t.isEmpty()?"정상":"깨진\uFFFD",()->true)))throw new AssertionError();
   String loop="나 나나나나나나나";
   int[] calls={0};
   Utterance.Decoder decoder=terms->{calls[0]++;return terms.isEmpty()?"두 번째":loop;};

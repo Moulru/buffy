@@ -74,7 +74,7 @@ final class LocalSpeech extends ModelFile {
      byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3,clip.minContext(terms,heat));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
-     repeated[0]|=Utterance.repeats(result);
+     repeated[0]|=Utterance.broken(result);
      return result;
     },()->{
      if(clip.age(android.os.SystemClock.elapsedRealtime())>8000||!live(id)||!queue.idle()||activity.brain.heat()>=2||
@@ -85,7 +85,7 @@ final class LocalSpeech extends ModelFile {
     });
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
     if(repeated[0]&&text.isEmpty()){
-     post(id,"speechBusy('듣는 중');toast('받아쓰기가 반복돼 질문을 인식하지 못했어요')");
+     post(id,"speechBusy('듣는 중');toast('받아쓰기가 깨지거나 반복돼 질문을 인식하지 못했어요')");
      continue;
     }
     String code="speechBusy('듣는 중');transcribed("+JSONObject.quote(text)+","+age+")";
