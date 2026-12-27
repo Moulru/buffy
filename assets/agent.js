@@ -275,6 +275,15 @@ function pullBalance(q){
  const days=spokenAmount(income[1]),daily=spokenAmount(income[2])
  return days>0&&days<=366&&daily>0&&daily<=99999?{...funds,days,daily}:null
 }
+// Match all three amounts before removing them from the search request.
+function reservedProduction(q){
+ const m=/^(?:지금 *)?(?:미네랄|광물) *([0-9,일이삼사오육칠팔구십백천만]{1,12}) *(?:에|의|하고|이랑|,)? *가스 *([0-9,일이삼사오육칠팔구십백천만]{1,12}) *(?:인데|있는데|있어)[,.]? *(광물|미네랄|가스) *([0-9,일이삼사오육칠팔구십백천만]{1,12}) *(?:만|은|는)? *남(?:기고|기면|겨 *두고|겨 *두면)[,.]? +([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)(?:[을할] *수 *있(?:어|을까)|어|아|해)[?!. ]*$/.exec(q)
+ if(!m||!safe(m[5])||/광물|미네랄|가스|인구|보급품|남기|제외/.test(m[5]))return null
+ const resources=[spokenAmount(m[1]),spokenAmount(m[2])]
+ const index=m[3]==='가스'?1:0,amount=spokenAmount(m[4])
+ if(!resources.every(n=>n<=99999)||!(amount>0&&amount<=resources[index]))return null
+ return {resources,reserve:{index,amount},unit:m[5]}
+}
 function unitBalance(q){
  const m=q.match(/^(?:지금 *)?(?:미네랄|광물) *(\d{1,5}) *(?:에|하고|,|이랑)? *가스 *(\d{1,5}) *(?:이면|인데|있으면|있는데|으로|에|,) +(?:(?:남은 *)?(?:인구수?|보급품)(?:가|는)? *(\d{1,3}|[일이삼사오육칠팔구십백]{1,5}) *(?:밖에 *)?(?:남았으면|남았는데|남으면|남아|남았을 *때|이면|남았어[.,]?) +)?([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(?:몇 *(?:기|대|마리|명)(?:까지|나)? *(?:뽑|생산|만들)|([1-9]\d{0,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|[일이삼사오육칠팔구십백]{1,5}) *(?:기|대|마리|명)(?:를|을)? *(?:뽑으려면|생산하려면|만들려면) *(?:뭐가 *)?(?:얼마나 *)?(?:더 *)?(?:필요|부족|모자라))/)
  if(!m||!safe(m[4])||/^(인구|보급품)/.test(m[4]))return null
@@ -407,6 +416,14 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  if(recentCast(q))q=q.replace(/[.?!]+ +(?=다시)/,' ')
  if(spoken&&/개 *(?:만들려는데|제작하려는데|만들건데|만들 건데) /.test(q))
   q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
+ if(!wallet&&/(?:미네랄|광물).*가스.*(?:남기|남겨)/.test(q)&&/(?:뽑|생산|만들)/.test(q)){
+  wallet=reservedProduction(q)
+  if(!wallet){
+   if(spoken&&!held)speechBusy('자원·남길 수량 확인 필요')
+   return toast('보유 자원과 남길 수량을 확인할 수 없어요')
+  }
+  q=wallet.unit+' 생산 비용'
+ }
  const fight=!wallet&&bossHits(q)
  if(fight){q=fight.query;wallet={strike:fight.strike}}
  if(!wallet){
@@ -622,6 +639,11 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
+ }
+ if(wallet?.reserve){
+  if(title)return submit(q,'guide',wallet.unit)
+  nextTurn()
+  return toast('게임명을 확인하지 못했어요')
  }
  if(wallet?.capacity){
   if(title)return submit(q,'guide',wallet.currency)

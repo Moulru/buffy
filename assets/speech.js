@@ -18,11 +18,13 @@ function hasSubjectEvidence(card){
   /^(장비|무기|세팅|빌드)$/.test(card.q?.slice(card.subject?.length+1))&&
   card.rows[0][0].includes(card.q)
 }
-// Multiword labels require a verified skill or a price checked across two sources.
+// Admit multiword unit names only from a priced production sheet.
 function multiwordLabel(card){
  const name=card.subject
  return typeof name==='string'&&name.length<=24&&/^[가-힣A-Za-z]{2,12} [가-힣A-Za-z]{2,12}(?: [가-힣A-Za-z]{1,10})?$/.test(name)&&
-  ((card.q===name+' 쿨타임'&&!!card.facts?.guide?.seconds)||
+  ((card.q===name+' 생산 비용'&&['광물','가스','생산 건물'].every(k=>
+     card.facts?.guide?.production?.some(([key,value])=>key===k&&value)))||
+   (card.q===name+' 쿨타임'&&!!card.facts?.guide?.seconds)||
    (['구매','공격력','재사용'].some(kind=>card.q===name+' 상점 가격 '+kind)&&
     !!card.facts?.guide?.price&&!!card.facts.guide.verifiedBy&&card.facts.guide.verifiedBy!==card.label))
 }

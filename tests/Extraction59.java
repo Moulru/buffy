@@ -29,6 +29,15 @@ class Extraction59 {
   Evidence wrong=new Evidence();
   wrong.productionGuide(Jsoup.parse(sheet),"연습","정찰선");
   if(wrong.guide!=null)throw new AssertionError();
+  String grid="<title>고공 기체 - 도감</title><div><a title='연습 2'>연습 II</a> 유닛 · 건물 목록"
+    +"<div><a class=wiki-self-link title='고공 기체'><strong>기체</strong><br>시험 기체</a></div></div>"
+    +Extraction21.section("능력치",130);
+  Evidence responsive=new Evidence();
+  responsive.productionGuide(Jsoup.parse(grid),"연습 2","시험 기체");
+  if(responsive.guide==null)throw new AssertionError();
+  Evidence different=new Evidence();
+  different.productionGuide(Jsoup.parse(grid),"연습","시험 기체");
+  if(different.guide!=null)throw new AssertionError();
   JSONObject g=read("연습 2","정찰선","가스");
   if(g==null||!g.getString("unitIcon").endsWith("/ship.png")||!g.toString().contains("130")
     ||read("연습 2","탐사선","가스")==null||read("연습","정찰선","가스")!=null

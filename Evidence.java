@@ -1722,16 +1722,24 @@ final class Evidence {
     &&norm(pageName.substring(qualifier+1,pageName.length()-1)).equals(base);
   String roster=qualified?base:"",image="";
   // Bind the current page to a unit list and an edition, even on pages with a longer title.
-  for(Element self:d.select("table a.wiki-self-link[title]")){
+  for(Element self:d.select("a.wiki-self-link[title]")){
    if(!norm(self.attr("title")).equals(title))continue;
    boolean matched=false;
    for(Element part:self.getAllElements())for(TextNode word:part.textNodes())if(norm(word.text()).equals(key))matched=true;
    if(!matched)continue;
-   Element table=self.closest("table");
-   while(table.parent()!=null&&table.parent().closest("table")!=null)table=table.parent().closest("table");
-   Element gameLink=table.selectFirst("a[title]");
-   if(gameLink==null||!norm(table.text()).matches(".{1,45}(?:의)?유닛.{0,10}목록.*"))continue;
-   String edition=norm(gameLink.attr("title"));
+   // Responsive rosters may use nested divs instead of a table.
+   String edition="";
+   int depth=0;
+   for(Element group:self.parents()){
+    if(++depth>14||group.tagName().equals("body"))break;
+    if(!group.tagName().matches("div|table"))continue;
+    String label=group.text();
+    if(label.length()>8000)break;
+    if(!norm(label.substring(0,Math.min(label.length(),120))).matches(".{1,45}(?:의)?유닛.{0,10}목록.*"))continue;
+    Element gameLink=group.selectFirst("a[title]");
+    if(gameLink!=null)edition=norm(gameLink.attr("title"));
+    break;
+   }
    if(edition.isEmpty()||(!base.equals(edition)&&!base.equals(edition+"리마스터")))continue;
    if(!roster.isEmpty()&&!roster.equals(edition))return;
    roster=edition;
@@ -1763,7 +1771,7 @@ final class Evidence {
     }
     continue;
    }
-   if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 ")||named&&el.text().contains("생산 정보 생산 비용 "))||el.text().length()>1600)continue;
+   if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 ")||(named||!roster.isEmpty())&&el.text().contains("생산 정보 생산 비용 "))||el.text().length()>1600)continue;
    Map<String,String> cost=new LinkedHashMap<>();
    String building="",requires="",hotkey="",timing="";
    for(Element tr:el.select("tr")){
@@ -1791,7 +1799,7 @@ final class Evidence {
      else if(k.endsWith("단축키"))hotkey=cell.text();
     }
    }
-   if(cost.containsKey("광물")&&!cost.containsKey("가스")&&!building.isEmpty()&&glossary.isEmpty()){
+   if(cost.containsKey("광물")&&!cost.containsKey("가스")&&!building.isEmpty()&&!glossary.containsValue("가스")){
     for(Element link:el.select("tr a[title][href]")){
      if(!building.startsWith(link.text())||link.text().isEmpty())continue;
      String target=link.absUrl("href");

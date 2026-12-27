@@ -103,6 +103,23 @@ class Research {
   }
   return target;
  }
+ static void readUnit(Page p,Document d,String game,String topic,Map<String,String> labels)throws JSONException{
+    p.facts.productionGuide(d,game,topic,labels);
+    if(p.facts.guide==null&&!p.facts.resourcePage.isEmpty())try{
+     Document related=Web.doc(p.facts.resourcePage);
+     if(Web.host(related.location()).equals(p.label)){
+      Map<String,String> glossary=Evidence.resourceLabels(related);
+      if(glossary!=null&&glossary.containsValue("가스")){
+       Map<String,String> combined=new HashMap<>(labels);
+       for(String term:glossary.keySet()){
+        if(labels.containsKey(term)&&!labels.get(term).equals(glossary.get(term)))return;
+        combined.put(term,glossary.get(term));
+       }
+       p.facts.productionGuide(d,game,topic,combined);
+      }
+     }
+    }catch(Exception ignored){}
+ }
  static Page article(Document d,String game,String topic,String q,boolean linked){
   Page p=new Page(d.location());String key=norm(topic);
   if((sequence(q)||Evidence.metric(q))&&!linked){
@@ -236,14 +253,25 @@ class Research {
   }
   if(Evidence.production(q)){
    try{
-    p.facts.productionGuide(d,game,topic);
-    if(p.facts.guide==null&&!p.facts.resourcePage.isEmpty())try{
-     Document related=Web.doc(p.facts.resourcePage);
-     if(Web.host(related.location()).equals(p.label)){
-      Map<String,String> glossary=Evidence.resourceLabels(related);
-      if(glossary!=null&&glossary.containsValue("가스"))p.facts.productionGuide(d,game,topic,glossary);
+    readUnit(p,d,game,topic,Collections.emptyMap());
+    // Some overview pages now link the edition-specific stat sheet separately.
+    if(p.facts.guide==null&&!linked){
+     String page=d.title().split(" [-|–] ")[0];
+     String edition=norm(game).replaceFirst("리마스터$","");
+     for(Element a:d.select("a[title][href]")){
+      String name=a.attr("title"),url=a.absUrl("href");
+      if(!name.startsWith(page+"(")||!name.endsWith(")")||!norm(name).equals(norm(page)+edition)||
+         !Web.safe(url)||!Web.host(url).equals(p.label))continue;
+      try{
+       Document sheet=Web.doc(url);
+       if(Web.host(sheet.location()).equals(p.label)&&norm(sheet.title().split(" [-|–] ")[0]).equals(norm(name))){
+        Page match=article(sheet,game,topic,q,true);
+        if(match.facts.guide!=null)return match;
+       }
+      }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return p;}
+      break;
      }
-    }catch(Exception ignored){}
+    }
     if(p.facts.guide==null&&norm(d.title().split(" [-|–] ")[0]).equals(key)){
      // Disambiguation pages can link to separate unit sheets for each edition.
      Set<String> paths=new LinkedHashSet<>();
@@ -265,7 +293,7 @@ class Research {
      }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return p;}
      for(Document sheet:sheets){
       Page match=new Page(sheet.location());
-      match.facts.productionGuide(sheet,game,topic,labels);
+      readUnit(match,sheet,game,topic,labels);
       if(match.facts.guide!=null){p=match;d=sheet;break;}
      }
     }
@@ -530,7 +558,12 @@ class Research {
     Map<String,Integer> candidates=new LinkedHashMap<>();
     for(Element link:results.select("a[href^=https]")){
      String url=link.absUrl("href").split("#",2)[0],name=norm(link.text());
-     if(!Web.safe(url)||!Web.host(url).contains("wiki")||visited.contains(url)||name.length()>55)continue;
+     if(!Web.safe(url)||!Web.host(url).contains("wiki")||visited.contains(url))continue;
+     // The excerpt may identify an alias absent from the title.
+     if(name.length()>55){
+      if(name.startsWith(base)&&name.contains(key))candidates.putIfAbsent(url,1);
+      continue;
+     }
      if(!name.startsWith(key)&&!name.contains(base))continue;
      int rank=name.startsWith(key)?(name.contains(base)?0:1):2;
      candidates.put(url,Math.min(rank,candidates.getOrDefault(url,rank)));
