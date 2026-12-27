@@ -29,7 +29,7 @@ function heard(s,done,saidAt=Date.now()){
  if(done)resolve(joinSpeechNames(s),true,null,saidAt)
 }
 function ask(){let s=$('query').value.trim();if(!s)return;$('query').blur();$('query').value='';held=false;clearTranscript();resolve(s,false)}
-let game=Number(localStorage.game6)||0,tab=1,dim=localStorage.dim!=='no',timer,msg,active=false,seq=0,current=null,deadline,topic='',recentVoice=0
+let game=0,tab=1,dim=localStorage.dim!=='no',timer,msg,active=false,seq=0,current=null,deadline,topic='',recentVoice=0
 let cache=JSON.parse(localStorage.cache6||'[]').map(c=>({...c,failed:false})),ids=JSON.parse(localStorage.ids6||'[]')
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 const templates=[['map-pin','위치',0],['gem','드롭',3],['crown','패시브',4],['egg','제작',2],['swords','공략',1]]
@@ -60,7 +60,7 @@ function list(){
 }
 function showOld(c){seq++;clearTimeout(deadline);resetAgent();render(c,'이전 버전 저장 자료 · 새로고침하면 다시 검색해요')}
 function games(){
- modal('게임 선택',names.map((n,i)=>choice('gamepad-2',esc(n),'switchGame('+i+')',i===game?'check':'')).join('')+'<p>다른 게임 추가</p><input class="field" id="custom" maxlength="42" placeholder="게임 이름"><input class="field" id="appid" inputmode="numeric" maxlength="10" placeholder="Steam 앱 ID (선택)"><button class="primary" onclick="addGame()">게임 추가</button>')
+ modal('게임 선택',names.map((n,i)=>choice('gamepad-2',esc(n),'switchGame('+i+',true)',i===game?'check':'')).join('')+'<p>다른 게임 추가</p><input class="field" id="custom" maxlength="42" placeholder="게임 이름"><input class="field" id="appid" inputmode="numeric" maxlength="10" placeholder="Steam 앱 ID (선택)"><button class="primary" onclick="addGame()">게임 추가</button>')
 }
 function addGame(){
  let x=$('custom').value.trim(),id=$('appid').value.trim()
@@ -68,10 +68,12 @@ function addGame(){
  let i=names.indexOf(x)
  if(i===-1){i=names.length;names.push(x);ids.push(id)}
  else if(id)ids[i]=id
- localStorage.games6=JSON.stringify(names);localStorage.ids6=JSON.stringify(ids);switchGame(i)
+ localStorage.games6=JSON.stringify(names);localStorage.ids6=JSON.stringify(ids);switchGame(i,true)
 }
-function switchGame(i){
- resetAgent();seq++;game=i;localStorage.game6=i;syncSpeech();tab=1;topic='';current=null;clearTimeout(deadline);closeModal()
+function switchGame(i,manual=false){
+ selectedSpeechTitle=manual?names[i]:''
+ if(manual)localStorage.manualGame=names[i]
+ resetAgent();seq++;game=i;syncSpeech();tab=1;topic='';current=null;clearTimeout(deadline);closeModal()
  $('game').innerHTML=I('gamepad-2')+'<span>'+esc(names[i])+'</span>'+I('chevron-down')
  $('hero').className=['Action','RPG'].includes(profile(i))?'warm':''
  $('tag').innerHTML=I(genres[profile(i)][1])+genres[profile(i)][0]
@@ -197,5 +199,7 @@ if(!localStorage.games6){
  persist()
 }
 if(!names.includes(AUTO)){names.push(AUTO);ids.push('');localStorage.games6=JSON.stringify(names);localStorage.ids6=JSON.stringify(ids)}
-if(localStorage.game6==null)game=names.indexOf(AUTO)
-installed=!!(window.Device&&Device.ready());voice('off');switchGame(game)
+// Never resume an automatic guess as a manual game selection.
+game=names.indexOf(localStorage.manualGame)
+if(game<0)game=names.indexOf(AUTO)
+installed=!!(window.Device&&Device.ready());voice('off');switchGame(game,!!localStorage.manualGame)

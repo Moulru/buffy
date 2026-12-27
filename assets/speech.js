@@ -4,14 +4,25 @@ function precise(){return !!(window.Device&&Device.speechReady&&Device.speechRea
 function speechWords(s=localStorage.speechWords||''){
  return [...new Set(s.split(/[,，\n]/).map(x=>x.trim()).filter(x=>x.length>=2&&x.length<=24&&safe(x)))].slice(0,5)
 }
+// Only an explicit selection or typed name can anchor decoder bias.
+// A successful search alone does not verify an automatically heard title.
+let selectedSpeechTitle=''
+function trustedTitle(title){
+ return !!title&&title!==AUTO&&(title===selectedSpeechTitle||speechWords().includes(title))
+}
 function speechLabels(){
  const title=names[game]
- return [...new Set([title&&title!==AUTO&&safe(title)?title:'',...speechWords()].filter(Boolean))]
+ return [...new Set([trustedTitle(title)&&safe(title)?title:'',...speechWords()].filter(Boolean))]
 }
 // Only bias decoding with a short local subject from the same game.
 // Never import page text, prior questions or quantities into speech labels.
 function hasSubjectEvidence(card){
- if(card.facts?.guide)return true
+ const guide=card.facts?.guide
+ if(guide){
+  if(!card.subject)return false
+  return guide.owner===card.subject||frameLabel(card)||multiwordLabel(card)||
+   card.rows?.some(row=>typeof row?.[0]==='string'&&digest(row[0])===digest(card.subject))
+ }
  // A gear table may be parsed independently of the structured guide.
  // Require the literal local subject and request in the source heading.
  return card.table?.length>=2&&typeof card.rows?.[0]?.[0]==='string'&&
@@ -36,7 +47,7 @@ function multiwordLabel(card){
     !!card.facts?.guide?.price&&!!card.facts.guide.verifiedBy&&card.facts.guide.verifiedBy!==card.label))
 }
 function addRecentSubject(terms,title,limit=1){
- if(!title||title===AUTO||!safe(title))return
+ if(!trustedTitle(title)||!safe(title))return
  const now=Date.now()
  for(const card of cache){
   const subject=card.subject
@@ -72,7 +83,7 @@ let hintTimer,transcriptTimer
 function primeSpeech(name){
  if(!window.Device||!Device.speechMode||!precise()||!safe(name))return
  clearTimeout(hintTimer)
- const terms=new Set([name,...speechWords()])
+ const terms=new Set(trustedTitle(name)?[name,...speechWords()]:speechWords())
  addRecentSubject(terms,name,2)
  Device.speechMode(true,speechPrompt(terms,name))
  hintTimer=setTimeout(syncSpeech,150000)
@@ -83,21 +94,6 @@ function syncSpeech(){
  if(!active)usingWhisper=precise()
  const terms=new Set(speechLabels())
  if(precise())addRecentSubject(terms,names[game],2)
- // In automatic mode bias only the decoder. Never replace text with a past title.
- if(precise()&&names[game]===AUTO){
-  let added=0,latest
-  for(const card of cache){
-   const title=names[card.g]
-   if(card.legacy||!card.rows?.length||!title||title===AUTO||terms.has(title)||
-      title.length>30||!safe(title)||!Number.isFinite(card.time)||card.time>Date.now()||Date.now()-card.time>7*86400000)continue
-   if([...terms,title].join(', ').length>160)continue
-   terms.add(title)
-   if(!latest)latest=title
-   if(++added===2)break
-  }
-  // Leave explicit vocabulary in control. Reuse at most one recent subject in AUTO.
-  if(latest&&!speechWords().length)addRecentSubject(terms,latest)
- }
  Device.speechMode(precise(),speechPrompt(terms,names[game]))
 }
 function teachSpeech(name,subject){
@@ -151,6 +147,70 @@ function joinSpeechNames(s){
  }
  return s
 }
+// Compare Korean onset, vowel and final consonant separately. Count a missing
+// final syllable as two edits. Never infer a number or a new proper noun.
+function soundCost(a,b){
+ if(!a||!b||a.length>b.length||b.length-a.length>1)return Infinity
+ let cost=2*(b.length-a.length)
+ for(let i=0;i<a.length;i++){
+  const x=a.charCodeAt(i)-44032,y=b.charCodeAt(i)-44032
+  cost+=Number(Math.floor(x/588)!==Math.floor(y/588))+
+   Number(Math.floor(x/28)%21!==Math.floor(y/28)%21)+Number(x%28!==y%28)
+ }
+ return cost
+}
+function speechPair(s){
+ const words=speechWords().filter(w=>/^[가-힣]{3,18}$/.test(w))
+ if(words.length<2||!/^([가-힣]+ ){1,7}[가-힣]{2}$/.test(s))return ''
+ const head=s.slice(0,-3).replaceAll(' ',''),end=s.slice(-2)
+ const intents=['장비','무기','세팅','빌드']
+ const matches=new Set()
+ for(const title of words){
+  if(title.length<4||(names[game]!==AUTO&&title!==names[game])||
+     (gameHint&&Date.now()-gameHint.time<=150000&&title!==gameHint.name))continue
+  const cost=soundCost(head.slice(0,title.length),title)
+  if(cost>1)continue
+  const rest=head.slice(title.length)
+  if(rest.length<3)continue
+  for(const subject of words){
+   if(subject===title)continue
+   const nameCost=soundCost(rest,subject)
+   if(nameCost>3||cost+nameCost>4)continue
+   for(const intent of intents.includes(end)?[end]:intents){
+    const tail=soundCost(end,intent)
+    if(!tail&&!cost&&!nameCost)return ''
+    if(tail>2||tail+cost+nameCost>6)continue
+    matches.add(title+' '+subject+' '+intent)
+   }
+  }
+ }
+ return matches.size>1?null:([...matches][0]||'')
+}
+// Let the local model veto a candidate. Generated prose never reaches search.
+function checkSpokenPair(q,saidAt){
+ if(!localStorage.speechWords||!precise())return false
+ const candidate=speechPair(q)
+ if(candidate==='')return false
+ if(candidate===null||callback||current?.busy||!ready()||Device.heat()!==0){
+  speechBusy('발음 확인 필요')
+  return true
+ }
+ const request=seq
+ routing=true
+ agentLabel('음성 후보 확인 중')
+ think(promptFor('Korean game dictation. Is B a likely phonetic repair of A using saved names? Output 1 if likely, 0 if uncertain.', 'A '+q+'\nB '+candidate),3,value=>{
+  if(!active||held||request!==seq||document.activeElement===$('query')||$('query').value.trim()||
+     value!=='1'||speechPair(q)!==candidate){
+   nextTurn()
+   if(active&&request===seq&&!held)speechBusy('발음 확인 필요')
+   return
+  }
+  routing=false
+  toast('이름 보정 · '+candidate)
+  turn(candidate,true,null,saidAt)
+ })
+ return true
+}
 function transcribed(text,ageMs=0){
  if(!active)return
  // Restore a pause inside an already known title, never arbitrary sentences or URLs.
@@ -203,7 +263,7 @@ function speechSettings(offer=false){
  modal('한국어 음성 인식','<p>Whisper large-v3 turbo · 기기에서 발화가 끝난 뒤 받아써요. 긴 대화는 지연되거나 일부 빠질 수 있어요.</p>'+
  '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
  '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
- '<small>자동 인식 시 최근 7일간 조회한 게임명 최대 2개와 지난 하루의 검색 대상 1개를 기기에서 참고해요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
+ '<small>자동으로 들은 이름과 검색 기록만으로는 음성 힌트를 만들지 않아요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
  '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
  (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
  '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+

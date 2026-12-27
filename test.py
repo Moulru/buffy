@@ -16,6 +16,31 @@ if __name__=='__main__':
   t,errors=open_app(p)
   E=t.evaluate
   E("""Device.speechReady=()=>true
+   localStorage.speechWords='연습왕국, 은빛기사'
+   transcribed('연습 왕국 은빗 기사 장비')""")
+  assert E("routing&&!window.args&&ai[1].includes('은빛기사 장비')")
+  E("inferred(ai[0],'새로운 이름')")
+  assert E("!routing&&!window.args&&$('state').textContent.includes('확인 필요')")
+  E("transcribed('연습 왕국 은빗 기사 장비');inferred(ai[0],'1')")
+  assert E("args.slice(1,4)")==['연습왕국','은빛기사 장비','은빛기사']
+  assert E("localStorage.speechWords==='연습왕국, 은빛기사'&&!localStorage.manualGame")
+  assert E("!speechPair('연습왕국 세마리 30 장비')&&!speechPair('다른세상 은빛기사 장비')")
+  E("localStorage.speechWords+=', 은빚기사'")
+  assert E("!speechPair('연습왕국 은빗기사 장비')&&!speechPair('연습왕국 은빛기사 장비')")
+  t.reload()
+  assert E("names[game]===AUTO")
+  E("switchGame(names.indexOf('연습왕국'),true);identify('오인식게임')")
+  t.reload()
+  assert E("names[game]==='연습왕국'")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("transcribed('지금 연습왕국 하고 있어');transcribed('번개 쿨타임 몇 초야?')")
+  assert E("!window.ai&&args[2]==='번개 기본 재사용 시간'&&args[3]==='번개'")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("""Device.speechReady=()=>true
    Device.speechMode=(on,words)=>window.context=words
    const initialHeading=$('title').textContent
    transcribed('오늘 새벽별이 뜨켰어.')
@@ -29,9 +54,9 @@ if __name__=='__main__':
    transcribed('은어 낚으려면 몇 시에 어디로 가야 돼?')""")
   assert E("!window.args&&!window.ai&&$('state').textContent.includes('게임명 확인 필요')")
   E("transcribed('요즘은 연습 게임 다시 하는 중이야.')")
-  assert E("context==='연습 게임'&&!localStorage.speechWords&&!window.args")
+  assert E("context===''&&gameHint.name==='연습 게임'&&!localStorage.speechWords&&!window.args")
   E("transcribed('지금 은빛. 나라 하고 있어.')")
-  assert E("context==='연습 게임'&&!window.args&&$('toast').textContent.includes('끊겨')")
+  assert E("context===''&&gameHint.name==='연습 게임'&&!window.args&&$('toast').textContent.includes('끊겨')")
   E("localStorage.speechWords='은빛나라';transcribed('지금 은빛. 나라 하고 있어.')")
   assert E("context==='은빛나라'&&gameHint.name==='은빛나라'&&!window.args")
   E("localStorage.removeItem('speechWords');transcribed('요즘은 연습 게임 다시 하는 중이야.')")
@@ -45,30 +70,35 @@ if __name__=='__main__':
   E("""names.push('연습게임','테스트월드','옛게임','세번째게임')
    cache=[3,1,1,2,4].map(g=>({g,time:Date.now()-(g===3?8:0)*86400000,rows:[['자료']],q:'개인내용'}))
    syncSpeech()""")
-  assert E("context==='연습게임, 테스트월드'&&speechLabels().length===0")
-  E("""Object.assign(cache[1],{subject:'별빛기사',q:'별빛기사 장비',version16:true,facts:{guide:{note:'자료'}}});syncSpeech()""")
-  assert E("context==='연습게임, 테스트월드, 별빛기사'&&!localStorage.speechWords")
+  assert E("context===''&&speechLabels().length===0")
+  E("""Object.assign(cache[1],{subject:'별빛기사',q:'별빛기사 장비',version16:true,facts:{guide:{note:'자료'}}})
+   primeSpeech('연습게임')""")
+  assert E("context===''&&!localStorage.speechWords")
+  E("switchGame(1,true)")
+  assert E("context==='연습게임'")
   E("Object.assign(cache[1],{facts:{},table:[['부위'],['무기']],rows:[['다른 대상 장비']]});syncSpeech()")
-  assert E("context==='연습게임, 테스트월드'")
+  assert E("context==='연습게임'")
   E("cache[1].rows=[['별빛기사 장비 추천']];syncSpeech()")
-  assert E("context==='연습게임, 테스트월드, 별빛기사'")
+  assert E("context==='연습게임, 별빛기사'")
   E("cache[1].time-=86400001;syncSpeech()")
-  assert E("context==='연습게임, 테스트월드'")
+  assert E("context==='연습게임'")
   E("""Object.assign(cache[1],{time:Date.now(),subject:'기사 돌진',q:'기사 돌진 쿨타임',facts:{guide:{seconds:'7초'}}});syncSpeech()""")
-  assert E("context==='연습게임, 테스트월드, 기사 돌진'&&!localStorage.speechWords")
-  E("gameHint={name:'연습게임',time:Date.now()}")
+  assert E("context==='연습게임, 기사 돌진'&&!localStorage.speechWords")
   assert E("joinSpeechNames('기사돌진 한 번 쓰면')==='기사 돌진 한 번 쓰면'")
-  E("gameHint=null;cache[1].facts.guide={};syncSpeech()")
-  assert E("context==='연습게임, 테스트월드'")
+  E("cache[1].facts.guide={};syncSpeech()")
+  assert E("context==='연습게임'")
+  E("switchGame(0);voice('on')")
   E("cache=[];names.splice(1);syncSpeech()")
   assert E("context===''")
   E("""voice('on');transcribed('나 연습장 켰어');transcribed('시험도구 재료 뭐야?')""")
   assert E("args.slice(1,4)")==['연습장','시험도구 제작법 재료','시험도구']
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['시험도구','설명']],
    facts:{guide:{note:'제작',catalog:[['나무','3개']],yieldCount:2,grid:[true,false,false,true,false,false,true,false,false]}}})""")
+  assert E("context===''")
+  E("selectedSpeechTitle=names[game];syncSpeech()")
   assert E("context==='연습장, 시험도구' && !localStorage.speechWords && document.querySelectorAll('.craftPattern .filled').length===3 && $('title').textContent.includes('한 번에 2개')")
   E("primeSpeech('다른게임')")
-  assert E("context==='다른게임'")
+  assert E("context===''")
   E("primeSpeech('연습장')")
   assert E("context==='연습장, 시험도구'")
   E("""window.shopCard={...cache[0],subject:'연습 대검',q:'연습 대검 상점 가격 구매',label:'a.example',
@@ -465,7 +495,7 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
-  E("Device.speechReady=()=>true;Device.speechMode=(on,s)=>window.terms=s;identify('연습장')")
+  E("Device.speechReady=()=>true;Device.speechMode=(on,s)=>window.terms=s;identify('연습장');switchGame(game,true)")
   E("transcribed('별빛기사 승급 재료 알려줘')")
   assert E("args[2]==='별빛기사 전체 승급 재료'&&args[3]==='별빛기사'")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
@@ -589,7 +619,7 @@ if __name__=='__main__':
   E=t.evaluate
   E("Device.speechReady=()=>true;Device.speechMode=(on,s)=>window.terms=s;transcribed('샘 회전차기막히면 몇 프레임이야')")
   assert E("!window.ai&&!window.args&&$('title').textContent==='게임명 확인 필요'")
-  E("identify('연습장');transcribed('샘 회전차기 막히면 몇 프레임이야')")
+  E("identify('연습장');switchGame(game,true);transcribed('샘 회전차기 막히면 몇 프레임이야')")
   assert E("args[2]==='샘 회전차기 가드 프레임'")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['회전차기','가드']],facts:{guide:{frameRows:[['가드','-9F'],['강화 상태','-4F']],headline:'가드 -9F'}}});syncSpeech()""")

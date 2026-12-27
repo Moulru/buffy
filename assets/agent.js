@@ -533,6 +533,7 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  }
  if(routing&&spoken){voiceQueue.push([q,wallet,saidAt]);voiceQueue=voiceQueue.slice(-2);return}
  if(routing){cancelRoute();discard()}
+ if(spoken&&!wallet&&checkSpokenPair(q,saidAt))return
  turn(q,spoken,wallet,saidAt)
 }
 const AUTO='게임 자동 인식'
@@ -721,6 +722,11 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
+ // A complete cooldown question already supplies the exact name.
+ // Do not let a second model shorten it or compete with the microphone.
+ const cooldown=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,16}) +(?:쿨타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ if(cooldown&&!/^(?:이거|그거|스킬|기본|지금|남은|궁극기|현재)$/.test(cooldown[1])&&digest(cooldown[1])!==digest(title))
+  return submit(cooldown[1]+' 기본 재사용 시간','guide',cooldown[1])
  // A fragmented question about changing a magazine may lose its time unit.
  if(spoken&&!title&&!follow&&/ +(?:탄|탄창|총알)(?:을)? *(?:가|갈|교체|바꾸).{0,12}몇 *(?:초|총)/.test(q)){
   nextTurn()
