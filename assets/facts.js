@@ -509,7 +509,7 @@ function showFacts(c){
    $('desc').textContent=hp?'보스 체력　'+g.phaseHP:g.removedGold+' 업데이트 기준　·　위키 기록'
    const rows=hp?[['최대 제한 시간',g.timer],['초당 평균 피해',g.perSecond?'약 '+g.perSecond.toLocaleString('ko-KR')+'억 이상':null],['물리 방어',g.armor]]:
     [['클리어 골드','0 골드'],['유지된 보상',g.kept]]
-   el.innerHTML='<section class="fieldList pity">'+rows.filter(([,v])=>v).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　'+(hp?'제한 시간 전체 기준 · 전투 지연과 회복 제외':'최신 공지 미확인')+'</small></section>'
+   el.innerHTML='<section class="fieldList pity">'+rows.filter(([,v])=>v).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'<small>출처　'+esc(c.label)+'　·　'+(hp?'제한 시간 기준 · 지연과 회복 제외 · 최신 패치 미확인':'최신 공지 미확인')+'</small></section>'
    return true
   }
   if(g.guaranteed){
@@ -937,7 +937,9 @@ function showFacts(c){
    const total=g.totals.find(([k])=>k.startsWith('1-'+g.gates.length+'관')||k.startsWith('1~'+g.gates.length+'관')||k.startsWith('1–'+g.gates.length+'관'))
    $('desc').textContent=total?total[0]+'　·　'+g.currency+' '+Number(total[1]).toLocaleString('ko-KR')+'　·　더보기 후 '+(total[1]-total[2]).toLocaleString('ko-KR'):g.currency+' 기준 · 더보기 비용 별도'
    const fmt=x=>Number(x).toLocaleString('ko-KR')
-   const line=([k,v,fee],sum)=>'<div class="'+(sum?'subtotal':'')+'"><span>'+esc(k)+'</span><b>'+fmt(v)+'</b><span>−'+fmt(fee)+'</span><b>'+fmt(v-fee)+'</b></div>'
+   const peak=Math.max(1,...g.gates.map(([,v,fee])=>v-fee))
+   const bar=net=>' class="ingredientAmount" style="--share:'+Math.max(0,net/peak*100)+'%"'
+   const line=([k,v,fee],sum)=>'<div class="'+(sum?'subtotal':'')+'"><span>'+esc(k)+'</span><b>'+fmt(v)+'</b><span>−'+fmt(fee)+'</span><b'+(sum?'':bar(v-fee))+'>'+fmt(v-fee)+'</b></div>'
    el.innerHTML='<section class="payout"><div><span>구간</span><span>'+esc(g.currency)+'</span><span>더보기 비용</span><span>더보기 후</span></div>'+g.gates.map(r=>line(r,false)).join('')+g.totals.map(r=>line(r,true)).join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'
    return true
   }

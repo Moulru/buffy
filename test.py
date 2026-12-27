@@ -15,6 +15,24 @@ if __name__=='__main__':
  with sync_playwright() as p:
   t,errors=open_app(p)
   E=t.evaluate
+  E("Device.speechReady=()=>true; transcribed('')")
+  assert E("$('title').textContent==='음성 확인 필요'&&!window.args&&!window.ai")
+  assert E("spokenPhase('보라기사 하드 이 페이즈 체력 얼마야').stage===2")
+  assert E("spokenPhase('노말 보라기사 삼 페이지 피통 몇 조야').stage===3")
+  assert E("!spokenPhase('보라기사 이 페이즈 체력 얼마야')")
+  E("transcribed('오늘로 가상세계 하고 있어')")
+  assert E("!gameHint&&!window.args&&!window.ai")
+  for phrase,expected in [('보라기사 하드 관문별 골드 얼마야','보라기사 하드 관문별 골드'),
+                          ('은색 방패 만들려면 재료 몇 개씩 필요해','은색 방패 제작법 재료'),
+                          ('보라기사 하드 이 페이즈 체력 얼마야','보라기사 하드 2페이즈 체력')]:
+   E("transcribed('오늘 연습왕국 켰어')")
+   E("s=>transcribed(s)",phrase)
+   assert E("window.args&&args[2]")==expected, E("[window.args,window.ai]")
+   assert not errors,errors
+   t.context.close()
+   t,errors=open_app(p)
+   E=t.evaluate
+   E("Device.speechReady=()=>true")
   E("""Device.speechReady=()=>true
    localStorage.speechWords='연습왕국, 은빛기사'
    transcribed('연습 왕국 은빗 기사 장비')""")

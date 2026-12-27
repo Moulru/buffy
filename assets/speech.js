@@ -213,6 +213,16 @@ function checkSpokenPair(q,saidAt){
 }
 function transcribed(text,ageMs=0){
  if(!active)return
+ if(!text.trim()&&precise()&&!held&&!$('query').value&&document.activeElement!==$('query')){
+  clearTranscript()
+  speechBusy('음성 확인 필요')
+  if(!current){
+   speechNotice={gameId:game,request:seq,title:$('title').textContent,desc:$('desc').textContent}
+   $('title').textContent='음성 확인 필요'
+   $('desc').textContent='소리는 들렸지만 문장을 인식하지 못했어요.'
+  }
+  return
+ }
  // Restore a pause inside an already known title, never arbitrary sentences or URLs.
  const splitTitle=text.match(/^(지금|오늘은?|요즘은?) +([가-힣 ]{2,16})[.。] +([가-힣 ]{1,16}?) *(하고 *있어|하는 *중이야|켰어)[.。]?$/)
  if(splitTitle&&precise()){

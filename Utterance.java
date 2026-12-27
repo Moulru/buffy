@@ -17,14 +17,16 @@ final class Utterance {
    if(!hints.isEmpty()&&!hints.contains(",")&&pcm.length>=3*16000&&pcm.length<=4*16000)
     return hints+TOPICS;
    if(!hints.isEmpty()||pcm.length>4*16000)return hints;
-   return pcm.length>=3*16000?QUESTION:DOMAIN;
+   // A short, unhinted command can also be an item request.
+   // Avoid implying that every three-second clip answers a title question.
+   return pcm.length>=56000?QUESTION:DOMAIN;
   }
   // Extra acoustic context for unfamiliar titles and complete questions.
   // Keep the small window for brief hinted names and under thermal load.
   int minContext(String terms,int heat){
    if(heat!=0)return 320;
    // Limit padding for short, unhinted introductions. Long sentences keep the larger window.
-   if(DOMAIN.equals(terms)&&pcm.length>=2*16000&&pcm.length<3*16000)return 512;
+   if(DOMAIN.equals(terms)&&pcm.length>=2*16000&&pcm.length<56000)return 512;
    if((DOMAIN.equals(terms)||QUESTION.equals(terms))&&pcm.length<=4*16000)return 640;
    // A game and character hint can accompany a short complete request.
    if(terms.contains(", ")&&pcm.length>=120*320)return 512;

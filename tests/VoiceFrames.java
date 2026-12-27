@@ -35,6 +35,7 @@ public class VoiceFrames {
      new Utterance.Clip(new short[31999],0).minContext(domain,0)!=640||
      new Utterance.Clip(new short[32000],0).minContext(domain,0)!=512||
      new Utterance.Clip(new short[47999],0).minContext(domain,0)!=512||
+     new Utterance.Clip(new short[55999],0).minContext(domain,0)!=512||
      voicedIntro.minContext(domain,1)!=320||
      intro.minContext("기존 이름",0)!=320||intro.minContext("",0)!=320||
      new Utterance.Clip(new short[38399],0).minContext("이름, 항목",0)!=320||
@@ -51,7 +52,9 @@ public class VoiceFrames {
   if(domain.isEmpty()||!intro.prompt("용어").equals("용어")||!new Utterance.Clip(new short[64001],0).prompt("").isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->t,()->false).isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->"장비",()->false).equals("장비"))throw new AssertionError();
-  Utterance.Clip full=new Utterance.Clip(new short[48000],0);
+  if(!new Utterance.Clip(new short[48000],0).prompt("").equals(domain)||
+     !new Utterance.Clip(new short[55999],0).prompt("").equals(domain))throw new AssertionError();
+  Utterance.Clip full=new Utterance.Clip(new short[56000],0);
   String dialog=full.prompt("");
   if(dialog.equals(domain)||full.minContext(dialog,0)!=640||full.minContext(dialog,1)!=320||
      !Utterance.recognize(dialog,t->"게임 이름이 뭐야.",()->false).isEmpty()||

@@ -136,6 +136,18 @@ function resetAgent(){
  gameHint=null
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
+// In speech the difficulty can follow the name and a phase can be a
+// spoken numeral. Accept the page homophone only inside an HP question.
+function spokenPhase(q){
+ const tail=/^([가-힣A-Za-z0-9 '-]{2,36}?) +([1-9일이삼사오육칠팔구]) *페(?:이즈|이지)? *(?:체력|피통|HP)(?:이|은)? *(?:얼마|몇 *조|몇 *억)(?:야|지|예요|인가요|나 *돼)?[?!.]*$/i.exec(q)
+ if(!tail)return null
+ const prefix=/^(이지|노멀|노말|하드|익스트림|헬) +(.+)$/.exec(tail[1])
+ const suffix=/^(.+?) +(이지|노멀|노말|하드|익스트림|헬)$/.exec(tail[1])
+ if(!!prefix===!!suffix)return null
+ const name=prefix?prefix[2]:suffix[1]
+ if(name.length<2||name.length>25||!safe(name)||name.split(' ').length>3)return null
+ return {name,mode:prefix?prefix[1]:suffix[2],stage:Number(tail[2])||' 일이삼사오육칠팔구'.indexOf(tail[2])}
+}
 function materialQuestion(text){
  const m=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
  if(!m||!safe(m[1])||!safe(m[3]))return null
@@ -636,7 +648,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const hint=intro(q)
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
- if(spoken&&hint&&!hint.rest&&/(?:[을를] +[가-힣](?:에(?:는|서)?|엔)? *|[이가] +[가-힣])켰어[.?!]*$/.test(q)&&
+ if(spoken&&hint&&!hint.rest&&(/^(?:오늘|지금|요즘|어제|이번)(?:으로|로) +/.test(hint.name)||
+    /(?:[을를] +[가-힣](?:에(?:는|서)?|엔)? *|[이가] +[가-힣])켰어[.?!]*$/.test(q))&&
     ![...names,...speechLabels()].some(n=>digest(n)===digest(hint.name))){
   gameHint=null
   syncSpeech()
@@ -741,6 +754,14 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   }
   return submit(reload+' 재장전 시간','guide',reload)
  }
+ // Keep the spoken subject intact for a single recipe. A quantity belongs
+ // to the batch parser, never to a guessed item name.
+ const spokenRecipe=spoken&&!wallet&&!follow&&/^([가-힣A-Za-z]{1,14}(?: +[가-힣A-Za-z]{1,12}){0,2}?) +(?:만들려면|제작하려면|조합하려면) +재료(?:가|는)? *(?:각각 *)?몇 *개(?:씩)?(?:을|이)? *필요(?:해|해요|하지|할까)[?!.]*$/.exec(q)
+ if(spokenRecipe&&spokenRecipe[1].length>=2&&safe(spokenRecipe[1])&&!/(?:개|하나|몇|여러|이거|그거|저거|이걸|그걸|저걸|을|를)$/.test(spokenRecipe[1])){
+  if(title&&digest(spokenRecipe[1])!==digest(title))return submit(spokenRecipe[1]+' 제작법 재료','guide',spokenRecipe[1])
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
+ }
  const material=materialQuestion(q)
  if(material&&!follow){
   if(!title){
@@ -766,7 +787,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   speechBusy('기술명 확인 필요')
   return toast('캐릭터와 기술 이름을 구분하지 못했어요')
  }
- const gateReward=q.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
+ const gateText=q.replace(/^([가-힣A-Za-z0-9'-]{2,22}) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(?=관문별|관문마다|각 *관문)/,'$2 $1 ')
+ const gateReward=gateText.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
  if(title&&!follow&&gateReward&&safe(gateReward[2]))
   return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])
  const runeOrder=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *건데|만드는데|제작하는데)[, .]+룬(?:을)? *(?:넣는|박는|끼우는) *순서(?:가|는)? *(?:뭐야|뭐예요|알려 *줘|어떻게 *돼)?[?!.]*$/)
@@ -850,6 +872,14 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    const target=name.length>=2&&safe(name)&&['','을','를','는','은'].some(p=>name+p===phrase)?name:phrase
    submit(target+' 한 마리 판매가','guide',target)
   })
+ }
+ const stageAsk=spoken&&!follow&&spokenPhase(q)
+ if(stageAsk&&title&&digest(stageAsk.name)!==digest(title))
+  return submit(stageAsk.name+' '+stageAsk.mode+' '+stageAsk.stage+'페이즈 체력','boss',stageAsk.name)
+ // A lost difficulty or a fused boss name must not silently become a first-run HP query.
+ if(spoken&&!follow&&/ +[일이삼사오육칠팔구] *페(?:이즈|이지) *(?:체력|피통|HP)/i.test(q)){
+  nextTurn()
+  return speechBusy('보스명·난이도 확인 필요')
  }
  const phase=q.trim().match(/^(이지|노멀|노말|하드|익스트림|헬) +([가-힣A-Za-z0-9 '-]{2,25}?) +([1-9]) *페(?:이즈)? *(?:피통|체력|HP)(?:이|은)? *(?:몇|얼마)/i)
  const gross=q.trim().match(/^(노멀|노말|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9 '-]{2,25}?) +더보기 *(?:안 *하면|빼고|없이) *골드/)
