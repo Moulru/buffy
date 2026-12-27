@@ -1098,6 +1098,36 @@ final class Evidence {
   }
   return false;
  }
+ // A game-prefixed recipe must agree with both the summary and the crafting steps.
+ static JSONObject listedRecipe(Document d,String game,String topic)throws JSONException{
+  String heading=topic+" 조합법";
+  if(!d.title().split(" *[·|]",2)[0].equals(game+" "+heading)||
+     !d.select("h1").text().equals(heading)||d.select("h2#how").size()!=1)return null;
+  Element list=d.selectFirst("h2#how + ol");
+  if(list==null||list.childrenSize()!=1||!list.child(0).tagName().equals("li"))return null;
+  Element step=list.child(0),formula=step.selectFirst("div"),station=step.selectFirst("p");
+  if(formula==null||station==null||!station.text().startsWith("제작대: "))return null;
+  String bench=station.text().substring(5).trim();
+  if(bench.isEmpty()||bench.length()>30)return null;
+  String[] sides=formula.text().split("→",-1);
+  if(sides.length!=2)return null;
+  Matcher out=Pattern.compile(Pattern.quote(topic)+" *× *([1-9][0-9]{0,2})").matcher(sides[1].trim());
+  if(!out.matches())return null;
+  String[] parts=sides[0].split("[+]",-1);
+  if(parts.length<2||parts.length>5)return null;
+  Set<String> names=new HashSet<>();
+  List<String> summary=new ArrayList<>();
+  JSONArray rows=new JSONArray();
+  for(String part:parts){
+   Matcher m=Pattern.compile("([가-힣A-Za-z0-9 '-]{1,25}?) *× *([1-9][0-9]{0,3})").matcher(part.trim());
+   if(!m.matches()||!names.add(norm(m.group(1))))return null;
+   rows.put(pair(m.group(1),m.group(2)+"개"));
+   summary.add(m.group(1)+" "+m.group(2));
+  }
+  if(!d.select("header .answer-line span:not([aria-hidden])").text().equals(String.join(" + ",summary)+" · "+bench))return null;
+  return new JSONObject().put("catalog",rows).put("yieldCount",Integer.parseInt(out.group(1)))
+    .put("note","제작대　"+bench).put("weapon",false).put("image","");
+ }
  void catalog(Document d,String game,String alias,String topic,boolean weapon)throws JSONException{
   String key=norm(topic);
   JSONArray rows=new JSONArray();
@@ -1128,6 +1158,7 @@ final class Evidence {
    }
   }else{
    Element box=d.selectFirst("section.recipe-contents");
+   if(box==null){guide=listedRecipe(d,game,topic);return;}
    Element output=box==null?null:box.selectFirst("header a.recipe-part");
    if(output==null||!norm(output.text().replaceFirst("× *[0-9]+$","")).equals(key))return;
    Matcher units=Pattern.compile("× *([1-9][0-9]{0,2})$").matcher(output.text());

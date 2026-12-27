@@ -51,6 +51,11 @@ if __name__=='__main__':
   assert E("context==='연습장, 시험도구'")
   E("cache[0].time-=86400001;syncSpeech()")
   assert E("context==='연습장'")
+  E("window.previousAI=window.ai;transcribed('연습상자 만들려면 뭐가 몇 개 필요해?')")
+  assert E("window.ai===previousAI&&args[2]==='연습상자 제작법 재료'&&args[3]==='연습상자'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['연습상자','설명']],
+   facts:{guide:{note:'제작대 공방',catalog:[['나무','3개'],['끈','1개']],yieldCount:1}}})""")
+  assert E("$('tag').textContent.includes('제작 재료 2종')&&document.querySelectorAll('.ingredientAmount').length===2")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate

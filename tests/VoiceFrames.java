@@ -20,8 +20,11 @@ public class VoiceFrames {
   pending.offer(question,16000);
   if(pending.poll().pcm!=question)throw new AssertionError();
   String domain=intro.prompt("");
-  if(intro.minContext(domain,0)!=512||intro.minContext(domain,1)!=320||
+  if(intro.minContext(domain,0)!=640||intro.minContext(domain,1)!=320||
      intro.minContext("기존 이름",0)!=320||intro.minContext("",0)!=320||
+     new Utterance.Clip(new short[47999],0).minContext("힌트",0)!=320||
+     new Utterance.Clip(new short[48000],0).minContext("힌트",0)!=512||
+     new Utterance.Clip(new short[48000],0).minContext("힌트",1)!=320||
      new Utterance.Clip(new short[64001],0).minContext("",0)!=512||
      new Utterance.Clip(new short[96000],0).minContext("힌트",0)!=512||
      new Utterance.Clip(new short[96001],0).minContext("",0)!=512||

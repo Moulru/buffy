@@ -813,6 +813,7 @@ function showFacts(c){
     '<section class="craftPattern" aria-label="제작대 배치">'+g.grid.map(filled=>'<i class="'+(filled?'filled':'')+'"></i>').join('')+'</section>':''
    const peak=!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
     Math.max(...amounts.map(([,v])=>parseInt(v,10))):0
+   if(peak&&g.yieldCount&&!g.label)$('tag').innerHTML=I('layers')+'제작 재료 '+amounts.length+'종'
    const ingredientRow=([k,v])=>{
     const style=peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
     return '<div'+style+'><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'

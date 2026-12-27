@@ -1240,7 +1240,8 @@ class Research {
        }
       }catch(java.io.IOException ignored){}
      }
-     if(!title.startsWith(key)||!Web.safe(url)||!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
+     boolean prefixed=!weapon&&title.startsWith(norm(game)+key+"조합법");
+     if((!prefixed&&!title.startsWith(key))||!Web.safe(url)||!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
      if(!seen.add(url))continue;
      if(seen.size()>4)return null;
      try{
