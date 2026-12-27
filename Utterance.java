@@ -7,7 +7,7 @@ final class Utterance {
  // without sending audio off device or supplying any particular game name.
  private static final String DOMAIN="게임 이름, 캐릭터 이름, 장비, 스킬, 공략.";
  private static final String QUESTION="어떤 게임 하고 있어? 게임 이름이 뭐야?";
- private static final String TOPICS=", 장비, 스킬, 보스, 룬, 골드, 공략.";
+ private static final String TOPICS=", 아이템 이름, 장비, 스킬, 보스, 룬, 골드, 공략.";
  static final class Clip {
   final short[] pcm;
   final long ended;

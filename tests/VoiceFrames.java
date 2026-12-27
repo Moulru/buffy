@@ -62,7 +62,7 @@ public class VoiceFrames {
   short[] frame=new short[320];
   for(int i=0;i<1000;i++)if(gate.add(frame,false)!=null)throw new AssertionError();
   String terms=new Utterance.Clip(new short[50000],0).prompt("시험장");
-  if(!terms.startsWith("시험장, ")||!Utterance.recognize(terms,x->x,()->false).isEmpty()||
+  if(!terms.startsWith("시험장, ")||!terms.contains("아이템")||!Utterance.recognize(terms,x->x,()->false).isEmpty()||
      !new Utterance.Clip(new short[50000],0).prompt("시험장, 별빛").equals("시험장, 별빛"))throw new AssertionError();
   Utterance floor=new Utterance();
   for(int pass=0;pass<2;pass++){

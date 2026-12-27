@@ -13,7 +13,8 @@ function entryCheck(q){
 }
 // An item-first question can contain both a balance and the unit of the answer.
 function purchaseGap(q){
- const m=/^([가-힣A-Za-z '-]{2,28}?) *(?:을|를)? +(?:사려는데|사려고 *하는데|구매하려는데)[, .]+(?:지금 *)?([0-9,일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:면|라면|있으면) *(?:얼마나|얼마|몇 *골드) *(?:더 *)?(?:부족해|모자라|필요해|더 *모아야 *돼)(?:요)?[?!. ,]*(?:(공격력|쿨타임|재사용 *대기시간)(?:도|은|는)? *(?:알려 *줘|얼마야|몇 *초야)?)?[?!. ]*$/.exec(q)
+ const enough=/^([가-힣A-Za-z '-]{2,28}?) *(?:을|를)? +(?:구매하|사)려면[, .]+(?:지금 *)?([0-9,일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:로|면|로도) *(?:충분해|충분할까|되겠어|돼|될까)(?:요)?[?!. ]*$/.exec(q)
+ const m=enough||/^([가-힣A-Za-z '-]{2,28}?) *(?:을|를)? +(?:사려는데|사려고 *하는데|구매하려는데)[, .]+(?:지금 *)?([0-9,일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:면|라면|있으면) *(?:얼마나|얼마|몇 *골드) *(?:더 *)?(?:부족해|모자라|필요해|더 *모아야 *돼)(?:요)?[?!. ,]*(?:(공격력|쿨타임|재사용 *대기시간)(?:도|은|는)? *(?:알려 *줘|얼마야|몇 *초야)?)?[?!. ]*$/.exec(q)
  if(!m||!safe(m[1])||/골드|분당|남겨|할인|조합비|하위템|재료|아레나|칼바람|(?:한|두|세|네|몇) *개/.test(m[1]))return null
  const value=m[2].trim(),scaled=/^([1-9]) *(천|만)$/.exec(value)
  if(/\d +\d/.test(value))return null
@@ -407,9 +408,12 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
    return
   }
   else if(/^(?:이번 *)?(?:픽 *업|한정).*(?:뽑|회|연차).*개.*(?:남겨|남기|빼고).*천 *장/.test(q))return toast('누적 횟수와 보유량, 남겨둘 수량을 확인해 주세요')
-  else if(/골드/.test(q)&&/(?:사려는데|사려고 *하는데|구매하려는데)/.test(q)){
+  else if(/골드/.test(q)&&(/(?:사려는데|사려고 *하는데|구매하려는데)/.test(q)||/(?:구매하|사)려면.*골드 *(?:로|면)/.test(q))){
    const gap=purchaseGap(q)
-   if(!gap)return toast('아이템 이름과 보유 골드를 구분하지 못했어요')
+   if(!gap){
+    if(spoken&&!held)speechBusy('아이템·골드 확인 필요')
+    return toast('아이템 이름과 보유 골드를 구분하지 못했어요')
+   }
    q=gap.query
    wallet={gold:gap.gold,keep:0,income:0,shopGap:true}
   }

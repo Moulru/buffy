@@ -681,7 +681,7 @@ class Research {
   if(Evidence.phaseHP(q)){terms=topic+" 체력";alt=q;}
   if(Evidence.clearGold(q)){terms=topic+" 골드";alt=topic+" 보상 삭제";}
   if(Evidence.attachment(q)){terms=topic+" 탄창";alt=topic;}
-  if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
+  if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템";}
   if(Evidence.months(q)){
    terms=topic+" 아이템 검색";alt=topic+" 북반구";
    Page match=seasonalRecord(game,q,topic);
@@ -770,7 +770,10 @@ class Research {
   return true;
  }
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
-  Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+terms));
+  // A catalog search can surface item pages hidden by general game guides.
+  // shopInfo still requires the game on the primary page and a second source.
+  String keywords=Evidence.shop(q)&&terms.equals(topic+" 아이템")?terms:game+" "+terms;
+  Document d=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(keywords));
   Set<String> verified=new HashSet<>();boolean checked=false;
   Set<String> fighters=new LinkedHashSet<>();
   if(Evidence.frames(q)){
@@ -976,6 +979,10 @@ class Research {
    else if(names.size()>1)return null;
   }
   candidates.addAll(checkMeta);
+  if(Evidence.shop(q)){
+   candidates.removeIf(hit->hit[0].matches(".*(?:클래식|증강 추천|패치 [0-9.]+~[0-9.]+).*"));
+   candidates.sort(Comparator.comparingInt(hit->hit[0].contains("가격")?0:1));
+  }
   if(Evidence.structuredRequest(q))candidates.sort(Comparator.comparingInt(r->{
    if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic))&&norm(r[0]).contains("육성재료")&&norm(r[0]).contains(norm(game)))return -4;
    if(Evidence.fullGrowth(q)&&norm(r[0]).contains(norm(topic)+"육성재료"))
