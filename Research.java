@@ -637,20 +637,8 @@ class Research {
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.budget(q)){
    terms="천장 "+topic;alt=topic+" 픽업 천장";
-   try{
-    Document hits=koreanResults(game+" 천장 계산기");
-    Set<String> checked=new HashSet<>();
-    for(Element link:hits.select("a[href^=https]")){
-     String url=link.absUrl("href"),prefix=norm(link.text().split("천장 계산기",2)[0]);
-     if(!link.text().contains("천장 계산기")||prefix.length()<2||!norm(game).startsWith(prefix)
-        ||!Web.safe(url)||!checked.add(url))continue;
-     if(checked.size()>2||Thread.currentThread().isInterrupted())break;
-     Document doc=Web.doc(url);
-     Page p=new Page(doc.location());
-     p.facts.calculatorBudget(doc,game,topic);
-     if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
-    }
-   }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return null;}
+   Page calculator=drawCalculator(game,q,topic);
+   if(calculator!=null)return calculator;
   }
   if(Evidence.pity(q))alt=topic+" 천장 계산기";
   if(Evidence.guarantee(q)){terms="천장";alt=topic+" 천장";}
@@ -1665,8 +1653,44 @@ class Research {
   }
   return null;
  }
+ static Page drawCalculator(String game,String q,String topic){
+   try{
+    Document hits=koreanResults(game+" 천장 계산기");
+    Set<String> checked=new HashSet<>();
+    for(Element link:hits.select("a[href^=https]")){
+     String url=link.absUrl("href"),prefix=norm(link.text().split("천장 계산기",2)[0]);
+     if(!link.text().contains("천장 계산기")||prefix.length()<2||!norm(game).startsWith(prefix)
+        ||!Web.safe(url)||!checked.add(url))continue;
+     if(checked.size()>2||Thread.currentThread().isInterrupted())break;
+     Document doc=Web.doc(url);
+     Page p=new Page(doc.location());
+     p.facts.calculatorBudget(doc,game,topic);
+     if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+    }
+   }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return null;}
+   return null;
+ }
+ static Page drawCost(String game,String q,String topic)throws Exception{
+  Page calculator=drawCalculator(game,q,topic);
+  if(calculator!=null)return calculator;
+  Document hits=koreanResults(game+" 나무위키");
+  Set<String> checked=new HashSet<>();
+  for(Element a:hits.select("a[href^=https]")){
+   String url=a.absUrl("href");
+   if(!Evidence.drawTitle(a.text(),game)||!url.contains("/w/")||url.contains("#")||!Web.safe(url)||!checked.add(url))continue;
+   if(checked.size()>2||Thread.currentThread().isInterrupted())break;
+   try{
+    Document d=Web.doc(url);
+    Page p=new Page(d.location());
+    p.facts.drawPrice(d,game,topic);
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 단차 비용"))return drawCost(game,q,topic);
   if(q.equals(topic+" 양손 필요 능력치")){
    Future<String[]> rule=readers.submit(()->gripRule(game));
    try{

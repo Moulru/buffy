@@ -85,14 +85,19 @@ final class LocalSpeech extends ModelFile {
      return true;
     });
     // Share the retry cooldown. Skip extra work on slow or warm devices.
-    if(!repeated[0]&&clip.ambiguousStart(prompt,text)&&live(id)&&queue.idle()&&
+    boolean missing=clip.missingIntro(prompt,text);
+    if(!repeated[0]&&(missing||clip.ambiguousStart(prompt,text))&&live(id)&&queue.idle()&&
        activity.brain.heat()==0&&android.os.SystemClock.elapsedRealtime()>=retryAfter&&
        clip.age(android.os.SystemClock.elapsedRealtime())<3500){
      retryAfter=android.os.SystemClock.elapsedRealtime()+60000;
      post(id,"speechBusy('게임명 다시 듣는 중')");
-     byte[] retry=decode(handle,clip.slower(),prompt,3,clip.minContext(prompt,0));
+     byte[] retry=missing?decode(handle,clip.pcm,"",3,512):
+       decode(handle,clip.slower(),prompt,3,clip.minContext(prompt,0));
      if(!live(id))break;
-     if(retry!=null)text=Utterance.agreeOnTitle(text,new String(retry,StandardCharsets.UTF_8).trim());
+     if(retry!=null){
+      String second=new String(retry,StandardCharsets.UTF_8).trim();
+      text=missing?Utterance.Clip.recoveredIntro(second):Utterance.agreeOnTitle(text,second);
+     }
     }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
     if(repeated[0]&&text.isEmpty()){

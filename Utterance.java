@@ -28,6 +28,14 @@ final class Utterance {
    if(terms.contains(", ")&&pcm.length>=120*320)return 512;
    return pcm.length>=3*16000?512:320;
   }
+  // Empty output on voiced audio can be prompt suppression. Only rescue introductions.
+  boolean missingIntro(String prompt,String text){
+   return text.isEmpty()&&pcm.length>=2*16000&&(DOMAIN.equals(prompt)||QUESTION.equals(prompt));
+  }
+  static String recoveredIntro(String text){
+   String s=singleSentence(text);
+   return !broken(s)&&s.matches("(?:(?:나|오늘은?|지금|요즘) )?[가-힣A-Za-z0-9 ]{2,32} (?:켰어|하고 있어|하는 중이야)[.?!]?")?s:"";
+  }
   // A short object before a second noun phrase is ambiguous in a game introduction.
   boolean ambiguousStart(String terms,String text){
    return DOMAIN.equals(terms)&&pcm.length<3*16000&&

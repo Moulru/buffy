@@ -246,6 +246,7 @@ final class Followup {
   return "";
  }
  static JSONObject cover(Research.Page p,String game){
+  if(p.facts.guide!=null&&p.facts.guide.has("edition"))game=p.facts.guide.optString("edition");
   if(game.length()>60||norm(game).length()<2||Thread.currentThread().isInterrupted())return null;
   CoverEntry known=lastCover;
   if(known!=null&&known.game.equals(game)&&System.nanoTime()<known.until)return known.data;

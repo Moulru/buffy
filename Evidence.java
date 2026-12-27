@@ -1507,6 +1507,25 @@ final class Evidence {
   }
   guide=new JSONObject().put("catalog",rows).put("label",label).put("note",note);
  }
+ static boolean drawTitle(String title,String game){
+  return norm(title).equals(norm(game))||title.matches(Pattern.quote(game)+"[!：:] +[A-Za-z: -]{2,22}");
+ }
+ void drawPrice(Document doc,String game,String currency)throws JSONException{
+  String title=doc.title().split(" - ",2)[0];
+  if(!drawTitle(title,game)||!currency.matches("[가-힣A-Za-z]{2,12}"))return;
+  String text=doc.body().text(),token=Pattern.quote(currency);
+  if(text.length()>250000)return;
+  Matcher cost=Pattern.compile("비용은 [^.!?]{0,30}?1회에 "+token+" ([1-9][0-9]{0,4})개, 10회에 "+token+" ([1-9][0-9]{0,5})개").matcher(text);
+  int unit=0;
+  while(cost.find()){
+   String context=text.substring(Math.max(0,cost.start()-65),cost.start());
+   if(!context.contains("뽑기")||context.matches(".*(유료|할인|과거|이전|변경 전|한정 특가).*"))continue;
+   int n=amount(cost.group(1));
+   if(n*10!=amount(cost.group(2))||unit!=0&&unit!=n)return;
+   unit=n;
+  }
+  if(unit>0)guide=new JSONObject().put("unit",unit).put("currency",currency).put("edition",title).put("scope","일반 비용 · 패치 미확인");
+ }
  static boolean budget(String q){return q.endsWith(" 천장 재화");}
  static int amount(String s){return Integer.parseInt(s.replace(",",""));}
  void calculatorBudget(Document doc,String game,String currency)throws JSONException{

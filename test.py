@@ -272,6 +272,12 @@ if __name__=='__main__':
   assert E("$('title').textContent.includes('최소 3회')&&!JSON.stringify(cache).includes('threshold')")
   E("heard('기본 소환 몇 뽑 해야 UR 하나라도 뜰 확률이 19% 이상이야?',true)")
   assert E("$('title').textContent.includes('최소 2회')")
+  assert E("!pullBalance('보석 2,31개면 몇 번 뽑을 수 있어?')&&pullBalance('보석 2천 개면 몇 번 뽑을 수 있어?').balance===2000")
+  E("identify('연습장');transcribed('보석 삼천 개로 몇 번 뽑을 수 있어?')")
+  assert E("args[2]==='보석 단차 비용'&&pullFunds.capacity&&pullFunds.balance===3000")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['보석','비용']],facts:{guide:{unit:400,currency:'보석',scope:'시험'}}})""")
+  assert E("$('title').textContent.includes('7회 가능')&&$('results').textContent.includes('200개 필요')&&!JSON.stringify(stored('보석 단차 비용')).includes('삼천')")
   E("identify('연습장');heard('픽업 오십 뽑 했고 보석 12,345개 있는데 천장까지 얼마나 모자라?',true)")
   assert E("!ai[1].includes('345')&&!ai[1].includes('오십')")
   E("inferred(ai[0],'보석')")

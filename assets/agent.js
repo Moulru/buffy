@@ -237,6 +237,13 @@ function spokenCount(value){
  return index>0?index:spokenAmount(value)
 }
 function pullBalance(q){
+ const direct=/^(?:지금 +)?([가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *뽑을 *수 *있(?:어|나|을까|어요)[?!. ]*$/.exec(q)
+ if(direct){
+  const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
+  const currency=direct[1].replace(/[은는]$/,'')
+  if(balance<=9999999&&currency.length>=2)return {currency,balance,capacity:true,showGap:true}
+  return null
+ }
  q=q.replace(/^(이번 *)?픽 +업/,'$1픽업').replace(/(있어|있는데|남았는데)\. +(?=\d|[일이삼사오육칠팔구십백천만])/,'$1 ')
  // A conditional balance is a snapshot, not daily income or a ticket count.
  const conditional=q.replace(/( +)([1-9]) *(천|만) *(?=개 *(?:라?면|있으면))/,(_,space,n,unit)=>space+Number(n)*(unit==='천'?1000:10000))
@@ -404,7 +411,12 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  if(fight){q=fight.query;wallet={strike:fight.strike}}
  if(!wallet){
   wallet=pullBalance(q)
-  if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
+  if(wallet?.capacity)q=wallet.currency+' 단차 비용'
+  else if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
+  else if(/(?:[0-9]|천|백|십|만).*개.*몇 *(?:번|회).*뽑을 *수/.test(q)){
+   if(spoken&&!held)speechBusy('재화·수량 확인 필요')
+   return toast('재화 이름과 수량을 구분하지 못했어요')
+  }
   else if(spoken&&/(?:[0-9]|백|십|뽑|연차).*개.*천 *장 *까(?:지|진).*(?:더|부족|필요|모아)/.test(q)){
    // Never send a damaged balance question to the generic search router.
    if(!held&&$('shade').style.display!=='flex'){
@@ -610,6 +622,11 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
+ }
+ if(wallet?.capacity){
+  if(title)return submit(q,'guide',wallet.currency)
+  nextTurn()
+  return toast('게임명을 확인하지 못했어요')
  }
  const paired=!follow&&twoHandRequest(q)
  if(paired){

@@ -23,10 +23,10 @@ function paintHeader(c,img,url){
  layer.getContext('2d').drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)*offset,w,h,0,0,640,200)
  hero.querySelector('.backdrop')?.remove()
  hero.prepend(layer)
- lastGameArt={game:names[c.g],url,layer}
+ lastGameArt={game:c.facts?.guide?.edition||names[c.g],url,layer}
 }
 function addCover(n,art){
- if(n+1!==seq||!current?.rows||current.busy||current.g!==game||localStorage.images5==='off'||art?.game!==names[game])return
+ if(n+1!==seq||!current?.rows||current.busy||current.g!==game||localStorage.images5==='off'||art?.game!==(current.facts?.guide?.edition||names[game]))return
  if(!photoURL(art.cover)||!photoURL(art.url))return
  current.cover=art
  gameArt(current)
@@ -34,7 +34,7 @@ function addCover(n,art){
 }
 function gameArt(c){
  if(!c?.rows||localStorage.images5==='off')return
- const title=names[c.g]
+ const title=c.facts?.guide?.edition||names[c.g]
  const body=[c.facts?.guide?.image,c.detail?.foodImage,...(c.photos||[]).map(p=>p[0])].filter(Boolean)
  const duplicate=url=>body.some(src=>src.split(/[?#]/)[0]===url.split(/[?#]/)[0])
  if(lastGameArt&&lastGameArt.game===title&&!duplicate(lastGameArt.url))return $('hero').prepend(lastGameArt.layer)
