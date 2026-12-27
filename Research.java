@@ -547,6 +547,30 @@ class Research {
   }
   return null;
  }
+ // A result heading only selects candidates. Require the character and game on the page.
+ static Set<String> growthLinks(Document hits,String game,String topic){
+  Set<String> links=new LinkedHashSet<>();
+  for(Element link:hits.select("a[href^=https]")){
+   String title=norm(link.text());
+   if(title.length()>70||!title.contains(norm(topic))||!title.contains(norm(game))||
+      !title.matches(".*(육성|돌파|승급)(재료|소재).*")||Evidence.sequel(link.text(),game))continue;
+   String url=link.absUrl("href").split("#",2)[0];
+   if(Web.safe(url))links.add(url);
+   if(links.size()==2)break;
+  }
+  return links;
+ }
+ static Page koreanGrowth(String game,String q,String topic)throws Exception{
+  Document hits=koreanResults(game+" "+topic+" 육성 재료");
+  for(String url:growthLinks(hits,game,topic)){
+   if(Thread.currentThread().isInterrupted())break;
+   try{
+    Page page=article(Web.doc(url),game,topic,q,false);
+    if(page.facts.guide!=null&&page.facts.guide.has("stageCount"))return page;
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page koreanGuide(String game,String q,String topic)throws Exception{
   boolean weapons=q.equals(topic+" 무기 추천");
   Document results=koreanResults(game+" "+(weapons?q:topic));
@@ -1780,6 +1804,10 @@ class Research {
    if(fallback!=null&&fallback.facts.guide!=null&&fallback.facts.guide.has("yieldCount"))return fallback;
    return !batch&&fallback!=null&&fallback.facts.ingredients.length()>0?fallback:null;
   }
+  if(Evidence.fullGrowth(q)&&topic.matches(".*[가-힣].*"))try{
+   Page totals=koreanGrowth(game,q,topic);
+   if(totals!=null)return totals;
+  }catch(java.io.IOException ignored){}
   CompletionService<Page> jobs=new ExecutorCompletionService<>(network);
   List<Future<Page>> tasks=new ArrayList<>();
   boolean focusedGuide=Evidence.structuredRequest(q);

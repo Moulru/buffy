@@ -41,13 +41,29 @@ function addRecentSubject(terms,title,limit=1){
   if(--limit===0)break
  }
 }
+// Keep the category out of name matching and never copy a page or a quantity into the decoder.
+function speechPrompt(terms,title){
+ const base=[...terms].join(', ').slice(0,160)
+ if(!title||title===AUTO||!precise())return base
+ const now=Date.now()
+ for(const card of cache){
+  if(names[card.g]!==title||!terms.has(card.subject)||card.legacy||!card.version16||
+     !card.rows?.length||!Number.isFinite(card.time)||card.time>now||now-card.time>86400000)continue
+  const guide=card.facts?.guide
+  if(!guide?.supplies?.length||!['돌파','승급'].includes(guide.category)||
+     card.q!==card.subject+' 전체 '+guide.category+' 재료')return base
+  const context=base+', '+guide.category+' 재료'
+  return context.length<=160?context:base
+ }
+ return base
+}
 let hintTimer,transcriptTimer
 function primeSpeech(name){
  if(!window.Device||!Device.speechMode||!precise()||!safe(name))return
  clearTimeout(hintTimer)
  const terms=new Set([name,...speechWords()])
  addRecentSubject(terms,name,2)
- Device.speechMode(true,[...terms].join(', ').slice(0,160))
+ Device.speechMode(true,speechPrompt(terms,name))
  hintTimer=setTimeout(syncSpeech,150000)
 }
 function syncSpeech(){
@@ -71,7 +87,7 @@ function syncSpeech(){
   // Leave explicit vocabulary in control. Reuse at most one recent subject in AUTO.
   if(latest&&!speechWords().length)addRecentSubject(terms,latest)
  }
- Device.speechMode(precise(),[...terms].join(', ').slice(0,160))
+ Device.speechMode(precise(),speechPrompt(terms,names[game]))
 }
 function teachSpeech(name,subject){
  if(!window.Device||!Device.speechMode)return
@@ -83,6 +99,9 @@ function joinSpeechNames(s){
  const known=new Set(speechLabels())
  if(precise())addRecentSubject(known,gameHint?.name||names[game],2)
  const labels=[...known].filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ // Separate a learned name even when speech joins it to the entire request.
+ const growth=s.replaceAll(' ','').match(/^([가-힣]{2,16}),?(승급|돌파)(재료|소재|자료)(알려줘|알려주세요|뭐야|뭐지)?([?!.]*)$/)
+ if(growth&&known.has(growth[1]))return growth[1]+' '+growth[2]+' '+growth[3]+(growth[4]?' '+growth[4]:'')+growth[5]
  // A counter often fuses to a short Korean name. Restore only a unique,
  // already known boundary and leave all spoken syllables intact.
  if(/마리.*(?:팔면|판매하면|팔 *때)/.test(s)){

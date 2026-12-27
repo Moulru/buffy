@@ -402,6 +402,11 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ // A numbered wave is ambiguous without a stage. Do not send it as a crafting recipe.
+ if(spoken&&!held&&!wallet&&!intro(q)&&/^[가-힣 ]{2,20} +[0-9]+ *파 +재료 *(?:알려 *줘|뭐야)?[?!.]*$/.test(q)){
+  speechBusy('재료 이름 확인 필요')
+  return
+ }
  // Do not send fragmentary stat questions to an unrelated boss or price lookup.
  if(spoken&&/(?:양|두) *손으로 *(?:잡으|들|쓰).{0,12}몇/.test(q)&&!twoHandRequest(q)&&!intro(q)&&
     !/(?:피해|데미지|강화|공격력|레벨|기량|민첩|지력|신앙)/.test(q)&&/(?:잡으며|들며|몇가지)/.test(q)){
@@ -891,6 +896,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(item+(socketOrder?' 룬 순서':passive?.[2]==='돌파'?' 돌파 조합':' 진화 조합'),'guide',item)
   })
  }
+ // A bare ascension request has no stage or inventory. Ask for labeled totals.
+ const plainGrowth=/^([가-힣A-Za-z]{2,16}) +(승급|돌파) *(재료|소재|자료)(?:를|가)? *(?:알려 *줘|알려 *주세요|뭐야|뭐지)?[?!.]*$/.exec(q)
+ if(title&&!follow&&plainGrowth&&!wallet&&
+    (plainGrowth[3]!=='자료'||stored(plainGrowth[1]+' 전체 '+plainGrowth[2]+' 재료')?.facts?.guide?.supplies?.length)&&digest(title)!==digest(plainGrowth[1])&&
+    !/^(?:전체|최종|다음|캐릭터|무기|장비|스킬|누구|이번|우리|지금|단계)$/.test(plainGrowth[1]))
+  return submit(plainGrowth[1]+' 전체 '+plainGrowth[2]+' 재료','guide',plainGrowth[1])
  const stock=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,25}?) +(?:풀|최종|전체|끝까지) *(승급|돌파)(?:까지|에)? *(?:재료 *(?:중에|중)? *)?([가-힣A-Za-z0-9 ',\-]{2,110}?개) *(?:있는데|모았는데|있어|있으면)[, ]+(?:각각 *|각 *|둘 *다 *)?(?:몇 *개|얼마나) *(?:더|부족|필요)/)
  const inventory=stock?growthInventory(stock[3]):null
  if(stock&&!inventory)return nextTurn()

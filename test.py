@@ -465,6 +465,26 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("Device.speechReady=()=>true;Device.speechMode=(on,s)=>window.terms=s;identify('연습장')")
+  E("transcribed('별빛기사 승급 재료 알려줘')")
+  assert E("args[2]==='별빛기사 전체 승급 재료'&&args[3]==='별빛기사'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+     rows:[['별빛기사','승급']],facts:{guide:{category:'승급',supplies:[['조각','17']]}}});syncSpeech()""")
+  assert E("terms==='연습장, 별빛기사, 승급 재료'&&!terms.includes('17')")
+  assert E("joinSpeechNames('별빛 기사승급재료알려줘.')==='별빛기사 승급 재료 알려줘.'")
+  assert E("joinSpeechNames('별빛 기사단승급재료')==='별빛 기사단승급재료'")
+  E("lastAt=0;window.req=seq;transcribed('별빛기사, 승급 자료 알려줘')")
+  assert E("seq>req&&current.q==='별빛기사 전체 승급 재료'&&!routing")
+  E("cache[0].time-=86400001;syncSpeech()")
+  assert E("terms==='연습장'")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("transcribed('연습장 3파 재료 알려줘')")
+  assert E("$('title').textContent==='재료 이름 확인 필요'&&!window.args")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E("materialPlan([['빛의 결정석','10']],{owned:3,material:'별의 결정석'}).missing")
   assert E("!materialPlan([['빛의 결정석','10'],['달의 결정석','8']],{owned:1,material:'별의 결정석'}).name")
   E("identify('연습장');heard('마법사 전체 돌파 재료 중에 은빛 조각 37개 있는데 몇 개 더 모아야 돼?',true)")

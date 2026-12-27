@@ -12,6 +12,10 @@ class Extraction48 {
  }
  static void check(boolean ok){if(!ok)throw new AssertionError();}
  public static void main(String[] args)throws Exception{
+  String hit="<a href='https://example.org/a'>모험 영웅 육성 재료</a>";
+  check(Research.growthLinks(Jsoup.parse(hit+hit.replace("/a'","/b'").replace("모험","모험 2")
+    +hit.replace("/a'","/c'").replace("영웅","전사")+hit.replace("https:","http:")),
+    "모험","영웅").equals(java.util.Collections.singleton("https://example.org/a")));
   String t="각 단계의 추가 소모량<table><tr><th>단계</th><th>개방 조건</th><th>필요 재료</th></tr>"
     +stage("돌파 1단계","1,000")+stage("돌파 2단계","500")+stage("특성 1단계","800")+"</table>";
   JSONObject g=parse(t,"모험");
