@@ -16,6 +16,16 @@ class Extraction56 {
   String alt="<span class='invslot animated'>"+option+option.replace("가루","가루B")+"</span>";
   check(e.craftingGrid(Jsoup.parse(grid.replace(slot+slot,alt+slot)),"결과물"));
   check(e.guide.toString().contains("가루 또는 가루B"));
+  String variants=alt.replace("가루B","푸른 보석 종류").replace("가루","노란 보석 종류");
+  variants=variants.replace("</span></span>", "</span>"+option.replace("가루","붉은 보석 종류")+"</span>");
+  String row="<table><tr><td>아무 <a title='종류'>종류</a></td><td>"+grid.replace(slot+slot,variants)+"</td></tr></table>";
+  check(e.craftingGrid(Jsoup.parse(row),"결과물")&&e.guide.toString().contains("종류"));
+  check(!e.craftingGrid(Jsoup.parse(row.replace("아무","특정")),"결과물"));
+  String card="<title>도구 제작법 – 재료 | Demo</title><meta name=description content='Demo에서 도구 제작 방법: 3× 재료.'>"
+   +"<h1>도구</h1><div>재료</div><div><a title=재료>재료 × 3</a></div>";
+  check(Evidence.singleMaterial(Jsoup.parse(card),"가상","demo","도구")!=null);
+  check(Evidence.singleMaterial(Jsoup.parse(card),"가상","demo2","도구")==null);
+  check(Evidence.singleMaterial(Jsoup.parse(card.replace("× 3","× 4")),"가상","demo","도구")==null);
   String eq="<table><tr><th>조합법</th></tr><tr><td>파일:가루.png 2개 + 끈 1개 = 결과물 3개</td></tr></table>";
   check(e.recipeEquation(Jsoup.parse(eq),"결과물")&&e.guide.getInt("yieldCount")==3);
   check(!e.recipeEquation(Jsoup.parse(eq+eq),"결과물"));

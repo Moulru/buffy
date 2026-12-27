@@ -36,6 +36,11 @@ public class VoiceFrames {
   if(domain.isEmpty()||!intro.prompt("용어").equals("용어")||!new Utterance.Clip(new short[64001],0).prompt("").isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->t,()->false).isEmpty())throw new AssertionError();
   if(!Utterance.recognize(domain,t->"장비",()->false).equals("장비"))throw new AssertionError();
+  Utterance.Clip full=new Utterance.Clip(new short[48000],0);
+  String dialog=full.prompt("");
+  if(dialog.equals(domain)||full.minContext(dialog,0)!=640||full.minContext(dialog,1)!=320||
+     !Utterance.recognize(dialog,t->"게임 이름이 뭐야.",()->false).isEmpty()||
+     !Utterance.recognize(dialog,t->"오늘 게임 켰어",()->false).equals("오늘 게임 켰어"))throw new AssertionError();
   String phrase="여기서 몇 개 더 필요해";
   String repeated=phrase+". "+phrase+"! "+phrase+"? 여기서";
   if(!Utterance.repeats(repeated)||!Utterance.repeats(phrase+phrase+repeated)||Utterance.repeats(phrase+" "+phrase))throw new AssertionError();

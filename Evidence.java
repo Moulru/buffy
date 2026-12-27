@@ -1079,7 +1079,17 @@ final class Evidence {
       if(value.isEmpty()||!options.add(value))return false;
      }
      String group=String.join(" 또는 ",options);
-     if(options.size()<2||group.length()>26)return false;
+     if(options.size()<2)return false;
+     if(group.length()>26){
+      // Collapse variants only when the same row explicitly allows any member.
+      Element row=grid.closest("tr");
+      Element label=row==null?null:row.selectFirst("td");
+      if(label==null||label.select("a[title]").size()!=1)return false;
+      String category=label.select("a[title]").attr("title");
+      if(category.isEmpty()||category.length()>16||!label.text().equals("아무 "+category))return false;
+      for(String value:options)if(!value.endsWith(" "+category))return false;
+      group=category;
+     }
      totals.put(group,totals.getOrDefault(group,0)+1);
      continue;
     }
@@ -1133,6 +1143,26 @@ final class Evidence {
   return new JSONObject().put("catalog",rows).put("yieldCount",Integer.parseInt(out.group(1)))
     .put("note","제작대　"+bench).put("weapon",false).put("image","");
  }
+ // Require the localized card and its independent on-page material list to agree.
+ static JSONObject singleMaterial(Document d,String game,String alias,String topic)throws JSONException{
+  if(!d.select("h1").text().equals(topic))return null;
+  String[] title=d.title().split(" [|] ");
+  if(title.length!=2||!title[0].matches(Pattern.quote(topic)+" 제작법 [–-] 재료"))return null;
+  String owner=norm(title[1]);
+  if(owner.isEmpty()||(!owner.equals(norm(game))&&!owner.equals(alias)))return null;
+  String summary=d.select("meta[name=description]").attr("content");
+  String prefix=title[1]+"에서 "+topic+" 제작 방법: ";
+  Matcher m=Pattern.compile(Pattern.quote(prefix)+"([1-9][0-9]{0,2})× ([가-힣A-Za-z ]{1,20})[.](?: |$)").matcher(summary);
+  if(!m.lookingAt())return null;
+  String item=m.group(2).trim();
+  org.jsoup.select.Elements labels=d.select("div:matchesOwn(^재료$)");
+  if(labels.size()!=1||item.isEmpty())return null;
+  Element list=labels.first().nextElementSibling();
+  if(list==null||list.select("a[title]").size()!=1||!list.select("a").attr("title").equals(item)
+     ||!list.text().replace(" ","").equals(item.replace(" ","")+"×"+m.group(1)))return null;
+  return new JSONObject().put("catalog",new JSONArray().put(pair(item,m.group(1)+"개")))
+    .put("note","제작 1회 기준");
+ }
  void catalog(Document d,String game,String alias,String topic,boolean weapon)throws JSONException{
   String key=norm(topic);
   JSONArray rows=new JSONArray();
@@ -1163,7 +1193,11 @@ final class Evidence {
    }
   }else{
    Element box=d.selectFirst("section.recipe-contents");
-   if(box==null){guide=listedRecipe(d,game,topic);return;}
+   if(box==null){
+    guide=listedRecipe(d,game,topic);
+    if(guide==null)guide=singleMaterial(d,game,alias,topic);
+    return;
+   }
    Element output=box==null?null:box.selectFirst("header a.recipe-part");
    if(output==null||!norm(output.text().replaceFirst("× *[0-9]+$","")).equals(key))return;
    Matcher units=Pattern.compile("× *([1-9][0-9]{0,2})$").matcher(output.text());

@@ -6,6 +6,7 @@ final class Utterance {
  // Short, context-free speech often introduces a title. Give Whisper a domain,
  // without sending audio off device or supplying any particular game name.
  private static final String DOMAIN="게임 이름, 캐릭터 이름, 장비, 스킬, 공략.";
+ private static final String QUESTION="어떤 게임 하고 있어? 게임 이름이 뭐야?";
  private static final String TOPICS=", 장비, 스킬, 보스, 룬, 골드, 공략.";
  static final class Clip {
   final short[] pcm;
@@ -15,13 +16,14 @@ final class Utterance {
    // A lone title hint can bias a follow-up away from game vocabulary.
    if(!hints.isEmpty()&&!hints.contains(",")&&pcm.length>=3*16000&&pcm.length<=4*16000)
     return hints+TOPICS;
-   return hints.isEmpty()&&pcm.length<=4*16000?DOMAIN:hints;
+   if(!hints.isEmpty()||pcm.length>4*16000)return hints;
+   return pcm.length>=3*16000?QUESTION:DOMAIN;
   }
   // Extra acoustic context for unfamiliar titles and complete questions.
   // Keep the small window for brief hinted names and under thermal load.
   int minContext(String terms,int heat){
    if(heat!=0)return 320;
-   if(DOMAIN.equals(terms)&&pcm.length<=4*16000)return 640;
+   if((DOMAIN.equals(terms)||QUESTION.equals(terms))&&pcm.length<=4*16000)return 640;
    // A game and character hint can accompany a short complete request.
    if(terms.contains(", ")&&pcm.length>=120*320)return 512;
    return pcm.length>=3*16000?512:320;
@@ -73,6 +75,10 @@ final class Utterance {
  interface Decoder { String read(String terms); }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
   String text=decoder.read(terms);
+  if(QUESTION.equals(terms)){
+   String compact=text.replaceAll("[ ,.?!]","");
+   if(compact.contains("어떤게임하고있어")||compact.contains("게임이름이뭐야"))return "";
+  }
   String echo=terms.endsWith(TOPICS)?TOPICS:DOMAIN;
   if((DOMAIN.equals(terms)||echo.equals(TOPICS))&&text.replaceAll("[ ,.]", "").contains(echo.replaceAll("[ ,.]", "")))return "";
   if(!repeats(text))return text;

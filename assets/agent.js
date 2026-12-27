@@ -127,6 +127,12 @@ function resetAgent(){
  gameHint=null
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
+function materialQuestion(text){
+ const m=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
+ if(!m||!safe(m[1])||!safe(m[3]))return null
+ const goal=m[2]==='하나'?1:spokenCount(m[2].slice(0,-1).trim())
+ return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3]}:null
+}
 function attackQuestion(text){
  const hit=/^([가-힣A-Za-z0-9'-]{2,22}) *(?:한테|에게|상대로) *([가-힣]{1,8}?)(?: *속성| *타입)? *(?:을|를)? *(?:쓰면|쓰는데|때리면|공격하면) *(?:피해가|데미지가)? *몇 *배(?:로)? *(?:들어가|들어가요|야|지|나와)?[?!.]*$/.exec(text)
  if(hit)return {subject:hit[1],element:hit[2]}
@@ -497,7 +503,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const hint=intro(q)
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
- if(spoken&&hint&&!hint.rest&&/[을를] +[가-힣]켰어[.?!]*$/.test(q)&&
+ if(spoken&&hint&&!hint.rest&&/[을를] +[가-힣](?:에(?:는|서)?|엔)? *켰어[.?!]*$/.test(q)&&
     ![...names,...speechLabels()].some(n=>digest(n)===digest(hint.name))){
   gameHint=null
   syncSpeech()
@@ -512,7 +518,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -545,6 +551,16 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
+ const material=materialQuestion(q)
+ if(material&&!follow){
+  if(!title){
+   nextTurn()
+   if(spoken)speechBusy('게임명 확인 필요')
+   return toast('게임명을 인식하지 못했어요')
+  }
+  const {subject,goal,ingredient}=material
+  return submit(subject+' 제작법 재료','guide',subject,null,null,{goal,ingredient})
+ }
  const attack=attackQuestion(q)
  if(attack&&!follow&&safe(attack.subject)){
   if(!title){

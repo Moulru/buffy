@@ -1229,7 +1229,7 @@ class Research {
    if(host.equals("store.steampowered.com")){
     String name=title.replaceFirst("^Steam의 +","").replaceFirst("(?i)^Save [0-9]+% on ","").replaceFirst("(?i) on Steam$","");
     if(name.matches("[A-Za-z][A-Za-z0-9 :'-]{1,60}")&&digits.equals(name.replaceAll("[^0-9]","")))storeNames.add(norm(name));
-   }else if(!host.isEmpty()&&!host.endsWith("steampowered.com"))independent.add(norm(title));
+   }else if(!host.isEmpty()&&!host.endsWith("steampowered.com"))independent.add(norm(title.replaceFirst(" +[-–] +나무위키$","")));
   }
   storeNames.retainAll(independent);
   return storeNames.size()==1?storeNames.iterator().next():"";

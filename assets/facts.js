@@ -803,11 +803,15 @@ function showFacts(c){
    const matches=ingredient?amounts.filter(([name])=>name.split(' 또는 ').includes(ingredient)):[]
    const focus=matches.length===1?matches[0]:null
    $('title').textContent=c.subject+(runs?'　'+wanted+'개 목표'+(focus?'　·　'+ingredient+' '+focus[1]:''):'')
+   if(ingredient&&!runs&&wanted){
+    $('title').textContent=c.subject+'　·　1회 기준 '+(focus?ingredient+' '+focus[1]:'재료 미확인')
+   }
    const total=runs*g.yieldCount
    const split=(runs||refill)&&amounts.length<=3
    const extra=total-wanted
    const remainder=extra?extra+'개 남음':'목표 수량과 일치'
    $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회 = '+total+'개　·　'+(split?'':remainder+'　·　'):'')+g.note
+   if(ingredient&&!runs&&wanted>1)$('desc').textContent='생산량 미확인 · 목표 수량의 총재료는 계산할 수 없어요'
    if(refill){
     $('title').textContent=c.subject+'　'+refill.owned+'개 → 목표 '+refill.goal+'개　·　'+(runs?'추가 제작 '+runs+'회':'이미 충족')
     $('desc').textContent=(runs?g.yieldCount+'개씩 × '+runs+'회 = '+total+'개 제작':'추가 재료 없음')+'　·　최종 '+(total+refill.owned)+'개　·　'+g.note
@@ -835,11 +839,13 @@ function showFacts(c){
    const peak=!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
     Math.max(...amounts.map(([,v])=>parseInt(v,10))):0
    if(peak&&g.yieldCount&&!g.label)$('tag').innerHTML=I('layers')+'제작 재료 '+amounts.length+'종'
+   const units=ingredient&&focus&&!runs&&amounts.length===1&&/^([1-9]|1[0-9]|20)개$/.test(focus[1])?
+    '<div aria-hidden="true" class="unitTiles">'+'<i></i>'.repeat(parseInt(focus[1],10))+'</div>':''
    const ingredientRow=([k,v])=>{
     const style=peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
     return '<div'+style+'><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'
    }
-   el.innerHTML='<section class="fieldGuide catalog">'+pattern+picture(g.image)+'<div class="fieldList">'+amounts.map(ingredientRow).join('')+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   el.innerHTML='<section class="fieldGuide catalog">'+pattern+picture(g.image)+'<div class="fieldList">'+amounts.map(ingredientRow).join('')+units+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    const img=el.querySelector('img')
    if(img&&g.yieldCount){
     img.onload=()=>{if(img.naturalWidth<=64)img.style.imageRendering='pixelated'}

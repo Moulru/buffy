@@ -329,3 +329,6 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 .fieldGuide.catalog .craftPattern+img{width:11%;max-height:16vh}
 .catalog .fieldList .ingredientAmount{position:relative;overflow:hidden}
 .ingredientAmount:after{content:"";position:absolute;left:0;bottom:0;height:.4vh;width:var(--share);background:#66dbc2}
+
+.catalog .fieldList .unitTiles{display:grid;grid-template-columns:repeat(10,1fr);gap:.45vw;background:none;padding:.6vh 0}
+.unitTiles i{height:2.6vh;background:#6de3cb;border-radius:.45vh}

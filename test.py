@@ -18,6 +18,8 @@ if __name__=='__main__':
   E("""Device.speechReady=()=>true
    Device.speechMode=(on,words)=>window.context=words
    transcribed('불을 켜켰어.')
+   if(gameHint||context)throw Error("unexpected name hint")
+   transcribed('창을 닫고 방을 들엔 켰어?')
    if(gameHint||context)throw Error('ambiguous name became a decoder hint')
    transcribed('은어 낚으려면 몇 시에 어디로 가야 돼?')""")
   assert E("!window.args&&!window.ai&&$('state').textContent.includes('게임명 확인 필요')")
@@ -531,6 +533,12 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['연습 도구','제작']],facts:{guide:{catalog:[['가루 또는 모래','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
   assert E("$('title').textContent.includes('가루 8개')&&document.querySelector('.batchMeter').textContent.includes('3개 남음')")
+  E("window.savedModel=ai;transcribed('연습 망치 하나 만드는 데 가루 몇 개 들어가?')")
+  assert E("ai===savedModel&&args[2]==='연습 망치 제작법 재료'&&queryContext.ingredient==='가루'&&queryContext.goal===1")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['연습 망치','제작']],facts:{guide:{catalog:[['가루','3개']],note:'제작 1회 기준'}}})""")
+  assert E("$('title').textContent.includes('1회 기준 가루 3개')&&document.querySelectorAll('.unitTiles i').length===3")
+  assert E("materialQuestion('망치 두 개 만드는데 끈 몇 개 들었고.').goal===2&&!materialQuestion('망치 0개 만드는데 끈 몇 개 필요해?')")
   E("heard('예비 도구 13개 만들려는데 모래 5개랑 끈 7개 있어. 각각 몇 개 더 필요해?',true)")
   assert E("!ai[1].includes('모래')&&!ai[1].includes('13')")
   E("inferred(ai[0],'예비 도구')")
