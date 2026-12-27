@@ -407,6 +407,10 @@ function showFacts(c){
     const diff=gold-price,amount=Math.abs(diff).toLocaleString('ko-KR')
     $('tag').innerHTML=I('layers')+'보유 '+gold.toLocaleString('ko-KR')+' 골드　·　완성가 '+esc(g.price)+' 골드'
     $('title').textContent=c.subject+'　·　'+(diff<0?amount+' 골드 부족':'구매 후 '+amount+' 골드 남음')+'　·　'+stat
+    if(queryContext.shopGap){
+     const percent=Math.min(100,Math.floor(100*gold/price))
+     budget='<div class="shopPlan earning '+(diff<0?'short':'enough')+'" style="--funded:'+percent+'%"><span>구매 자금 '+percent+'%</span><b>'+gold.toLocaleString('ko-KR')+' / '+price.toLocaleString('ko-KR')+' 골드</b></div>'
+    }
     const keep=queryContext.keep
     if(Number.isSafeInteger(keep)&&keep>0){
      const fmt=n=>n.toLocaleString('ko-KR')

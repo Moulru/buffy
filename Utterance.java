@@ -16,7 +16,7 @@ final class Utterance {
   // Avoid shrinking the encoder window as a question crosses four seconds.
   int minContext(String terms,int heat){
    boolean shortIntro=pcm.length<=4*16000&&DOMAIN.equals(terms);
-   boolean question=pcm.length>4*16000&&pcm.length<=6*16000;
+   boolean question=pcm.length>4*16000;
    return heat==0&&(shortIntro||question)?512:320;
   }
   long age(long now){return Math.max(0,now-ended);}

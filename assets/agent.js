@@ -11,6 +11,16 @@ function entryCheck(q){
  if(/[0-9.@:/]|명성|하드|이지|익스트림|노말/.test(rest))return null
  return {kind,value,weekly:/주간|주에|일주일|매주/.test(rest),query:name+' 입장 '+kind}
 }
+// An item-first question can contain both a balance and the unit of the answer.
+function purchaseGap(q){
+ const m=/^([가-힣A-Za-z '-]{2,28}?) *(?:을|를)? +(?:사려는데|사려고 *하는데|구매하려는데)[, .]+(?:지금 *)?([0-9,일이삼사오육칠팔구십백천만 ]{1,22}) *골드 *(?:면|라면|있으면) *(?:얼마나|얼마|몇 *골드) *(?:더 *)?(?:부족해|모자라|필요해|더 *모아야 *돼)(?:요)?[?!. ,]*(?:(공격력|쿨타임|재사용 *대기시간)(?:도|은|는)? *(?:알려 *줘|얼마야|몇 *초야)?)?[?!. ]*$/.exec(q)
+ if(!m||!safe(m[1])||/골드|분당|남겨|할인|조합비|하위템|재료|아레나|칼바람|(?:한|두|세|네|몇) *개/.test(m[1]))return null
+ const value=m[2].trim(),scaled=/^([1-9]) *(천|만)$/.exec(value)
+ if(/\d +\d/.test(value))return null
+ const gold=scaled?Number(scaled[1])*(scaled[2]==='천'?1000:10000):spokenAmount(value)
+ if(!Number.isInteger(gold)||gold<0||gold>999999)return null
+ return {gold,query:m[1].trim()+' 가격 '+(!m[3]?'구매 가능':m[3]==='공격력'?'공격력':'쿨타임')}
+}
 function shopBalance(q){
  const earning=q.match(/[, ]+(?:분당|1 *분에|매분) +(\d{1,5}|\d{1,2},\d{3}|[일이삼사오육칠팔구십백천만 ]{1,18}) *골드 *(?:씩 *)?(?:벌면|모으면|들어오면) +/)
  let income=0
@@ -329,10 +339,21 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
    return
   }
   else if(/^(?:이번 *)?(?:픽 *업|한정).*(?:뽑|회|연차).*개.*(?:남겨|남기|빼고).*천 *장/.test(q))return toast('누적 횟수와 보유량, 남겨둘 수량을 확인해 주세요')
+  else if(/골드/.test(q)&&/(?:사려는데|사려고 *하는데|구매하려는데)/.test(q)){
+   const gap=purchaseGap(q)
+   if(!gap)return toast('아이템 이름과 보유 골드를 구분하지 못했어요')
+   q=gap.query
+   wallet={gold:gap.gold,keep:0,income:0,shopGap:true}
+  }
   else if(spoken){
    const purchase=shopBalance(q)
    if(purchase){q=purchase.query;wallet={gold:purchase.gold,keep:purchase.keep,income:purchase.income}}
    else{
+    // Both mentions of the currency can lose their final syllable in speech.
+    if(/(?:\d|백|천|만) *골(?!드).{0,24}몇 *골/.test(q)){
+     speechBusy('보유 골드 확인 필요')
+     return toast('금액 단위를 인식하지 못해 검색하지 않았어요')
+    }
     // Don't forward ambiguous multi-amount purchase requests to search.
     if(/골드.*골드/.test(q)&&/살 *수|사려면|사면|구매|남겨|남기고/.test(q))return
     const entry=entryCheck(q)
@@ -459,7 +480,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -639,10 +660,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)
  if(title&&shop&&!follow&&safe(shop[1])){
   const phrase=shop[1].trim()
+  const send=target=>submit(target+' 상점 가격 '+(shop[2]==='공격력'?'공격력':shop[2]==='구매 가능'?'구매':'재사용'),'guide',target)
+  if(wallet?.shopGap)return send(phrase)
   return think(promptFor('Copy only the item name in Korean exactly as given.',phrase),16,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','은','는'].some(p=>name+p===phrase)?name:phrase
-   submit(target+' 상점 가격 '+(shop[2]==='공격력'?'공격력':shop[2]==='구매 가능'?'구매':'재사용'),'guide',target)
+   send(target)
   })
  }
  const budget=q.trim().match(/^(?:이번 *)?(?:픽업|한정)? *천장(?:까지|을? *치려면| *찍으려면)? +([가-힣A-Za-z]{2,12}?) *(?:이|가|은|는)? *(?:몇 *개|얼마|얼마나)/)
