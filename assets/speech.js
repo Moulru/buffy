@@ -83,6 +83,19 @@ function joinSpeechNames(s){
  const known=new Set(speechLabels())
  if(precise())addRecentSubject(known,gameHint?.name||names[game],2)
  const labels=[...known].filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ // A counter often fuses to a short Korean name. Restore only a unique,
+ // already known boundary and leave all spoken syllables intact.
+ if(/마리.*(?:팔면|판매하면|팔 *때)/.test(s)){
+  const compact=s.replaceAll(' ','')
+  const matches=new Set()
+  for(const label of labels){
+   const key=label.replaceAll(' ','')
+   if(!compact.startsWith(key))continue
+   const candidate=label+' '+compact.slice(key.length)
+   if(catchBatch(candidate)?.subject===label)matches.add(candidate)
+  }
+  if(matches.size===1)return [...matches][0]
+ }
  // Preserve the exact subject when the recognizer joins it to a weapon request.
  const request=s.replaceAll(' ','').match(/^([가-힣]{2,16})(무기추천(?:해줘|해주세요|좀)?)$/)
  if(request&&known.has(request[1]))return request[1]+' '+request[2]

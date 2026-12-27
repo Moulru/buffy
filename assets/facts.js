@@ -464,12 +464,20 @@ function showFacts(c){
    return true
   }
   if(g.prices||g.catchName){
+   const batch=queryContext?.request===seq?queryContext.batch:null
+   const count=batch?.subject===c.subject?batch.count:1
    const fmt=v=>v.toLocaleString('ko-KR'),unit=g.unitName
+   const base=g.saleValue||g.prices[0][0]
    $('tag').innerHTML=I('layers')+(g.tentative?'비슷한 이름 · 확인 필요':'한 마리 판매가')
    $('title').textContent=(g.catchName||c.subject)+'　·　'+fmt(g.saleValue||g.prices[0][0])+unit
    $('desc').textContent=g.tentative?'질문 속 이름은 ‘'+c.subject+'’　·　도감의 유사 항목입니다':g.prices?'일반 품질 기본가　·　품질과 직업별 판매 가격':'도감 기준　·　마리당 가격'
+   if(count>1){
+    $('tag').innerHTML=I('layers')+(g.tentative?'비슷한 이름 · 확인 필요':'판매 합계')
+    $('title').textContent=(g.catchName||c.subject)+(g.tentative?' 기준':'')+'　'+count+'마리 · '+fmt(count*base)+unit
+    $('desc').textContent=(g.tentative?'인식한 이름 ‘'+c.subject+'’ · ':'')+'한 마리 '+fmt(base)+unit+(g.prices?' · 일반 품질 기본가 기준 · 표는 같은 등급 '+count+'마리 합계':' · 도감 기준')
+   }
    const line=(a,b)=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>'
-   const grid=g.prices?'<table><thead><tr><th>품질</th>'+g.columns.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+g.prices.map((row,i)=>'<tr><td>'+picture(g.icons[i])+(i?'등급 '+i:'일반')+'</td>'+row.map(v=>'<td>'+fmt(v)+esc(unit)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':line('장소',g.place)+line('시간',g.hours)+(g.북반구&&g.남반구?line('북반구',g.북반구)+line('남반구',g.남반구):line('두 마리 판매 시',fmt(2*g.saleValue)+unit))
+   const grid=g.prices?'<table><thead><tr><th>품질</th>'+g.columns.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+g.prices.map((row,i)=>'<tr><td>'+picture(g.icons[i])+(i?'등급 '+i:'일반')+'</td>'+row.map(v=>'<td>'+fmt(v*count)+esc(unit)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':line('장소',g.place)+line('시간',g.hours)+(g.북반구&&g.남반구?line('북반구',g.북반구)+line('남반구',g.남반구):count>1?line('마리당 가격',fmt(base)+unit):line('두 마리 판매 시',fmt(2*g.saleValue)+unit))
    el.innerHTML='<section class="fieldGuide sale">'+picture(g.image||'')+'<div class="fieldList">'+grid+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true

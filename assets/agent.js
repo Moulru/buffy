@@ -236,6 +236,13 @@ function spokenCount(value){
  const index=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열','열한','열두'].indexOf(value)
  return index>0?index:spokenAmount(value)
 }
+// Keep quantities local. Only a single type and one unambiguous count can share a price sheet.
+function catchBatch(q){
+ const m=/^([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,10})?) +([1-9]\d{0,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두|[일이삼사오육칠팔구십백]{1,5}) *마리(?:를)? *(?:팔면|판매하면|팔 *때) *(?:총|모두|다|전부|합쳐서)? *얼마(?:야|지|예요|인가요| *받아| *나와| *받을 *수 *있어)?[?!. ]*$/.exec(q)
+ if(!m||!safe(m[1])||/마리|제외|빼고|품질|등급|보너스|수수료/.test(m[1]))return null
+ const count=spokenCount(m[2])
+ return count>=1&&count<=999?{subject:m[1],count}:null
+}
 function pullBalance(q){
  const direct=/^(?:지금 +)?([가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *뽑을 *수 *있(?:어|나|을까|어요)[?!. ]*$/.exec(q)
  if(direct){
@@ -423,6 +430,21 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
    return toast('보유 자원과 남길 수량을 확인할 수 없어요')
   }
   q=wallet.unit+' 생산 비용'
+ }
+ // Damaged speech must not turn a quantity into a creature name or a reward query.
+ if(spoken&&!wallet&&/마리(?:를)? *팔며(?: |$)/.test(q)&&!intro(q)){
+  if(!held)speechBusy('판매 질문 확인 필요')
+  return
+ }
+ if(!wallet&&/마리.*(?:팔면|판매하면|팔 *때).*얼마/.test(q)&&!intro(q)){
+  const batch=catchBatch(q)
+  if(batch){
+   wallet={batch}
+   q=batch.subject+' 한 마리 판매가'
+  }else if(!/^(?:[^ ]+ +){1,2}(?:한|1) *마리/.test(q)){
+   if(spoken&&!held)speechBusy('이름·마릿수 확인 필요')
+   return toast('판매할 대상과 마릿수를 구분하지 못했어요')
+  }
  }
  const fight=!wallet&&bossHits(q)
  if(fight){q=fight.query;wallet={strike:fight.strike}}
@@ -639,6 +661,11 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
+ }
+ if(wallet?.batch){
+  if(title)return submit(q,'guide',wallet.batch.subject)
+  nextTurn()
+  return toast('게임명을 확인하지 못했어요')
  }
  if(wallet?.reserve){
   if(title)return submit(q,'guide',wallet.unit)
