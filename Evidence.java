@@ -3288,6 +3288,10 @@ final class Evidence {
    }
    JSONObject result=new JSONObject().put("chart",chart).put("best",best).put("multiplier",factor(max)).put("image",portrait(d,topic));
    if(!resist.isEmpty()){
+    JSONArray resistances=new JSONArray();
+    for(Map.Entry<String,Integer> row:resist.entrySet())
+     resistances.put(pair(row.getKey(),factor(row.getValue())));
+    result.put("resistances",resistances);
     int min=Collections.min(resist.values());
     List<String> avoid=new ArrayList<>();
     for(String k:resist.keySet())if(resist.get(k)==min)avoid.add(k);

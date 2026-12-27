@@ -12,6 +12,7 @@ class Extraction51 {
     +"<p>약점: 빛 ×2.5 · 물 ×1.2 · 불 ×2.5</p><p>내성: 바람 ×0.6 · 독 ×0.4</p>";
   JSONObject data=read(html);
   check(data.getJSONArray("best").length()==2&&data.getString("avoid").equals("독 ×0.4"));
+  check(data.getJSONArray("resistances").getJSONArray(0).getString(1).equals("×0.6"));
   check(read(html.replace("가상작","가상작 2"))==null);
   check(read(html.replace("시험룡","시험룡 변종"))==null);
   check(read(html.replace("물","빛"))==null);

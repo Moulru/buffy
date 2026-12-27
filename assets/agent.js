@@ -127,6 +127,12 @@ function resetAgent(){
  gameHint=null
  cancelRoute();discard();warm=null;pendingSubject=lastAuto=previous='';held=false;autoRefresh=0;idle()
 }
+function attackQuestion(text){
+ const hit=/^([가-힣A-Za-z0-9'-]{2,22}) *(?:한테|에게|상대로) *([가-힣]{1,8}?)(?: *속성| *타입)? *(?:을|를)? *(?:쓰면|쓰는데|때리면|공격하면) *(?:피해가|데미지가)? *몇 *배(?:로)? *(?:들어가|들어가요|야|지|나와)?[?!.]*$/.exec(text)
+ if(hit)return {subject:hit[1],element:hit[2]}
+ const skill=/^([가-힣A-Za-z0-9'-]{2,16} +[가-힣A-Za-z0-9'-]{2,16}(?: +(?!(?:한 *번|1 *번) )[가-힣A-Za-z0-9'-]{1,12})?) +(?:한 *번 *|1 *번 *)?(?:쓰면|사용하면) *몇 *초 *(?:뒤|후)(?:에)? *다시 *(?:쓸|사용할) *수 *있(?:어|어요|지|나요)[?!.]*$/.exec(text)
+ return skill?{subject:skill[1]}:null
+}
 // Keep the two alternatives separate when speech repeats the predicate.
 function spokenDuel(text){
  const m=/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|한테|에게) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이|가) *더 *(아파|세|좋아|강해|유리해|잘 *들어가)[?？, ]*(?:아니면|혹은|또는) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이|가) *더 *(아파|세|좋아|강해|유리해|잘 *들어가)[.?!？ ]*$/.exec(text.trim())
@@ -506,7 +512,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -539,6 +545,21 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
+ const attack=attackQuestion(q)
+ if(attack&&!follow&&safe(attack.subject)){
+  if(!title){
+   nextTurn()
+   if(spoken)speechBusy('게임명 확인 필요')
+   return toast('게임명을 인식하지 못했어요')
+  }
+  if(attack.element)return submit(attack.subject+' 약점 속성','boss',attack.subject,null,null,{element:attack.element})
+  return submit(attack.subject+' 쿨타임','guide',attack.subject,null,null,{reuse:true})
+ }
+ if(spoken&&!attack&&/(?:한|1)번쓰(?:면|며)몇초(?:뒤|후)에?다시쓸수있(?:어|어요|지|나요)[?!.]*$/.test(z)){
+  nextTurn()
+  speechBusy('기술명 확인 필요')
+  return toast('캐릭터와 기술 이름을 구분하지 못했어요')
+ }
  const gateReward=q.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
  if(title&&!follow&&gateReward&&safe(gateReward[2]))
   return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])

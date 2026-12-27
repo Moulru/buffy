@@ -18,6 +18,12 @@ function hasSubjectEvidence(card){
   /^(장비|무기|세팅|빌드)$/.test(card.q?.slice(card.subject?.length+1))&&
   card.rows[0][0].includes(card.q)
 }
+// Learned multiword hints must be a verified ability, never arbitrary conversation.
+function skillLabel(card){
+ const name=card.subject
+ return typeof name==='string'&&name.length<=24&&/^[가-힣A-Za-z]{2,12} [가-힣A-Za-z]{2,12}(?: [가-힣A-Za-z]{1,10})?$/.test(name)&&
+  card.q===name+' 쿨타임'&&!!card.facts?.guide?.seconds
+}
 function addRecentSubject(terms,title,limit=1){
  if(!title||title===AUTO||!safe(title))return
  const now=Date.now()
@@ -25,7 +31,7 @@ function addRecentSubject(terms,title,limit=1){
   const subject=card.subject
   if(names[card.g]!==title||!card.version16||card.legacy||!card.rows?.length||!hasSubjectEvidence(card)||
      !Number.isFinite(card.time)||card.time>now||now-card.time>86400000||
-     typeof subject!=='string'||!/^[가-힣A-Za-z]{2,16}$/.test(subject)||!card.q?.startsWith(subject+' '))continue
+     typeof subject!=='string'||(!/^[가-힣A-Za-z]{2,16}$/.test(subject)&&!skillLabel(card))||!card.q?.startsWith(subject+' '))continue
   if(terms.has(subject)||[...terms,subject].join(', ').length>160)continue
   terms.add(subject)
   if(--limit===0)break

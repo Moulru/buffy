@@ -37,6 +37,11 @@ function unitCapacity(rows,stock,goal=null){
  const plan=goal?keys.map((key,i)=>({key,total:costs[i]*goal,held:stock[i],delta:stock[i]-costs[i]*goal})):null
  return {count,plan,remain:keys.map((k,i)=>k+' '+left[i]).join(' · '),need:missing.join(' · ')}
 }
+function elementFactor(data,name){
+ const rows=data.filter(([label])=>label===name)
+ if(rows.length!==1||!/^×\d+(?:\.\d+)?$/.test(rows[0][1]))return null
+ return rows[0][1]
+}
 function compareElements(data,pair){
  if(pair.length!==2||pair[0]===pair[1])return null
  const rows=pair.map(name=>data.filter(row=>row[0]===name))
@@ -911,6 +916,10 @@ function showFacts(c){
    $('tag').innerHTML=I(skill?'swords':'layers')+(skill?'스킬 정보':'착용 조건')
    $('title').textContent=c.subject
    $('desc').textContent=skill?g.description:g.condition
+   if(skill&&typeof queryContext!=='undefined'&&queryContext?.request===seq&&queryContext.reuse){
+    $('title').textContent=c.subject+'　·　기본 '+g.seconds
+    $('desc').textContent='재사용 대기시간　·　감소 효과 제외'
+   }
    const row=(k,v)=>v?'<div class="extraLine"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>':''
    if(!skill&&typeof queryContext!=='undefined'&&queryContext?.request===seq&&queryContext.oneHand){
     $('title').textContent=c.subject+'　·　한 손 요구치'
@@ -960,7 +969,14 @@ function showFacts(c){
    $('title').textContent=weak?c.subject+'　·　'+g.best.join(' · ')+(g.multiplier?' '+g.multiplier:' 속성'):c.subject
    const tip=!weak?'':g.part?'추천 부위　'+g.part:g.avoid?'피해가 적게 들어가는 타입　'+g.avoid:'가장 효과적인 속성　'+g.best.join(' · ')
    $('desc').textContent=weak?tip:label+'　'+data.length+'종'+(g.scope?'　·　'+g.scope:'')
-   const pair=weak&&typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.elements:null
+   const context=weak&&typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
+   const pair=context?.elements,element=context?.element
+   const factor=element&&elementFactor(data.concat(g.resistances||[]),element)
+   if(element){
+    $('tag').innerHTML=I('swords')+'타입별 피해 배율'
+    $('title').textContent=c.subject+'　·　'+element+' '+(factor||'배율 미확인')
+    $('desc').textContent=tip+'　·　최신 패치 미확인'
+   }
    const result=pair&&compareElements(data,pair)
    if(pair){
     $('tag').innerHTML=I('swords')+'속성 비교 · '+esc(result?.winner||'자료 부족')
@@ -991,7 +1007,8 @@ function showFacts(c){
    }
    function datum([key,value]){
     const item=highlights.get(key)
-    const state=result&&pair.includes(key)?'compared':weak&&g.best.includes(key)?'top':item?.missing?'materialUncertain':item||plan?.name===key?'materialFocus':''
+    const matched=factor&&key===element||result&&pair.includes(key)
+    const state=matched?'compared':weak&&g.best.includes(key)?'top':item?.missing?'materialUncertain':item||plan?.name===key?'materialFocus':''
     const amount=item&&!item.missing?item.owned+' / '+value+' · '+(item.left?item.left+' 부족':'충족'):item?'후보 · '+value:value
     return '<div class="'+state+'"><span>'+esc(key)+'</span><b>'+esc(String(amount))+'</b></div>'
    }
