@@ -62,6 +62,13 @@ if __name__=='__main__':
     facts:{guide:{owner:'별빛기사',weaponOptions:[['은빛검','5성'],['새벽검','4성']]}}})""")
   assert E("context==='연습장, 별빛기사, 연습상자'&&!localStorage.speechWords&&$('title').textContent.includes('은빛검')&&$('results').textContent.includes('새벽검')")
   assert E("joinSpeechNames('별 빛 기사무기 추천해 줘')==='별빛기사 무기추천해줘'&&joinSpeechNames('빛기사무기추천')==='빛기사무기추천'")
+  E("transcribed('하드 새벽성 관문마다 골드 얼마씩 줘?')")
+  assert E("args[2]==='새벽성 하드 관문별 골드'&&args[3]==='새벽성'&&window.ai===previousAI")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['새벽성','설명']],
+    facts:{guide:{gates:[['1관',100,10],['2관',200,20]],totals:[['1-2관(2주)',300,30]],mode:'하드',currency:'귀속 골드'}}})""")
+  assert E("$('desc').textContent.includes('270')&&$('desc').textContent.includes('2주')")
+  E("transcribed('시험검 만들 건데 룬 박는 순서가 뭐야?')")
+  assert E("args[2]==='시험검 룬 순서'&&args[3]==='시험검'&&window.ai===previousAI")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate

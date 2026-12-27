@@ -51,6 +51,19 @@ public class VoiceFrames {
   Utterance gate=new Utterance();
   short[] frame=new short[320];
   for(int i=0;i<1000;i++)if(gate.add(frame,false)!=null)throw new AssertionError();
+  String terms=new Utterance.Clip(new short[50000],0).prompt("시험장");
+  if(!terms.startsWith("시험장, ")||!Utterance.recognize(terms,x->x,()->false).isEmpty()||
+     !new Utterance.Clip(new short[50000],0).prompt("시험장, 별빛").equals("시험장, 별빛"))throw new AssertionError();
+  Utterance floor=new Utterance();
+  for(int pass=0;pass<2;pass++){
+   for(int i=0;i<50;i++){
+    java.util.Arrays.fill(frame,(short)(pass==0?30:i%2==0?20:80));
+    floor.add(frame,true);
+   }
+   java.util.Arrays.fill(frame,(short)0);
+   for(int i=0;i<29;i++)if(floor.add(frame,false)!=null)throw new AssertionError();
+   if((floor.add(frame,false)!=null)!=(pass==1))throw new AssertionError("quiet speech vs noise");
+  }
   for(int i=0;i<5;i++)gate.add(frame,true);
   for(int i=0;i<30;i++)if(gate.add(frame,false)!=null)throw new AssertionError();
   for(int i=0;i<25;i++)gate.add(frame,false);

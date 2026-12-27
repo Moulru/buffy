@@ -1256,6 +1256,42 @@ final class Evidence {
   String key=norm(game),t=norm(title);
   return t.contains(key)&&t.contains(norm(topic))&&!t.matches(".*"+Pattern.quote(key)+"[0-9].*");
  }
+ // Preserve the database's order, including intentionally repeated runes.
+ static JSONObject socketList(Document d,String game,String topic)throws JSONException{
+  String[] header=d.title().split(" [-|–] ");
+  if(header.length<3||!norm(header[0]).equals(norm(topic))||!norm(header[1]).equals("아이템db")
+    ||norm(game).isEmpty()||norm(topic).isEmpty()||sequel(header[2],game))return null;
+  String title=header[2];
+  int end=title.lastIndexOf(' ');
+  if(!norm(title).equals(norm(game))&&(end<0||!norm(title.substring(0,end)).equals(norm(game))))return null;
+  if(d.select("dl.runes-list").size()!=1)return null;
+  Element list=d.selectFirst("dl.runes-list");
+  JSONArray steps=new JSONArray(),info=new JSONArray();
+  String field="",base="",level="";
+  java.util.Set<String> fields=new java.util.HashSet<>();
+  for(Element e:list.children()){
+   if(e.tagName().equals("dt")){
+    field=norm(e.text());
+    if(!fields.add(field))return null;
+    continue;
+   }
+   if(!e.tagName().equals("dd"))return null;
+   if(field.equals("조합룬")){
+    String rune=e.select(".name").text();
+    if(!base.isEmpty()||!rune.matches("[가-힣]{1,10} *룬")||!rune.equals(e.text()))return null;
+    steps.put(rune);
+   }else if(field.equals("필요아이템")){
+    if(!base.isEmpty())return null;
+    base=e.text();
+   }else if(field.equals("최소필요레벨"))level=e.text();
+  }
+  int n=steps.length();
+  Matcher slots=Pattern.compile("([2-6]) *(?:홈|소켓) +([가-힣 /,·]{1,30})").matcher(base);
+  if(!slots.matches()||Integer.parseInt(slots.group(1))!=n)return null;
+  info.put(pair("필요한 홈",n+"개")).put(pair("장비",slots.group(2)));
+  if(level.matches("[1-9][0-9]{0,2}"))info.put(pair("최소 레벨",level));
+  return new JSONObject().put("runes",steps).put("catalog",info).put("note","왼쪽부터 순서대로 장착");
+ }
  static JSONObject orderedRunes(Document d,String game,String topic)throws JSONException{
   if(!titleMatch(d.title(),game,topic)||!norm(d.title()).contains(norm(topic)+"룬워드"))return null;
   String[] ord={"첫번째","두번째","세번째","네번째","다섯번째","여섯번째"};

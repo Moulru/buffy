@@ -1588,6 +1588,22 @@ class Research {
   return null;
  }
  static Page rankedGuide(String game,String q,String topic)throws Exception{
+  if(q.equals(topic+" 룬 순서")){
+   try{
+    Document db=koreanResults(game+" "+topic+" 룬워드");
+    for(Element a:db.select("a[href^=https]")){
+     if(!norm(a.text()).startsWith(norm(topic+" 아이템 DB "+game)))continue;
+     String link=a.absUrl("href");
+     if(!Web.safe(link))continue;
+     Document doc=Web.doc(link);
+     if(!Web.host(doc.location()).equals(Web.host(link)))break;
+     Page p=new Page(doc.location());
+     p.facts.guide=Evidence.socketList(doc,game,topic);
+     if(p.facts.guide!=null){p.add(topic,doc.title(),p.url);p.score=300;return p;}
+     break;
+    }
+   }catch(java.io.IOException ignored){}
+  }
   Document hits=koreanResults(game+" "+q);
   Set<String> visited=new HashSet<>();
   for(Element a:hits.select("a[href^=https]")){

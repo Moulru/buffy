@@ -163,7 +163,7 @@ const patterns=[
  [/(?:진화|업그레이드|강화).*(?:조합|합쳐|합치)|조합.*진화|해금조건|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
- [/룬(?:을)?(?:뭐부터|어떤순|순서|넣는순서)|진화.*사탕/,"조건"],
+ [/룬(?:을)?(?:뭐부터|어떤순|순서|넣는순서|박는순서|끼우는순서)|진화.*사탕/,"조건"],
  [/(?:재장전|장전)(?:시간|몇초)/,'재장전 시간'],
  [/대탄|탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
@@ -515,6 +515,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
+ const gateReward=q.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
+ if(title&&!follow&&gateReward&&safe(gateReward[2]))
+  return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])
+ const runeOrder=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *건데|만드는데|제작하는데)[, .]+룬(?:을)? *(?:넣는|박는|끼우는) *순서(?:가|는)? *(?:뭐야|뭐예요|알려 *줘|어떻게 *돼)?[?!.]*$/)
+ if(title&&!follow&&runeOrder&&safe(runeOrder[1]))
+  return submit(runeOrder[1]+' 룬 순서','guide',runeOrder[1])
  const cast=title&&!follow&&recentCast(q)
  if(cast&&digest(cast.name)!==digest(title)){
   const clock={at:saidAt,seconds:cast.seconds}

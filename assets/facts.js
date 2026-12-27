@@ -851,7 +851,8 @@ function showFacts(c){
   if(g.gates){
    $('tag').innerHTML=I('layers')+'관문별 보상'
    $('title').textContent=c.subject+'　'+g.mode
-   $('desc').textContent=g.currency+' 기준 · 더보기 비용 별도'
+   const total=g.totals.find(([k])=>k.startsWith('1-'+g.gates.length+'관')||k.startsWith('1~'+g.gates.length+'관')||k.startsWith('1–'+g.gates.length+'관'))
+   $('desc').textContent=total?total[0]+'　·　'+g.currency+' '+Number(total[1]).toLocaleString('ko-KR')+'　·　더보기 후 '+(total[1]-total[2]).toLocaleString('ko-KR'):g.currency+' 기준 · 더보기 비용 별도'
    const fmt=x=>Number(x).toLocaleString('ko-KR')
    const line=([k,v,fee],sum)=>'<div class="'+(sum?'subtotal':'')+'"><span>'+esc(k)+'</span><b>'+fmt(v)+'</b><span>−'+fmt(fee)+'</span><b>'+fmt(v-fee)+'</b></div>'
    el.innerHTML='<section class="payout"><div><span>구간</span><span>'+esc(g.currency)+'</span><span>더보기 비용</span><span>더보기 후</span></div>'+g.gates.map(r=>line(r,false)).join('')+g.totals.map(r=>line(r,true)).join('')+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></section>'

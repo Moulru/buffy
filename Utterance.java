@@ -6,11 +6,15 @@ final class Utterance {
  // Short, context-free speech often introduces a title. Give Whisper a domain,
  // without sending audio off device or supplying any particular game name.
  private static final String DOMAIN="게임 이름, 캐릭터 이름, 장비, 스킬, 공략.";
+ private static final String TOPICS=", 장비, 스킬, 보스, 룬, 골드, 공략.";
  static final class Clip {
   final short[] pcm;
   final long ended;
   Clip(short[] pcm,long ended){this.pcm=pcm;this.ended=ended;}
   String prompt(String hints){
+   // A lone title hint can bias a follow-up away from game vocabulary.
+   if(!hints.isEmpty()&&!hints.contains(",")&&pcm.length>=3*16000&&pcm.length<=4*16000)
+    return hints+TOPICS;
    return hints.isEmpty()&&pcm.length<=4*16000?DOMAIN:hints;
   }
   // Extra acoustic context for unfamiliar titles and complete questions.
@@ -69,7 +73,8 @@ final class Utterance {
  interface Decoder { String read(String terms); }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
   String text=decoder.read(terms);
-  if(DOMAIN.equals(terms)&&text.replaceAll("[ ,.]", "").contains(DOMAIN.replaceAll("[ ,.]", "")))return "";
+  String echo=terms.endsWith(TOPICS)?TOPICS:DOMAIN;
+  if((DOMAIN.equals(terms)||echo.equals(TOPICS))&&text.replaceAll("[ ,.]", "").contains(echo.replaceAll("[ ,.]", "")))return "";
   if(!repeats(text))return text;
   if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
    text=decoder.read("");
@@ -80,6 +85,12 @@ final class Utterance {
  private static final int FRAME=320, PRE=11;
  private final short[] pcm=new short[FRAME*500];
  private int frames,voice,quiet,tailMs;
+ // The VAD can stay open on a quiet, steady noise floor. Compare only
+ // voiced frames so the end silence cannot masquerade as a volume change.
+ private int minLevel=Integer.MAX_VALUE,maxLevel;
+ private boolean steadyNoise(){
+  return voice>=30&&minLevel>0&&maxLevel<=96*FRAME&&maxLevel*2<=minLevel*3;
+ }
  long endedAt(long now){return now-tailMs;}
  // A list can contain both a game and a character spoken with a short pause.
  static boolean allowNamePause(String hints){
@@ -92,16 +103,24 @@ final class Utterance {
    frames--;
   }
   System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
-  if(speech){voice++;quiet=0;}
+  if(speech){
+   voice++;quiet=0;
+   if(maxLevel<=96*FRAME){
+    int level=0;
+    for(short sample:frame)level+=Math.abs((int)sample);
+    minLevel=Math.min(minLevel,level);
+    maxLevel=Math.max(maxLevel,level);
+   }
+  }
   else if(voice>0)quiet++;
   // A short name may be followed by a pause before the request.
   // Wait a little longer but keep the original decoder tail for standalone names.
   int silence=allowPause&&voice>=16&&voice<=84?44:30;
   if(quiet<silence && frames*FRAME<pcm.length)return null;
   int retained=frames-Math.max(0,quiet-30);
-  short[] result=voice>=16?Arrays.copyOf(pcm,retained*FRAME):null;
+  short[] result=voice>=16&&!steadyNoise()?Arrays.copyOf(pcm,retained*FRAME):null;
   tailMs=quiet*20;
-  frames=voice=quiet=0;
+  frames=voice=quiet=maxLevel=0;minLevel=Integer.MAX_VALUE;
   return result;
  }
 }
