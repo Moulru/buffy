@@ -113,14 +113,20 @@ final class Utterance {
   return first;
  }
  static boolean broken(String text){return text.indexOf('\uFFFD')>=0||repeats(text);}
+ // Compare prompt echoes independently of decoder punctuation and spacing.
+ private static String speechKey(String text){
+  return text.replaceAll("[^가-힣A-Za-z0-9]","").toLowerCase(java.util.Locale.ROOT);
+ }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
   String text=singleSentence(decoder.read(terms));
-  if(QUESTION.equals(terms)){
-   String compact=text.replaceAll("[ ,.?!]","");
-   if(compact.contains("어떤게임하고있어")||compact.contains("게임이름이뭐야"))return "";
+  if(!terms.isEmpty()){
+   String compact=speechKey(text);
+   if(QUESTION.equals(terms)&&(compact.contains("어떤게임하고있어")||compact.contains("게임이름이뭐야")))return "";
+   if(DOMAIN.equals(terms)&&compact.contains(speechKey(DOMAIN)))return "";
+   if(terms.endsWith(TOPICS)&&compact.contains(speechKey(TOPICS)))return "";
+   // A literal list of hints is not evidence of a request. Preserve single names.
+   if(terms.contains(",")&&compact.equals(speechKey(terms)))return "";
   }
-  String echo=terms.endsWith(TOPICS)?TOPICS:DOMAIN;
-  if((DOMAIN.equals(terms)||echo.equals(TOPICS))&&text.replaceAll("[ ,.]", "").contains(echo.replaceAll("[ ,.]", "")))return "";
   if(!broken(text))return text;
   if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
    text=singleSentence(decoder.read(""));

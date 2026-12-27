@@ -22,7 +22,14 @@ if __name__=='__main__':
   assert E("!spokenPhase('보라기사 이 페이즈 체력 얼마야')")
   E("transcribed('오늘로 가상세계 하고 있어')")
   assert E("!gameHint&&!window.args&&!window.ai")
-  for phrase,expected in [('보라기사 하드 관문별 골드 얼마야','보라기사 하드 관문별 골드'),
+  assert E("reloadQuestion('은빛 소총 다시 장전하는 데 몇 초 걸려?')")=='은빛 소총'
+  assert E("spokenEdition('연습왕국 투')==='연습왕국 2'&&spokenEdition('연습왕국투')==='연습왕국투'")
+  E("transcribed('오늘 연습왕국 크켰어')")
+  assert E("!gameHint&&!window.args&&!window.ai")
+  E("transcribed('오늘 연습왕국 켰어');transcribed('물약 다시 조합하는데 소리가나')")
+  assert E("gameHint?.name==='연습왕국'&&names.length===1&&!window.args&&!window.ai")
+  for phrase,expected in [('은빛기사 얼음창 쿨타임이 몇 초야','은빛기사 얼음창 쿨타임'),
+                          ('보라기사 하드 관문별 골드 얼마야','보라기사 하드 관문별 골드'),
                           ('은색 방패 만들려면 재료 몇 개씩 필요해','은색 방패 제작법 재료'),
                           ('보라기사 하드 이 페이즈 체력 얼마야','보라기사 하드 2페이즈 체력')]:
    E("transcribed('오늘 연습왕국 켰어')")

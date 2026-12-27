@@ -20,6 +20,9 @@ public class VoiceFrames {
   pending.offer(question,16000);
   if(pending.poll().pcm!=question)throw new AssertionError();
   String domain=intro.prompt("");
+  for(String terms:new String[]{domain,new Utterance.Clip(new short[49000],0).prompt("연습장"),"연습장, 임시이름"})
+   if(!Utterance.recognize(terms,t->t.replace(",","，"),()->false).isEmpty())throw new AssertionError();
+  if(!Utterance.recognize("연습장",t->t,()->false).equals("연습장"))throw new AssertionError();
   Utterance.Clip voicedIntro=new Utterance.Clip(new short[40000],0);
   if(!voicedIntro.missingIntro(domain,"")||voicedIntro.missingIntro(domain,"다른 문장")||
      voicedIntro.missingIntro("이름","")||intro.missingIntro(domain,"")||

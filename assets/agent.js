@@ -155,7 +155,7 @@ function materialQuestion(text){
  return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3]}:null
 }
 function reloadQuestion(q){
- const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,8}){0,4}?) +(?:(?:탄|탄창|총알)(?:을)? *(?:갈려면|갈면|가는 *데|갈아 *끼우면|바꾸면|교체하면)|(?:재)?장전(?:하는 *데|하려면|하면)) *몇 *초 *(?:걸려|걸려요|걸리나요|걸리지|걸릴까|야|지)?[?!.]*$/.exec(q)
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,8}){0,4}?) +(?:(?:탄|탄창|총알)(?:을)? *(?:갈려면|갈면|가는 *데|갈아 *끼우면|바꾸면|교체하면)|(?:다시 +)?(?:재)?장전(?:하는 *데|하려면|하면)) *몇 *초 *(?:걸려|걸려요|걸리나요|걸리지|걸릴까|야|지)?[?!.]*$/.exec(q)
  if(!m||!safe(m[1])||m[1].length<2||m[1].length>24)return ''
  if(/^[A-Z]{1,3}(?: +[A-Z]{1,3})+$/.test(m[1])&&digest(m[1]).length<=5)return m[1].replaceAll(' ','')
  const acronym=spokenLetters(m[1])
@@ -605,6 +605,12 @@ function siteRequest(q){
  const letter=index<0?m[2].toUpperCase():String.fromCharCode(65+index)
  return /^[A-Z]$/.test(letter)?{name:m[1].trim(),site:letter+' Site'}:null
 }
+// Only a separate, final spoken installment number in a game introduction.
+function spokenEdition(name){
+ if(speechLabels().includes(name))return name
+ const part=/^([가-힣A-Za-z]{3,20}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)$/.exec(name)
+ return part?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2):name
+}
 function intro(q){
  const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금[은의]?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
@@ -645,20 +651,26 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   remember(subject);lookup(query,false,correction?'guide':viewFrom(query))
   return nextTurn()
  }
+ // A repeated action followed by a broken question is not a game switch.
+ if(spoken&&(title||gameHint)&&/ +다시 +[가-힣]{1,10}하는데 +/.test(q)&&!reloadQuestion(q)&&!patterns.some(([r])=>r.test(z))){
+  speechBusy('동작·시간 확인 필요')
+  return
+ }
  const hint=intro(q)
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
  if(spoken&&hint&&!hint.rest&&(/^(?:오늘|지금|요즘|어제|이번)(?:으로|로) +/.test(hint.name)||
+    (/ [가-힣]켰어[.?!]*$/.test(q)&&hint.name.includes(" ")&&spokenEdition(hint.name)===hint.name)||
     /(?:[을를] +[가-힣](?:에(?:는|서)?|엔)? *|[이가] +[가-힣])켰어[.?!]*$/.test(q))&&
-    ![...names,...speechLabels()].some(n=>digest(n)===digest(hint.name))){
+    !speechLabels().some(n=>digest(n)===digest(hint.name))){
   gameHint=null
   syncSpeech()
   speechBusy('게임명 확인 필요')
   return
  }
  if(hint&&!follow&&!patterns.some(([r])=>r.test(hint.name))){
-  gameHint={...hint,time:now}
-  primeSpeech(hint.name)
+  gameHint={...hint,name:spoken?spokenEdition(hint.name):hint.name,time:now}
+  primeSpeech(gameHint.name)
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
@@ -737,6 +749,15 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
  // A complete cooldown question already supplies the exact name.
  // Do not let a second model shorten it or compete with the microphone.
+ if(spoken&&!title&&!follow&&/^[가-힣A-Za-z]{2,16} +[가-힣A-Za-z] +쿨 *타임(?:이|은)? *몇 *초/.test(q)){
+  nextTurn()
+  return speechBusy('게임명·스킬명 확인 필요')
+ }
+ const namedSkill=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ if(namedSkill&&!/^(?:이거|그거|지금|남은|현재|기본|방금|상대|내가|그냥)$/.test(namedSkill[1])&&digest(namedSkill[1])!==digest(title)){
+  const skill=namedSkill[1]+' '+namedSkill[2]
+  return submit(skill+' 쿨타임','guide',skill)
+ }
  const cooldown=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,16}) +(?:쿨타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
  if(cooldown&&!/^(?:이거|그거|스킬|기본|지금|남은|궁극기|현재)$/.test(cooldown[1])&&digest(cooldown[1])!==digest(title))
   return submit(cooldown[1]+' 기본 재사용 시간','guide',cooldown[1])
