@@ -631,6 +631,17 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
+ // Don't let the model discard a short fighter name and search for a verb fragment.
+ if(spoken&&!hint&&/^[가-힣]{1,15} +[가-힣 ]{2,24}(?:막히면|발동|발생) *몇 *프레임/.test(q)){
+  if(!gameHint&&!title){
+   speechBusy('게임명 확인 필요')
+   return
+  }
+  if(/[가-힣](?:막히면|발동|발생) *몇 *프레임/.test(q)){
+   speechBusy('기술명 확인 필요')
+   return
+  }
+ }
  if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)

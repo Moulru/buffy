@@ -2530,9 +2530,12 @@ final class Evidence {
   for(Element label:table.select("li p"))if(norm(label.text()).equals(key))return label.text();
   return "";
  }
+ static boolean profileLabel(String full,String name){
+  return full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||full.matches("[가-힣]{1,10} "+Pattern.quote(name));
+ }
  static String profileName(Document d,String game,String topic){
   String name=owner(topic),full=d.title().split(" [-|–] ")[0];
-  if(!(full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||full.matches("[가-힣]{1,10} "+Pattern.quote(name)))||
+  if(!profileLabel(full,name)||
     !norm(d.body().text()).contains(norm(game))||!norm(d.body().text()).contains(norm(ability(topic))))return "";
   for(Element cell:d.select("td,th")){
    String line=cell.text();
@@ -2551,7 +2554,8 @@ final class Evidence {
   guide.put("window",window).put("startup",attack);
  }
  void stateGuards(Document d,String topic)throws JSONException{
-  if(guide==null||!guide.has("startup"))return;
+  if(guide==null||!guide.optString("headline").matches("가드 [+-]?[0-9]{1,3}F")||
+     guide.optString("buttons").isEmpty())return;
   String move=norm(ability(topic));
   Map<String,String> values=new LinkedHashMap<>();
   for(Element p:d.select("li p")){
@@ -2565,6 +2569,11 @@ final class Evidence {
   }
   if(values.size()!=1)return;
   Map.Entry<String,String> variant=values.entrySet().iterator().next();
+  if(!guide.has("startup")){
+   if(!guide.getString("headline").equals("가드 "+variant.getValue()+"F"))
+    guide.getJSONArray("frameRows").put(pair(variant.getKey(),variant.getValue()+"F"));
+   return;
+  }
   int loss=-Integer.parseInt(variant.getValue());
   if(loss!=guide.getInt("window"))
    guide.getJSONArray("frameRows").put(pair(variant.getKey(),variant.getValue()+"F · "+guide.getInt("startup")+"F "+(loss>=guide.getInt("startup")?"가능":"불가")));

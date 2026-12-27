@@ -26,6 +26,13 @@ class Extraction55 {
   for(String bad:new String[]{"섬차와 섬광차기","큰"+definition,definition+" 섬차라고 하면 섬멸차기를 말한다.",definition.replace("섬광","다른")})
    check(Evidence.definedMove(Jsoup.parse(bad),table,"섬차").isEmpty());
   String base=move("섬광","-12"),other=move("섬광(강화 상태)","-6");
+  check(Evidence.profileLabel("달 하늘","달")&&Evidence.profileLabel("하늘 달","달"));
+  check(!Evidence.profileLabel("달빛 하늘","달")&&!Evidence.profileLabel("달 하늘 기술","달"));
+  Document doc=Jsoup.parse("<title>시험작 프레임표 - 샘</title><ul>"+base+other+"</ul>");
+  JSONObject plain=Research.framePage(doc,"시험작","샘 섬광","샘 섬광 가드 프레임",Collections.singleton("샘")).facts.guide;
+  check(!plain.has("startup")&&plain.getJSONArray("frameRows").getJSONArray(2).getString(1).equals("-6F"));
+  check(Research.framePage(doc,"시험작","샘 섬광","샘 섬광 발동 프레임",Collections.singleton("샘"))
+    .facts.guide.getJSONArray("frameRows").length()==2);
   JSONObject g=read(base+other,12);
   check(g.getInt("startup")==g.getInt("window"));
   check(g.getJSONArray("frameRows").getJSONArray(2).getString(1).endsWith("불가"));

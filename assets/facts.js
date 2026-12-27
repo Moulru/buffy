@@ -380,6 +380,12 @@ function showFacts(c){
    $('title').textContent=c.subject+'　·　'+g.headline
    const keys=g.buttons?g.buttons.split(' ').map(k=>'<kbd>'+esc(k)+'</kbd>').join(' ')+'　':''
    $('desc').innerHTML=keys+'공격자 기준　·　+ 유리　/　− 불리'
+   const block=/^가드 ([+-]?\d{1,3})F$/.exec(g.headline)
+   if(block&&!g.startup){
+    const n=Number(block[1]),normal=g.frameRows.some(([key])=>key.endsWith('상태'))
+    $('title').textContent=c.subject+'　·　'+(normal?'일반 ':'')+(n===0?'가드 후 동시 행동':Math.abs(n)+'F '+(n<0?'불리':'유리'))
+    $('desc').innerHTML=keys+'가드 후 공격자 기준'+(n<0?'　·　상대가 '+(-n)+'F 먼저 행동':'')
+   }
    if(g.startup){
     const margin=g.window-g.startup
     $('tag').innerHTML=I('swords')+'가드 후 반격'

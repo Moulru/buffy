@@ -477,7 +477,7 @@ class Research {
   Document profiles=koreanResults(game+" "+name);
   for(Element a:profiles.select("a[href^=https]")){
    String url=a.absUrl("href"),label=a.text().split(" [-|–] ",2)[0];
-   if(!Web.safe(url)||!Web.host(url).contains("wiki")||!label.matches("[가-힣]{1,10} "+java.util.regex.Pattern.quote(name)))continue;
+   if(!Web.safe(url)||!Web.host(url).contains("wiki")||!Evidence.profileLabel(label,name))continue;
    if(Thread.currentThread().isInterrupted())return null;
    Document bio=Web.doc(url);
    if(!Web.host(url).equals(Web.host(bio.location()))||!bio.title().split(" [-|–] ",2)[0].equals(label))return null;

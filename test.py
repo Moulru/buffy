@@ -584,6 +584,20 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!document.querySelector('.bossHits')")
   assert not errors,errors
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
+  E("Device.speechReady=()=>true;Device.speechMode=(on,s)=>window.terms=s;transcribed('샘 회전차기막히면 몇 프레임이야')")
+  assert E("!window.ai&&!window.args&&$('title').textContent==='게임명 확인 필요'")
+  E("identify('연습장');transcribed('샘 회전차기 막히면 몇 프레임이야')")
+  assert E("args[2]==='샘 회전차기 가드 프레임'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['회전차기','가드']],facts:{guide:{frameRows:[['가드','-9F'],['강화 상태','-4F']],headline:'가드 -9F'}}});syncSpeech()""")
+  assert E("terms.includes('샘 회전차기')&&!terms.includes('9F')&&$('title').textContent.includes('일반 9F 불리')")
+  assert E("joinSpeechNames('샘회전차기막히면 몇 프레임')==='샘 회전차기 막히면 몇 프레임'")
+  assert E("joinSpeechNames('샘회전치기막히면 몇 프레임')==='샘회전치기막히면 몇 프레임'")
+  E("cache[0].time-=86400001;syncSpeech()")
+  assert E("terms==='연습장'")
   E("transcribed('샘 서서 강펀치 발동 몇 프레임이야?')")
   assert E("args[2]==='샘 서서 강펀치 발동 프레임'")
   E("heard('샘 회전차기 막고 12프레임이랑 13프레임 중에 뭐가 확정이야?',true);inferred(ai[0],'샘 회전차기')")

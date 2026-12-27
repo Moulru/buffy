@@ -18,8 +18,15 @@ function hasSubjectEvidence(card){
   /^(장비|무기|세팅|빌드)$/.test(card.q?.slice(card.subject?.length+1))&&
   card.rows[0][0].includes(card.q)
 }
-// Admit multiword unit names only from a priced production sheet.
+// Only local requests backed by a frame table can contribute a fighter and move.
+function frameLabel(card){
+ const name=card.subject,g=card.facts?.guide
+ return typeof name==='string'&&name.length<=24&&/^[가-힣A-Za-z]{1,12}(?: [가-힣A-Za-z]{1,12}){1,3}$/.test(name)&&
+  (card.q===name+' 가드 프레임'||card.q===name+' 발동 프레임')&&
+  g?.frameRows?.length>=2&&/^(?:가드|발동) [+-]?\d{1,3}F$/.test(g.headline)
+}
 function multiwordLabel(card){
+ if(frameLabel(card))return true
  const name=card.subject
  return typeof name==='string'&&name.length<=24&&/^[가-힣A-Za-z]{2,12} [가-힣A-Za-z]{2,12}(?: [가-힣A-Za-z]{1,10})?$/.test(name)&&
   ((card.q===name+' 생산 비용'&&['광물','가스','생산 건물'].every(k=>
@@ -50,6 +57,10 @@ function speechPrompt(terms,title){
   if(names[card.g]!==title||!terms.has(card.subject)||card.legacy||!card.version16||
      !card.rows?.length||!Number.isFinite(card.time)||card.time>now||now-card.time>86400000)continue
   const guide=card.facts?.guide
+  if(frameLabel(card)){
+   const context=base+', 가드, 발동, 프레임'
+   return context.length<=160?context:base
+  }
   if(!guide?.supplies?.length||!['돌파','승급'].includes(guide.category)||
      card.q!==card.subject+' 전체 '+guide.category+' 재료')return base
   const context=base+', '+guide.category+' 재료'
@@ -99,6 +110,12 @@ function joinSpeechNames(s){
  const known=new Set(speechLabels())
  if(precise())addRecentSubject(known,gameHint?.name||names[game],2)
  const labels=[...known].filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ // Require an exact, unique reading. Preserve the original transcript in the input.
+ const frame=s.match(/^([가-힣 ]+?),? *((?:막히면|가드|발동|발생) *(?:몇 *)?프레임.*)$/)
+ if(frame){
+  const matches=labels.filter(name=>name.includes(' ')&&digest(name)===digest(frame[1]))
+  if(matches.length===1)return matches[0]+' '+frame[2]
+ }
  // Separate a learned name even when speech joins it to the entire request.
  const growth=s.replaceAll(' ','').match(/^([가-힣]{2,16}),?(승급|돌파)(재료|소재|자료)(알려줘|알려주세요|뭐야|뭐지)?([?!.]*)$/)
  if(growth&&known.has(growth[1]))return growth[1]+' '+growth[2]+' '+growth[3]+(growth[4]?' '+growth[4]:'')+growth[5]
