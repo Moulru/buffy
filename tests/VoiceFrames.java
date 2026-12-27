@@ -32,6 +32,10 @@ public class VoiceFrames {
   short[] stretched=new Utterance.Clip(new short[]{0,100,200,300,400,500,600,700,800},0).slower();
   if(stretched.length!=10||stretched[1]!=90||stretched[9]!=800)throw new AssertionError();
   if(intro.minContext(domain,0)!=640||intro.minContext(domain,1)!=320||
+     new Utterance.Clip(new short[31999],0).minContext(domain,0)!=640||
+     new Utterance.Clip(new short[32000],0).minContext(domain,0)!=512||
+     new Utterance.Clip(new short[47999],0).minContext(domain,0)!=512||
+     voicedIntro.minContext(domain,1)!=320||
      intro.minContext("기존 이름",0)!=320||intro.minContext("",0)!=320||
      new Utterance.Clip(new short[38399],0).minContext("이름, 항목",0)!=320||
      new Utterance.Clip(new short[38400],0).minContext("이름, 항목",0)!=512||

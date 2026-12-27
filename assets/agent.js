@@ -42,14 +42,22 @@ function shopBalance(q){
  if(attack&&cool)return null
  return {gold,keep,income,query:item+' 가격 '+(attack?'공격력':cool?'쿨타임':'구매 가능')}
 }
+function craftLimit(text){
+ const match=/^(?:지금 +)?(.{2,92}개) *(?:로|가지고|있으면|있는데) +([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{1,10})?) +(?:최대 *)?몇 *개(?:까지)? *(?:만들|제작할) *수 *있(?:어|어요|지|을까)[?!.]*$/.exec(text)
+ if(!match||!safe(match[2]))return null
+ const inventory=growthInventory(match[1],true)
+ if(!inventory)return null
+ const items=inventory.items||[inventory]
+ return items.every(x=>x.owned<=999&&!/남기|빼고|제외|또는|[0-9]/.test(x.material))?{subject:match[2],items}:null
+}
 function growthInventory(text,allowSingle=false){
  const entries=text.trim().split(/개 *(?:이?랑|하고|와|과|,|그리고) */)
  if(entries.length>3)return null
  const items=[]
  for(const entry of entries){
-  const m=entry.match(/^([가-힣A-Za-z0-9 '-]{1,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}) *개?$/)
+  const m=entry.match(/^([가-힣A-Za-z0-9 '-]{1,24}?) +([0-9]{1,3}|[일이삼사오육칠팔구십백]{1,5}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *개?$/)
   if(!m||(!allowSingle&&m[1].trim().length<2)||/\d *개/.test(m[1]))return null
-  const owned=spokenAmount(m[2])
+  const owned=spokenCount(m[2])
   if(!Number.isInteger(owned))return null
   items.push({material:m[1].trim(),owned})
  }
@@ -512,6 +520,17 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  if(/다음페이지|아래로|더보여/.test(z)){$('results').scrollTop+=$('results').clientHeight*.8;wake();return}
  if(/위로올려|처음으로/.test(z)){$('results').scrollTop=0;wake();return}
  if(spoken&&(/연락처|전화|계좌|번호|비밀|비번|주소|우리집|주민|카톡|로그인|이메일|식사|점심|저녁|택배|출근|퇴근|친구집|학교|회사|밥먹|날씨|여행|택시|주문|병원|엄마|아빠|카드값|송금|약속|메시지|돈빌|배달|잠깐만|고마워|[0-9]{4,}|[.@:/]/.test(z)))return
+ // Keep the inventory private, including during a queued turn.
+ if(!wallet&&/개.*(?:만들|제작할) *수/.test(q)&&!intro(q)){
+  const limit=craftLimit(q)
+  if(limit){
+   q=limit.subject+' 묶음 제작법 재료'
+   wallet={craftLimit:limit}
+  }else if(/개 *(?:랑|이랑|하고|로|가지고).*(?:몇 *개|만들 *수 *있었)/.test(q)){
+   if(spoken)speechBusy('재료 수량 확인 필요')
+   return toast('가지고 있는 재료와 수량을 구분하지 못했어요')
+  }
+ }
  if(routing&&spoken){voiceQueue.push([q,wallet,saidAt]);voiceQueue=voiceQueue.slice(-2);return}
  if(routing){cancelRoute();discard()}
  turn(q,spoken,wallet,saidAt)
@@ -678,9 +697,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
  }
- if(wallet?.batch){
-  if(title)return submit(q,'guide',wallet.batch.subject)
+ if(wallet?.batch||wallet?.craftLimit){
+  if(title)return submit(q,'guide',(wallet.batch||wallet.craftLimit).subject)
   nextTurn()
+  if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 확인하지 못했어요')
  }
  if(wallet?.reserve){

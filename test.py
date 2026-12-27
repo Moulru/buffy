@@ -704,6 +704,21 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("transcribed('오늘은 연습장 하고 있어');transcribed('구슬 일곱 개랑 끈 다섯 개로 연습도구 몇 개 만들 수 있어?')")
+  assert E("args[2]==='연습도구 묶음 제작법 재료'&&args[3]==='연습도구'&&!JSON.stringify(args).includes('구슬')")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
+      rows:[['연습도구','제작']],facts:{guide:{catalog:[['돌 또는 구슬','2개'],['끈','1개']],yieldCount:4,note:'조합표'}}})""")
+  assert E("$('title').textContent.includes('최대 12개')&&$('results').textContent.includes('남음 1개')&&!JSON.stringify(cache).includes('일곱')")
+  E("transcribed('구슬 한 개랑 끈 두 개로 연습도구 몇 개까지 만들 수 있어?')")
+  assert E("$('title').textContent.includes('최대 0개')&&current.facts.guide.catalog[0][1]==='2개'")
+  E("transcribed('구슬 8개로 연습도구 몇 개 만들 수 있어?')")
+  assert E("$('title').textContent.includes('최대 수량 미확인')")
+  assert E("!craftLimit('구슬 세 개랑 구슬 두 개로 연습도구 몇 개 만들 수 있어?')")
+  assert E("!maxCraft({catalog:[['돌','1개'],['돌 또는 모래','1개']],yieldCount:2},[{material:'돌',owned:9}])")
+  assert E("!maxCraft({catalog:[['돌','1개']]},[{material:'돌',owned:9}])")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E("pullBalance('한정 15뽑 했고 보석 40개랑 단차 티켓 일곱 장이면 천장 돼?').count===7")
   assert E("!pullBalance('픽업 30뽑 했는데 보석 500개랑 티켓 두 장이면 천장 돼?')")
   assert E("pullPlan(90,30,86,0,2,10).cards===1&&pullPlan(90,30,86,0,2,10).tickets===10")

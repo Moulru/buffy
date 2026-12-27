@@ -259,6 +259,20 @@ function frameVerdict(speed,windowSize){
  const delta=windowSize-speed
  return speed+'F '+(delta<0?'불가 · '+(-delta)+'F 부족':delta?'가능 · '+delta+'F 여유':'가능 · 여유 없음')
 }
+// Each input must have one unambiguous slot, and all slots need stock.
+function maxCraft(g,items){
+ if(!Number.isSafeInteger(g.yieldCount)||g.yieldCount<1||!g.catalog.length)return null
+ const rows=g.catalog.map(([label,cost])=>({label,options:label.split(' 또는 ').map(digest),cost:/^[1-9]\d{0,5}개$/.test(cost)?parseInt(cost,10):0,held:null}))
+ for(const {material,owned} of items){
+  const hits=rows.filter(row=>row.options.includes(digest(material)))
+  if(hits.length!==1||!Number.isInteger(owned)||owned<0||owned>999)return null
+  hits[0].held=(hits[0].held||0)+owned
+ }
+ if(rows.some(row=>!row.cost||row.held===null))return null
+ const runs=Math.min(...rows.map(row=>Math.floor(row.held/row.cost)))
+ const total=runs*g.yieldCount
+ return Number.isSafeInteger(total)?{runs,total,rows}:null
+}
 function showFacts(c){
  const f=c.facts,el=$('results')
  if(!f)return false
@@ -841,7 +855,7 @@ function showFacts(c){
    const refill=g.yieldCount&&request?.refill
    const wanted=refill?Math.max(0,refill.goal-refill.owned):request?.goal||Number(c.q?.match(/ ([1-9]\d{0,2})개 제작법 재료$/)?.[1])
    const runs=wanted&&g.yieldCount?Math.ceil(wanted/g.yieldCount):0
-   const amounts=runs||refill?g.catalog.map(([name,v])=>[name,parseInt(v,10)*runs+'개']):g.catalog
+   let amounts=runs||refill?g.catalog.map(([name,v])=>[name,parseInt(v,10)*runs+'개']):g.catalog
    const ingredient=request?.ingredient
    const matches=ingredient?amounts.filter(([name])=>name.split(' 또는 ').includes(ingredient)):[]
    const focus=matches.length===1?matches[0]:null
@@ -879,13 +893,24 @@ function showFacts(c){
    if(!runs&&!refill&&g.yieldCount)$('title').textContent+='　·　한 번에 '+g.yieldCount+'개'
    const pattern=Array.isArray(g.grid)&&g.grid.length===9&&g.catalog.length===1?
     '<section class="craftPattern" aria-label="제작대 배치">'+g.grid.map(filled=>'<i class="'+(filled?'filled':'')+'"></i>').join('')+'</section>':''
-   const peak=!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
+   const peak=!request?.craftLimit&&!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
     Math.max(...amounts.map(([,v])=>parseInt(v,10))):0
    if(peak&&g.yieldCount&&!g.label)$('tag').innerHTML=I('layers')+'제작 재료 '+amounts.length+'종'
    const units=ingredient&&focus&&!runs&&amounts.length===1&&/^([1-9]|1[0-9]|20)개$/.test(focus[1])?
     '<div aria-hidden="true" class="unitTiles">'+'<i></i>'.repeat(parseInt(focus[1],10))+'</div>':''
-   const ingredientRow=([k,v])=>{
-    const style=peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
+   const stock=request?.craftLimit
+   if(stock&&stock.subject===c.subject){
+    const plan=maxCraft(g,stock.items)
+    $('tag').innerHTML=I('layers')+'보유 재료로 제작'
+    $('title').textContent=c.subject+(plan?'　·　최대 '+plan.total+'개':'　·　최대 수량 미확인')
+    $('desc').textContent=plan?g.yieldCount+'개씩 × '+plan.runs+'회　·　막대는 재료별 사용 비율　·　'+g.note:'재료 이름·수량 또는 생산량 미확인　·　1회 기준'
+    if(plan)amounts=plan.rows.map(({label,held,cost})=>{
+     const left=held-plan.runs*cost
+     return [label,'보유 '+held+'개 · 남음 '+left+'개'+(left<cost?' · 다음 회차 '+(cost-left)+'개 부족':''),held?100*(held-left)/held:0]
+    })
+   }
+   const ingredientRow=([k,v,usage])=>{
+    const style=stock&&Number.isFinite(usage)?' class="ingredientAmount" style="--share:'+usage+'%"':peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
     return '<div'+style+'><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'
    }
    el.innerHTML='<section class="fieldGuide catalog">'+pattern+picture(g.image)+'<div class="fieldList">'+amounts.map(ingredientRow).join('')+units+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'

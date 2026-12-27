@@ -23,6 +23,8 @@ final class Utterance {
   // Keep the small window for brief hinted names and under thermal load.
   int minContext(String terms,int heat){
    if(heat!=0)return 320;
+   // Limit padding for short, unhinted introductions. Long sentences keep the larger window.
+   if(DOMAIN.equals(terms)&&pcm.length>=2*16000&&pcm.length<3*16000)return 512;
    if((DOMAIN.equals(terms)||QUESTION.equals(terms))&&pcm.length<=4*16000)return 640;
    // A game and character hint can accompany a short complete request.
    if(terms.contains(", ")&&pcm.length>=120*320)return 512;
