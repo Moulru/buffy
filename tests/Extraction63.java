@@ -12,6 +12,10 @@ class Extraction63 {
   check("연습 기력은 7분마다 1씩 회복되며, 하루 최대 205개를 얻습니다.","");
   check("연습 기력은 7분마다 10씩 회복되며, 최대 150입니다.","");
   check("연습 기력은 7분마다 1씩 회복되며, 최대 150에서 증가합니다.","");
+  String current="연습 기력은 최대 250, 5분마다 1씩 회복됩니다.";
+  check(current+current,"5:250");
+  check(current+current.replace("250","230"),"");
+  check(current+current.replace("5분","8분"),"");
   System.out.println("PASS resource intervals, historic limits and overflow exclusions");
  }
 }

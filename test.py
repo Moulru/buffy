@@ -17,6 +17,8 @@ if __name__=='__main__':
   E=t.evaluate
   E("""Device.speechReady=()=>true
    Device.speechMode=(on,words)=>window.context=words
+   transcribed('불을 켜켰어.')
+   if(gameHint||context)throw Error('ambiguous name became a decoder hint')
    transcribed('은어 낚으려면 몇 시에 어디로 가야 돼?')""")
   assert E("!window.args&&!window.ai&&$('state').textContent.includes('게임명 확인 필요')")
   E("transcribed('요즘은 연습 게임 다시 하는 중이야.')")
@@ -161,6 +163,19 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['활력','회복']],
     facts:{guide:{capacity:60,recoveryMinutes:8,comparisonHost:'example.com'}}})""")
   assert E("$('title').textContent.includes('43 ~ 44개') && !JSON.stringify(cache).includes('ahead')")
+  E("""window.lastAI=ai;transcribed('연습 기력 백 이십 개인데. 다 차려면 얼마나 걸려?',5500)""")
+  assert E("ai===lastAI&&args[2]==='연습 기력 자연 회복 주기'&&args[3]==='연습 기력'&&queryContext.stock===120&&Date.now()-queryContext.at>=5500")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['연습 기력','회복']],
+    facts:{guide:{capacity:130,recoveryMinutes:5,comparisonHost:'example.com'}}})""")
+  assert E("$('title').textContent.includes('45분 ~ 50분')&&$('results').textContent.includes('120 / 130')&&!JSON.stringify(cache).includes('toCapacity')")
+  E("window.prev=args;transcribed('기력 백백인데 언제 꽉 차?')")
+  assert E("prev===args&&ai===lastAI&&$('state').textContent.includes('확인 필요')")
+  assert E("fullRecharge('활력 영인데 언제 꽉 차?').stock===0&&!fullRecharge('활력 15에서 35까지 차려면?')")
+  E("transcribed('기력 75인데 언제 꽉 차?')")
+  assert E("queryContext.toCapacity&&queryContext.stock===75&&args[2]==='기력 자연 회복 주기'")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['기력','회복']],
+    facts:{guide:{capacity:70,recoveryMinutes:5,comparisonHost:'example.com'}}})""")
+  assert E("$('results').textContent.includes('이미 가득 참')")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate

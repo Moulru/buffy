@@ -299,6 +299,13 @@ function drawThreshold(q){
  if(!rank||!(percent>0&&percent<100))return null
  return {pool:m[1].trim(),rank,percent,strict:m[4].startsWith('넘')}
 }
+// No target amount was spoken. Resolve the limit only after web verification.
+function fullRecharge(q){
+ const m=/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:(?:지금|현재) +)?(\d{1,4}|영|[일이삼사오육칠팔구십백천 ]{1,14}) *(?:개|포인트)? *(?:인데|있는데|있어)[, .]*(?:언제 *(?:꽉|다|가득) *차(?:요|지|나요)?|(?:다|꽉|가득) *차(?:려면|는 *데) *(?:얼마나|몇 *시간|몇 *분) *걸(?:려요?|릴까|리나요))[?!.]*$/.exec(q)
+ if(!m||!safe(m[1]))return null
+ const stock=m[2]==='영'?0:spokenAmount(m[2])
+ return stock>=0&&stock<=9999?{name:m[1].trim(),stock}:null
+}
 // Only accept a relative interval with explicit units, never a time of day.
 function recoveryForecast(q){
  const m=/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:(?:지금|현재) +)?(\d{1,4}|[일이삼사오육칠팔구십백천 ]{1,14}) *(?:개|포인트)? *(?:인데|있는데|있어)[, .]+(.{1,24}?) *(?:후|뒤) *에? *(?:몇 *개|얼마(?:나)?) *(?:돼|되|차|모|있|남|야|일까)[가-힣 ?!.]*$/.exec(q)
@@ -321,7 +328,13 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
- if(recoveryForecast(q))q=q.replace(/(인데|있는데|있어)[.] +/,'$1 ')
+ // A broken quantity must not fall through to free-form web search.
+ if(spoken&&/(?:인데|있는데|있어)[, .]*(?:언제 *(?:꽉|가득) *차|(?:다|꽉|가득) *차려면)/.test(q)&&
+    /(?:\d|십|백|천)/.test(q)&&!fullRecharge(q)){
+  if(!held){speechBusy('회복량 확인 필요');toast('보유량과 회복 대상을 구분하지 못했어요')}
+  return
+ }
+ if(recoveryForecast(q)||fullRecharge(q))q=q.replace(/(인데|있는데|있어)[.] +/,'$1 ')
  if(recentCast(q))q=q.replace(/[.?!]+ +(?=다시)/,' ')
  if(spoken&&/개 *(?:만들려는데|제작하려는데|만들건데|만들 건데) /.test(q))
   q=q.replace(/(개 *있어)\. +(?=(?:각각 *)?(?:몇 *개|얼마나) *더)/,'$1 ')
@@ -476,6 +489,15 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return nextTurn()
  }
  const hint=intro(q)
+ // A verb fragment fused to a start phrase can poison the next Whisper prompt.
+ // Keep established names, but don't learn a new title from this ambiguous pattern.
+ if(spoken&&hint&&!hint.rest&&/[을를] +[가-힣]켰어[.?!]*$/.test(q)&&
+    ![...names,...speechLabels()].some(n=>digest(n)===digest(hint.name))){
+  gameHint=null
+  syncSpeech()
+  speechBusy('게임명 확인 필요')
+  return
+ }
  if(hint&&!follow&&!patterns.some(([r])=>r.test(hint.name))){
   gameHint={...hint,time:now}
   primeSpeech(hint.name)
@@ -484,7 +506,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -551,6 +573,11 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    const name=raw.trim()
    search(safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name].includes(pool)?name:pool)
   })
+ }
+ const full=fullRecharge(q)
+ if(full){
+  if(!title){nextTurn();return toast('게임명을 인식하지 못했어요')}
+  return submit(full.name+' 자연 회복 주기','guide',full.name,null,null,{stock:full.stock,toCapacity:true,at:saidAt})
  }
  const forecast=recoveryForecast(q)
  const fill=q.trim().match(/^(?:지금 +)?([가-힣A-Za-z][가-힣A-Za-z '-]{1,22}?) +(?:지금 +|현재 +)?(\d{1,4}) *(?:개|포인트|pt)? *(?:인데|에서|있는데)[, ]*(\d{1,4}) *(?:개|포인트|pt)?까지 *(?:차려면|충전되려면|회복되려면)/i)

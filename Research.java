@@ -1544,6 +1544,7 @@ class Research {
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?<!예비)(?<!비축)(?<!보너스)"+label+
     "(?:[(][가-힣]{1,8}[)])?(?:은|는|이|가)(?:최대(?:치)?([1-9][0-9]{1,3}),)?"+
     "([1-9][0-9]{0,2})분(?:마다|에)1(?:개|포인트|pt)?(?:씩|,)").matcher(s);
+  String rule="";
   while(m.find()){
    String tail=s.substring(m.end(),Math.min(s.length(),m.end()+88));
    if(!tail.matches(".{0,32}회복.*"))continue;
@@ -1555,9 +1556,11 @@ class Research {
     if(!cap.find())continue;
     limit=cap.group(1);
    }
-   return m.group(2)+":"+limit;
+   String candidate=m.group(2)+":"+limit;
+   if(!rule.isEmpty()&&!rule.equals(candidate))return "";
+   rule=candidate;
   }
-  return "";
+  return rule;
  }
  static Page recovery(String game,String topic)throws Exception{
   Document results=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+topic+" 자연 회복 최대"));

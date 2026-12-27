@@ -300,8 +300,8 @@ function showFacts(c){
     bar='<div class="rechargeTrack"><div style="width:'+pct(high)+'%"></div><div style="width:'+pct(stock)+'%"></div></div>'
     detail=tile('현재 / 상한',stock+' / '+cap)+tile('예상 회복량','+'+range(low-stock,high-stock))+
      tile('상한 도달 예상',stock>=cap?'가득 참':recoveryTime(at,full[0])+' ~ '+recoveryTime(at,full[1]))
-   }else if(Number.isInteger(ctx?.stock)&&Number.isInteger(ctx.goal)){
-    const {stock,goal,at}=ctx
+   }else if(Number.isInteger(ctx?.stock)&&(ctx.toCapacity||Number.isInteger(ctx.goal))){
+    const {stock,at}=ctx,goal=ctx.toCapacity?cap:ctx.goal
     const reach=rechargeWindow(stock,goal,cap,rate),full=rechargeWindow(stock,cap,cap,rate)
     const times=range=>recoveryTime(at,range[0])+' ~ '+recoveryTime(at,range[1])
     const answer=!reach?'자연 회복 상한 초과':!reach[1]?'이미 달성':span(reach[0])+' ~ '+span(reach[1])
@@ -309,7 +309,11 @@ function showFacts(c){
     $('desc').textContent='질문 시점 기준　·　다음 회복까지 남은 시간에 따라 달라져요'
     const pct=n=>Math.min(100,n*100/cap)
     bar='<div class="rechargeTrack"><div style="width:'+pct(goal)+'%"></div><div style="width:'+pct(stock)+'%"></div></div>'
-    detail=tile('보유 → 목표'+(goal>stock?'　+'+(goal-stock):''),stock+' → '+goal)+tile('목표 도달 예상',!reach?'상한보다 '+(goal-cap)+' 높음':reach[1]?times(reach):'충족')+
+    if(ctx.toCapacity){
+     $('desc').textContent='질문 시점 기준　·　예비 재화 제외'
+     detail=tile('현재 / 상한',stock+' / '+cap)+tile('남은 회복량',Math.max(0,cap-stock)+'개')+
+      tile('가득 차는 시각',full[1]?times(full):'이미 가득 참')
+    }else detail=tile('보유 → 목표'+(goal>stock?'　+'+(goal-stock):''),stock+' → '+goal)+tile('목표 도달 예상',!reach?'상한보다 '+(goal-cap)+' 높음':reach[1]?times(reach):'충족')+
      tile('상한 '+cap+' 도달 예상',full[1]?times(full):'가득 참')
    }
    el.innerHTML='<section class="gameStats recharge">'+bar+'<div class="needed">'+detail+'</div><small>1 회복에 '+rate+'분　·　소비와 추가 충전 제외　·　'+esc(c.label)+' 원문 / '+esc(g.comparisonHost)+' 검색 요약　·　패치 미확인</small></section>'
