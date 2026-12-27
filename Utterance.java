@@ -78,8 +78,12 @@ final class Utterance {
  private final short[] pcm=new short[FRAME*500];
  private int frames,voice,quiet,tailMs;
  long endedAt(long now){return now-tailMs;}
+ // A list can contain both a game and a character spoken with a short pause.
+ static boolean allowNamePause(String hints){
+  return hints.isEmpty()||hints.indexOf(", ")>0;
+ }
  short[] add(short[] frame,boolean speech){return add(frame,speech,false);}
- short[] add(short[] frame,boolean speech,boolean noHints){
+ short[] add(short[] frame,boolean speech,boolean allowPause){
   if(!speech && voice==0 && frames==PRE){
    System.arraycopy(pcm,FRAME,pcm,0,(PRE-1)*FRAME);
    frames--;
@@ -87,9 +91,9 @@ final class Utterance {
   System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
   if(speech){voice++;quiet=0;}
   else if(voice>0)quiet++;
-  // A short unprompted name may be followed by a pause before the request.
+  // A short name may be followed by a pause before the request.
   // Wait a little longer but keep the original decoder tail for standalone names.
-  int silence=noHints&&voice>=16&&voice<=84?44:30;
+  int silence=allowPause&&voice>=16&&voice<=84?44:30;
   if(quiet<silence && frames*FRAME<pcm.length)return null;
   int retained=frames-Math.max(0,quiet-30);
   short[] result=voice>=16?Arrays.copyOf(pcm,retained*FRAME):null;

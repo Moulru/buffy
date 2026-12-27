@@ -400,6 +400,12 @@ function spokenAdmission(q){
  if(fame&&safe(fame[1])&&!/하드|노말|이지|익스트림|헬/.test(fame[1]))return [fame[1],'입장 명성']
  return null
 }
+// Match the grip and stat question separately from the equipment name.
+function oneHandRequest(q){
+ const m=/^([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? +한 *손(?:으로)? *(?:들려면|쓰려면|사용하려면|끼려면|장착하려면|착용하려면) +([가-힣 ]{2,22}?) *(?:몇|얼마) *(?:필요|찍어|올려|요구|돼|되|이야)[가-힣 ?!.]*$/.exec(q)
+ if(!m||!safe(m[1])||/양 *손|두 *손|비교|효율|데미지|대미지|피해|강화|가격|레벨/.test(q))return ''
+ return /(?:근력|기량|민첩|지력|신앙|힘|스탯|스텟|능력치)/.test(m[2])?m[1].trim():''
+}
 // Keep the spoken site separate from the map and from the shared map cache.
 function siteRequest(q){
  const m=/^([가-힣A-Za-z0-9 '-]{2,24}?)(?: +맵)?에서 +([A-Za-z]|[가-힣]{1,3}?) *(?:사이트|지점|site) *(?:쪽|주변|근처|내부)? *(?:콜아웃|(?:구역|지역|장소|위치) *(?:명칭|이름))/.exec(q)
@@ -453,7 +459,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -710,6 +716,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(subject+(food?' '+food[2]+' 음식 회복량':' 배치 조건'),'guide',subject)
   })
  }
+ const weapon=title&&!follow&&oneHandRequest(q)
+ if(weapon)return submit(weapon+' 필요 능력치','guide',weapon,null,null,{oneHand:true})
  const siteMap=title&&!follow&&siteRequest(q)
  if(siteMap)return submit(siteMap.name+' 콜아웃 지도','guide',siteMap.name,null,null,{site:siteMap.site})
  const callout=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:맵 *)?(?:미니맵|콜아웃)/)

@@ -888,6 +888,10 @@ function showFacts(c){
    $('title').textContent=c.subject
    $('desc').textContent=skill?g.description:g.condition
    const row=(k,v)=>v?'<div class="extraLine"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>':''
+   if(!skill&&typeof queryContext!=='undefined'&&queryContext?.request===seq&&queryContext.oneHand){
+    $('title').textContent=c.subject+'　·　한 손 요구치'
+    $('desc').textContent='기본 능력치 기준　·　양손 보정 제외'
+   }
    const stats=!skill&&typeof gearStats!=='undefined'&&gearStats?.request===seq?gearStats.stats:null
    if(stats){
     const missing=g.requirements.filter(([k,v])=>stats[k]<Number(v))

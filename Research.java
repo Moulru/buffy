@@ -674,7 +674,8 @@ class Research {
     }
    }catch(java.io.IOException ignored){}
   }
-  if(Evidence.needsStats(q))alt=topic+" 요구 스탯";
+  // Bare equipment names surface category indexes that omit stat terminology.
+  if(Evidence.needsStats(q))alt=topic;
   if(Evidence.cooldown(q))alt=topic+" 재사용 대기시간";
   if(Evidence.affinity(q)){terms=topic+" 약점";alt=topic+" 약점 속성";}
   if(Evidence.materialType.matcher(q).find())alt=q.replaceFirst("재료$","소재");

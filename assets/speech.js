@@ -69,8 +69,18 @@ function teachSpeech(name,subject){
 }
 function joinSpeechNames(s){
  // Only restore spacing for an exact sequence of Korean syllables.
- for(const name of speechLabels().sort((a,b)=>b.length-a.length)){
-  if(!/^[가-힣 ]+$/.test(name))continue
+ const labels=speechLabels().filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ // A recognizer can join both learned names and the final intent into one word.
+ // Recover boundaries only when all syllables match a unique pair.
+ const gear=s.replaceAll(' ','').match(/^([가-힣]{6,48})(장비|무기|세팅|빌드)$/)
+ if(gear){
+  const pairs=new Set()
+  for(const game of labels)for(const item of labels){
+   if(game!==item&&game.length>=4&&(game+item).replaceAll(' ','')===gear[1])pairs.add(game+' '+item+' '+gear[2])
+  }
+  if(pairs.size===1)return [...pairs][0]
+ }
+ for(const name of labels){
   const letters=name.replace(/ /g,'')
   if(letters.length>=3)s=s.replace(new RegExp('(^| )'+letters.split('').join(' *')+'(?= |$)','g'),'$1'+name)
  }

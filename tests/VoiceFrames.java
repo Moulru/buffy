@@ -55,6 +55,8 @@ public class VoiceFrames {
   if(gate.endedAt(1000)!=400||clip.length!=61*320||clip[11*320]!=7)throw new AssertionError();
   for(int i=0;i<499;i++)if(gate.add(frame,true)!=null)throw new AssertionError();
   if(gate.add(frame,true).length!=160000||gate.endedAt(12000)!=12000)throw new AssertionError();
+  if(!Utterance.allowNamePause("")||Utterance.allowNamePause("연습 게임")||
+     !Utterance.allowNamePause("연습 게임, 새벽기사"))throw new AssertionError("multi-name pause");
   for(int count:new int[]{20,84,85}){
    for(int i=0;i<count;i++)gate.add(frame,true,true);
    int tail=count<=84?44:30;

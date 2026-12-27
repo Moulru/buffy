@@ -72,6 +72,8 @@ if __name__=='__main__':
   t.press('#query','Enter')
   assert E("args.slice(1,4)")==['라누미아세상','새벽기사 장비','새벽기사']
   assert E("bias")==[True,'라누미아세상, 새벽기사']
+  assert E("joinSpeechNames('라누미아세상새벽기사장 비')==='라누미아세상 새벽기사 장비'")
+  assert E("joinSpeechNames('라누미아세상새벽기사산')==='라누미아세상새벽기사산'")
   E("voice('on');window.last=args;transcribed('라누 미아세상, 새벽 기사 장비.')")
   assert E("args!==last&&args[2]==='새벽기사 장비'")
   E("window.last=args;transcribed('우리집 전화번호는 뭐야?')")
@@ -143,6 +145,13 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!skillClock&&document.querySelector('.timing b').textContent==='20초'")
   assert not errors,errors
+  assert E("oneHandRequest('푸른 장검을 한 손으로 들려면 근력이랑 민첩 몇 필요해?')==='푸른 장검'")
+  assert E("!oneHandRequest('푸른 장검 양손으로 쓰려면 근력 몇 필요해?')&&!oneHandRequest('장검 한 손으로 들려면 강화 몇 필요해?')")
+  E("transcribed('푸른 장검 한손으로 쓰려면 근력 기량 몇 찍어야 돼?')")
+  assert E("args[2]==='푸른 장검 필요 능력치'&&queryContext.oneHand")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['푸른 장검','조건']],
+      facts:{guide:{requirements:[['근력','14'],['기량','16']]}}})""")
+  assert E("$('title').textContent.includes('한 손 요구치')&&$('results').textContent.includes('16')")
   E("""remember('장검')
     lookup('장검 필요 능력치',false,'guide',null,{'근력':8,'민첩':13})
     receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
