@@ -210,6 +210,8 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!skillClock&&document.querySelector('.timing b').textContent==='20초'")
   assert not errors,errors
+  assert E("twoHandRequest('연습 검을 두 손으로 잡으면 근력 몇만 찍으면 돼?')==='연습 검'")
+  assert E("!twoHandRequest('연습 검 한손으로 들면 근력 몇 필요해?')&&!twoHandRequest('연습 검 양손으로 들면 피해 몇이야?')")
   assert E("oneHandRequest('푸른 장검을 한 손으로 들려면 근력이랑 민첩 몇 필요해?')==='푸른 장검'")
   assert E("!oneHandRequest('푸른 장검 양손으로 쓰려면 근력 몇 필요해?')&&!oneHandRequest('장검 한 손으로 들려면 강화 몇 필요해?')")
   E("transcribed('푸른 장검 한손으로 쓰려면 근력 기량 몇 찍어야 돼?')")

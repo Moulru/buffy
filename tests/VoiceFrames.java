@@ -20,6 +20,12 @@ public class VoiceFrames {
   pending.offer(question,16000);
   if(pending.poll().pcm!=question)throw new AssertionError();
   String domain=intro.prompt("");
+  String odd="밤을 연습장 2 켰어.",clear="오늘 연습장 2 켰어.";
+  if(!intro.ambiguousStart(domain,odd)||intro.ambiguousStart(domain,clear)||intro.ambiguousStart("힌트",odd)||
+     !Utterance.agreeOnTitle(odd,clear).equals(clear)||!Utterance.agreeOnTitle(odd,"오늘 연습장 3 켰어.").equals(odd))
+   throw new AssertionError();
+  short[] stretched=new Utterance.Clip(new short[]{0,100,200,300,400,500,600,700,800},0).slower();
+  if(stretched.length!=10||stretched[1]!=90||stretched[9]!=800)throw new AssertionError();
   if(intro.minContext(domain,0)!=640||intro.minContext(domain,1)!=320||
      intro.minContext("기존 이름",0)!=320||intro.minContext("",0)!=320||
      new Utterance.Clip(new short[38399],0).minContext("이름, 항목",0)!=320||

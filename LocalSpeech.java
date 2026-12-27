@@ -70,7 +70,8 @@ final class LocalSpeech extends ModelFile {
     if(heat>=3){post(id,"speechBusy('기기 냉각 중')");continue;}
     post(id,"speechBusy('받아쓰는 중')");
     boolean[] repeated={false};
-    String text=Utterance.recognize(clip.prompt(hints),terms->{
+    String prompt=clip.prompt(hints);
+    String text=Utterance.recognize(prompt,terms->{
      byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3,clip.minContext(terms,heat));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
@@ -83,6 +84,16 @@ final class LocalSpeech extends ModelFile {
      post(id,"speechBusy('이름 힌트 없이 다시 듣는 중')");
      return true;
     });
+    // Share the retry cooldown. Skip extra work on slow or warm devices.
+    if(!repeated[0]&&clip.ambiguousStart(prompt,text)&&live(id)&&queue.idle()&&
+       activity.brain.heat()==0&&android.os.SystemClock.elapsedRealtime()>=retryAfter&&
+       clip.age(android.os.SystemClock.elapsedRealtime())<3500){
+     retryAfter=android.os.SystemClock.elapsedRealtime()+60000;
+     post(id,"speechBusy('게임명 다시 듣는 중')");
+     byte[] retry=decode(handle,clip.slower(),prompt,3,clip.minContext(prompt,0));
+     if(!live(id))break;
+     if(retry!=null)text=Utterance.agreeOnTitle(text,new String(retry,StandardCharsets.UTF_8).trim());
+    }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
     if(repeated[0]&&text.isEmpty()){
      post(id,"speechBusy('듣는 중');toast('받아쓰기가 깨지거나 반복돼 질문을 인식하지 못했어요')");

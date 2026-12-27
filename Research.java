@@ -1651,8 +1651,38 @@ class Research {
   }
   return null;
  }
+ static String[] gripRule(String game)throws Exception{
+  int count=0;
+  for(Element link:weaponLinks(game+" 양손잡기 근력")){
+   String url=destination(link);
+   if(!Web.safe(url)||!Evidence.gripTitle(link.text(),game))continue;
+   if(++count>2||Thread.currentThread().isInterrupted())break;
+   try{
+    Document doc=Web.doc(url);
+    String factor=Evidence.gripFactor(doc,game);
+    if(!factor.isEmpty())return new String[]{factor,doc.location()};
+   }catch(java.io.IOException ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 양손 필요 능력치")){
+   Future<String[]> rule=readers.submit(()->gripRule(game));
+   try{
+    Page base=query(game,topic+" 필요 능력치",topic,id);
+    if(base==null||base.facts.guide==null||!base.facts.guide.has("weaponType"))return null;
+    JSONObject guide=base.facts.guide.put("twoHand",true);
+    try{
+     String[] match=rule.get(3,TimeUnit.SECONDS);
+     if(match!=null&&Web.safe(match[1])){
+      guide.put("gripFactor",match[0]).put("gripSource",Web.host(match[1]));
+      base.add("양손 근력 보정",match[0]+"배",match[1]);
+     }
+    }catch(ExecutionException|TimeoutException unavailable){}
+    return base;
+   }finally{rule.cancel(true);}
+  }
   if(q.equals(topic+" 무기 추천"))return koreanGuide(game,q,topic);
   boolean season=q.equals(topic+" 이번 시즌 인기 빌드 패시브");
   if(season||q.equals(topic+" 룬 순서")){

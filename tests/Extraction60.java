@@ -13,6 +13,11 @@ class Extraction60 {
   if(!parse("연습장 2",body)||parse("연습장",body)||parse("연습장 2",body.replace("민첩","근력"))
     ||parse("연습장 2",body.replace("15","15~18"))||parse("연습장 2",body.replace("<table>","<h3>다른 장검</h3><table>"))
     ||parse("연습장 2",body.replace("장검","장검 개량형")))throw new AssertionError();
+  String rule="<title>연습장 2/장비/무기</title>양손으로 잡으면 근력 수치가 1.4배로 증가한다.";
+  if(!Evidence.gripFactor(Jsoup.parse(rule),"연습장 2").equals("1.4")||
+     !Evidence.gripFactor(Jsoup.parse(rule),"연습장").isEmpty()||
+     !Evidence.gripFactor(Jsoup.parse(rule+" 양손으로 들면 근력이 1.3배로 증가한다."),"연습장 2").isEmpty()||
+     !Evidence.gripFactor(Jsoup.parse(rule.replace("증가한다","증가하지 않는다")),"연습장 2").isEmpty())throw new AssertionError();
   System.out.println("PASS adjacent requirements, section boundaries and game identity");
  }
 }

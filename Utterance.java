@@ -28,6 +28,19 @@ final class Utterance {
    if(terms.contains(", ")&&pcm.length>=120*320)return 512;
    return pcm.length>=3*16000?512:320;
   }
+  // A short object before a second noun phrase is ambiguous in a game introduction.
+  boolean ambiguousStart(String terms,String text){
+   return DOMAIN.equals(terms)&&pcm.length<3*16000&&
+    text.matches("[가-힣]{1,3}[을를] [가-힣A-Za-z0-9 ]{3,30} (?:켰어|하고 있어|하는 중이야)[.?!]?");
+  }
+  short[] slower(){
+   short[] out=new short[pcm.length*10/9];
+   for(int i=0;i<out.length;i++){
+    int k=i*9/10,r=i*9%10;
+    out[i]=(short)((pcm[k]*(10-r)+pcm[Math.min(k+1,pcm.length-1)]*r)/10);
+   }
+   return out;
+  }
   long age(long now){return Math.max(0,now-ended);}
  }
  // A short introduction and its follow-up can arrive while a prior decode runs.
@@ -80,6 +93,12 @@ final class Utterance {
   if(n>=21&&n<=512&&n%2==1&&text.charAt(n/2)==' '&&".?!。？！".indexOf(text.charAt(n-1))>=0&&
      text.regionMatches(0,text,n/2+1,n/2))return text.substring(0,n/2);
   return text;
+ }
+ // Accept only a natural lead-in from the second decode, never a different title.
+ static String agreeOnTitle(String first,String second){
+  if(second.matches("(?:오늘|지금|요즘|나|오늘은) .+")&&first.contains(" ")&&
+     first.substring(first.indexOf(' ')).equals(second.substring(second.indexOf(' '))))return second;
+  return first;
  }
  static boolean broken(String text){return text.indexOf('\uFFFD')>=0||repeats(text);}
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){

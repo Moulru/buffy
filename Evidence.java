@@ -345,6 +345,20 @@ final class Evidence {
    return;
   }
  }
+ static boolean gripTitle(String title,String game){
+  String name=norm(game),heading=norm(title);
+  return name.length()>=2&&heading.startsWith(name)&&heading.substring(name.length()).matches("(?:장비)?무기(?:양손.*|$|나무위키)");
+ }
+ static String gripFactor(Document d,String game){
+  if(!gripTitle(d.title(),game))return "";
+  Matcher m=Pattern.compile("양손(?:으로|잡기|잡기할경우)(?:무기를)?(?:잡는다면|할경우|잡으면|들면)?(?:현재|그시점에만)?근력(?:수치가|스탯을|이|을)?([1-3][.][0-9]{1,2})배(?:로증가|강화|로계산)(?!하지않|하지못|되지않|되지못|하지는않)").matcher(d.body().text().replaceAll("\\s+",""));
+  String factor="";
+  while(m.find()){
+   if(!factor.isEmpty()&&!factor.equals(m.group(1)))return "";
+   factor=m.group(1);
+  }
+  return factor;
+ }
  // Read adjacent header/value rows only in the requested item's section.
  boolean itemRequirements(Document d,String game,String subject)throws JSONException{
   String title=d.title().split(" [-|–] ")[0];

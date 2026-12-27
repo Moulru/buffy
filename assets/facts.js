@@ -944,6 +944,14 @@ function showFacts(c){
     $('title').textContent=c.subject+'　·　'+(total?(unknown?'최소 ':'')+total+'포인트 부족':unknown?'일부 능력치 미확인':'요구치 충족')
     $('desc').textContent='한 손 기준　·　현재 → 필요'+(unknown?'　·　미확인 수치 제외':'')
    }
+   let required=g.requirements
+   if(!skill&&g.twoHand){
+    const base=Number(required.find(([k])=>k==='근력')?.[1]),scale=Math.round(Number(g.gripFactor)*100)
+    const estimate=base>0&&scale>100&&g.gripSource&&!/쌍|한 쌍/.test(g.weaponType)
+    $('title').textContent=c.subject+'　·　'+(estimate?'양손 근력 '+Math.ceil(base*100/scale)+' 예상':'양손 보정 미확인')
+    $('desc').textContent=estimate?'기본 근력 '+base+' ÷ '+g.gripFactor+' 올림　·　일반 무기 기준, 예외 미확인':'아래는 기본 요구치예요'
+    if(estimate)required=required.map(([k,v])=>k==='근력'?['근력 예상',Math.ceil(base*100/scale)]:[k,v])
+   }
    const statCard=([k,v])=>{
     const current=stats?.[k],delta=Number(v)-current
     const hint=current===undefined?'현재 미확인':delta>0?'+'+delta+' 필요':'충족'
@@ -951,8 +959,8 @@ function showFacts(c){
    }
    const content=skill?
     '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast)+(g.extras||[]).map(([k,v])=>row(k,v)).join(''):
-    '<div class="needed">'+picture(g.image)+g.requirements.map(statCard).join('')+'</div>'+((g.weaponType||g.technique)?'<div class="weaponInfo">'+row('무기 유형',g.weaponType)+row('전투 기술',g.technique)+'</div>':'')+row('획득처',g.location)
-   el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준 · 최신 패치 미확인')+'</small></section>'
+    '<div class="needed">'+picture(g.image)+required.map(statCard).join('')+'</div>'+((g.weaponType||g.technique)?'<div class="weaponInfo">'+row('무기 유형',g.weaponType)+row('전투 기술',g.technique)+'</div>':'')+row('획득처',g.location)
+   el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+(g.twoHand&&g.gripSource?'　·　보정 '+esc(g.gripSource):'')+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준 · 최신 패치 미확인')+'</small></section>'
    if(skill&&timed){
     const clock=skillClock,base=parseFloat(g.seconds),value=el.querySelector('.timing b')
     const initial=remainingSeconds(base,clock.seconds,0)

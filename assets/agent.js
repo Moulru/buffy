@@ -379,6 +379,12 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ // Do not send fragmentary stat questions to an unrelated boss or price lookup.
+ if(spoken&&/(?:양|두) *손으로 *(?:잡으|들|쓰).{0,12}몇/.test(q)&&!twoHandRequest(q)&&!intro(q)&&
+    !/(?:피해|데미지|강화|공격력|레벨|기량|민첩|지력|신앙)/.test(q)&&/(?:잡으며|들며|몇가지)/.test(q)){
+  if(!held)speechBusy('무기명·능력치 확인 필요')
+  return
+ }
  // An incomplete negative question must not become a positive drop-rate search.
  if(spoken&&/(?:번|회|뽑|연차) *돌려도.*(?:안 *(?:나올|뜰)|못 *(?:얻을|뽑을)) *확률/.test(q)&&!noDropQuestion(q)&&!intro(q)){
   if(!held){speechBusy('횟수·등급 확인 필요');toast('뽑기 횟수와 등급을 구분하지 못했어요')}
@@ -494,6 +500,10 @@ function spokenAdmission(q){
  return null
 }
 // Match the grip and stat question separately from the equipment name.
+function twoHandRequest(q){
+ const m=/^([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? +(?:양|두) *손(?:으로)? *(?:잡으면|들면|쓰면|쓰려면|들려면|잡을 *때) +(?:최소 *)?근력(?:은|이|을)? *(?:몇|얼마)(?:만|까지)? *(?:낮춰도|찍으면|찍어야|필요해|필요|있으면|이야)? *(?:돼|돼요|해|해요|야)?[?!.]*$/.exec(q)
+ return m&&safe(m[1])&&!/쌍수|양손으로|한 *손|비교|피해|강화/.test(m[1])?m[1].trim():''
+}
 function oneHandRequest(q){
  const m=/^([가-힣A-Za-z0-9 '-]{2,26}?) *(?:을|를)? +한 *손(?:으로)? *(?:들려면|쓰려면|사용하려면|끼려면|장착하려면|착용하려면) +([가-힣 ]{2,22}?) *(?:몇|얼마) *(?:필요|찍어|올려|요구|돼|되|이야)[가-힣 ?!.]*$/.exec(q)
  if(!m||!safe(m[1])||/양 *손|두 *손|비교|효율|데미지|대미지|피해|강화|가격|레벨/.test(q))return ''
@@ -565,7 +575,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -600,6 +610,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
+ }
+ const paired=!follow&&twoHandRequest(q)
+ if(paired){
+  if(title)return submit(paired+' 양손 필요 능력치','guide',paired)
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
  }
  if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
   return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
