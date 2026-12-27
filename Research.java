@@ -1730,6 +1730,19 @@ class Research {
  static Page drawCost(String game,String q,String topic)throws Exception{
   Page calculator=drawCalculator(game,q,topic);
   if(calculator!=null)return calculator;
+  // Keep the private balance out of discovery queries.
+  try{
+   for(Element link:weaponLinks(game+" "+topic+" 뽑기")){
+    if(!link.text().startsWith(game+" "+topic)||!link.text().endsWith("계산기"))continue;
+    String url=destination(link);
+    if(!Web.safe(url))continue;
+    Document doc=Web.doc(url);
+    Page page=new Page(doc.location());
+    page.facts.plannerPrice(doc,game,topic);
+    if(page.facts.guide!=null){page.add(topic,q,page.url);page.score=300;return page;}
+    break;
+   }
+  }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
   Document hits=koreanResults(game+" 나무위키");
   Set<String> checked=new HashSet<>();
   for(Element a:hits.select("a[href^=https]")){

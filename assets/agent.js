@@ -427,6 +427,12 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
   speechBusy('재료 이름 확인 필요')
   return
  }
+ // Require an identifiable stat before routing a damaged one-handed question.
+ if(spoken&&!held&&!wallet&&!intro(q)&&/ +한 *손으로 *(?:들|쓰|착용).{1,16}몇/.test(q)&&
+    !oneHandRequest(q)&&!/(?:근력|기량|민첩|지력|신앙|힘|능력치|피해|공격력|레벨|시간|초|분|강화|데미지)/.test(q)){
+  speechBusy('무기명·능력치 확인 필요')
+  return
+ }
  // Do not send fragmentary stat questions to an unrelated boss or price lookup.
  if(spoken&&/(?:양|두) *손으로 *(?:잡으|들|쓰).{0,12}몇/.test(q)&&!twoHandRequest(q)&&!intro(q)&&
     !/(?:피해|데미지|강화|공격력|레벨|기량|민첩|지력|신앙)/.test(q)&&/(?:잡으며|들며|몇가지)/.test(q)){
@@ -608,8 +614,8 @@ function siteRequest(q){
 // Only a separate, final spoken installment number in a game introduction.
 function spokenEdition(name){
  if(speechLabels().includes(name))return name
- const part=/^([가-힣A-Za-z]{3,20}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)$/.exec(name)
- return part?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2):name
+ const part=/^([가-힣A-Za-z]{2,14}(?: +[가-힣A-Za-z]{2,12}){0,2}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)$/.exec(name)
+ return part&&digest(part[1]).length>=3?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2):name
 }
 function intro(q){
  const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금[은의]?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)

@@ -223,6 +223,16 @@ function transcribed(text,ageMs=0){
   }
   return
  }
+ // Never split a malformed thousands group into unrelated names and amounts.
+ if(text.length<=120&&/(뽑|연차|모집|천장)/.test(text)&&
+    (text.match(/\d+(?:[,，]\d+)+/g)||[]).some(n=>!/^\d{1,3}(?:[,，]\d{3}){1,2}$/.test(n))){
+  if(!held&&!$('query').value&&document.activeElement!==$('query')){
+   showTranscript(text,true)
+   speechBusy('재화·숫자 확인 필요')
+   if(!current)$('desc').textContent='숫자 구분이 불분명해 계산을 보류했어요. 아래에 들은 문장을 표시했어요.'
+  }
+  return
+ }
  // Restore a pause inside an already known title, never arbitrary sentences or URLs.
  const splitTitle=text.match(/^(지금|오늘은?|요즘은?) +([가-힣 ]{2,16})[.。] +([가-힣 ]{1,16}?) *(하고 *있어|하는 *중이야|켰어)[.。]?$/)
  if(splitTitle&&precise()){

@@ -22,6 +22,11 @@ if __name__=='__main__':
   assert E("!spokenPhase('보라기사 이 페이즈 체력 얼마야')")
   E("transcribed('오늘로 가상세계 하고 있어')")
   assert E("!gameHint&&!window.args&&!window.ai")
+  assert E("spokenEdition('가상 왕국 쓰리')==='가상 왕국 3'")
+  E("transcribed('결정 8,3,000 개면 몇 번 뽑을 수 있어?')")
+  assert E("!window.args&&!window.ai&&$('query').placeholder.includes('8,3,000')&&$('title').textContent.includes('숫자')")
+  E("transcribed('수정검 한 손으로 들려면 어어 몇 필요해')")
+  assert E("!window.args&&!window.ai&&$('title').textContent.includes('능력치')")
   assert E("reloadQuestion('은빛 소총 다시 장전하는 데 몇 초 걸려?')")=='은빛 소총'
   assert E("spokenEdition('연습왕국 투')==='연습왕국 2'&&spokenEdition('연습왕국투')==='연습왕국투'")
   E("transcribed('오늘 연습왕국 크켰어')")
