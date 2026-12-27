@@ -861,7 +861,9 @@ function showFacts(c){
   if(g.habitat){
    $('tag').innerHTML=I('map-pin')+'출현 조건'
    $('title').textContent=c.subject
-   $('desc').textContent='장소와 시간 · 포획 조건　·　최신 패치 미확인'
+   const hours=g.habitat.find(([k])=>/^(시간|시간대)$/.test(k))?.[1]
+   const place=g.habitat.find(([k])=>/^(장소|위치)$/.test(k))?.[1]
+   $('desc').textContent=(hours&&place&&hours.length+place.length<=42?hours+'　·　'+place:'장소와 시간 · 포획 조건')+'　·　최신 패치 미확인'
    const check=catchWindow(g.habitat,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
    if(check){
     $('title').textContent=(g.catalogName||c.subject)+'　·　'+check.text

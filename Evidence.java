@@ -729,6 +729,11 @@ final class Evidence {
    return;
   }
  }
+ static boolean hasHours(JSONObject guide)throws JSONException{
+  JSONArray rows=guide.getJSONArray("habitat");
+  for(int i=0;i<rows.length();i++)if(rows.getJSONArray(i).getString(0).equals("시간"))return true;
+  return false;
+ }
  static boolean habitat(String q){return q.endsWith("출현 시간 장소");}
  static boolean raidPage(Document d,String game,String topic){
   String title=d.title().split(" [-|] ")[0],key=norm(topic);

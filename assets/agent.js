@@ -508,7 +508,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   else {routing=true;inferGenre(nextTurn)}
  }
  if(heading&&heading[1].trim().length>=2&&(!title||/^(오늘은|지금|이제)/.test(z)||/해보자|게임시작|로전환|로바꿔/.test(z)))return selectGame(heading[1].trim(),heading[2])
- if(!title&&namedWeapon){
+ // A lone target and verb cannot establish a game. Keep an incomplete turn local.
+ const catchOnly=spoken&&/^[가-힣]{2,14} +(?:낚|잡)(?:으려면|으려는데|고 *싶은데) *(?:몇|언제|어디)/.test(q)
+ if(!title&&(namedWeapon||catchOnly)){
   nextTurn()
   if(spoken)speechBusy('게임명 확인 필요')
   return toast('게임명을 인식하지 못했어요')
@@ -933,6 +935,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const fishing=windowQuery?[q,windowQuery.subject,windowQuery.month?'월':'시']:q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:낚|잡)(?:으려면|으려는데|고 싶은데|을 때) *(?:몇 *(시|월)|언제|어디)/)
  if(title&&fishing&&!follow&&safe(fishing[1])){
   const subject=fishing[1].trim()
+  if(!windowQuery&&/^[가-힣]{2,12}$/.test(subject)&&!/[을를]$/.test(subject))
+   return submit(subject+(fishing[2]==='월'?' 월별':'')+' 출현 시간 장소','guide',subject)
   return think(promptFor('Copy the creature name exactly as given, removing only a final Korean object particle.',subject),12,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===subject)?name:subject

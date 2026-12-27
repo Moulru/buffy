@@ -17,8 +17,15 @@ if __name__=='__main__':
   E=t.evaluate
   E("""Device.speechReady=()=>true
    Device.speechMode=(on,words)=>window.context=words
-   transcribed('요즘은 연습 게임 다시 하는 중이야.')""")
+   transcribed('은어 낚으려면 몇 시에 어디로 가야 돼?')""")
+  assert E("!window.args&&!window.ai&&$('state').textContent.includes('게임명 확인 필요')")
+  E("transcribed('요즘은 연습 게임 다시 하는 중이야.')")
   assert E("context==='연습 게임'&&!localStorage.speechWords&&!window.args")
+  E("transcribed('지금 은빛. 나라 하고 있어.')")
+  assert E("context==='연습 게임'&&!window.args&&$('toast').textContent.includes('끊겨')")
+  E("localStorage.speechWords='은빛나라';transcribed('지금 은빛. 나라 하고 있어.')")
+  assert E("context==='은빛나라'&&gameHint.name==='은빛나라'&&!window.args")
+  E("localStorage.removeItem('speechWords');transcribed('요즘은 연습 게임 다시 하는 중이야.')")
   t.click('#editSpeech')
   assert t.input_value('#query')=='요즘은 연습 게임 다시 하는 중이야'
   E("transcribed('새로운 입력')")
@@ -69,6 +76,13 @@ if __name__=='__main__':
   assert E("$('desc').textContent.includes('270')&&$('desc').textContent.includes('2주')")
   E("transcribed('시험검 만들 건데 룬 박는 순서가 뭐야?')")
   assert E("args[2]==='시험검 룬 순서'&&args[3]==='시험검'&&window.ai===previousAI")
+  E("transcribed('은어 낚으려면 몇 시에 어디로 가야 돼?')")
+  assert E("args[2]==='은어 출현 시간 장소'&&args[3]==='은어'&&window.ai===previousAI")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['은어','설명']],
+    facts:{guide:{habitat:[['위치','강'],['시간대','04:00 - 19:00']]}}})""")
+  assert E("$('desc').textContent.includes('04:00 - 19:00')&&$('desc').textContent.includes('강')")
+  E("transcribed('민어 잡으려면 몇 월에 가야 돼?')")
+  assert E("args[2]==='민어 월별 출현 시간 장소'&&args[3]==='민어'&&window.ai===previousAI")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate

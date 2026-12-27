@@ -605,6 +605,22 @@ class Research {
   }finally{for(Future<Page> f:pending)f.cancel(true);}
   return null;
  }
+ static Page seasonalRecord(String game,String q,String topic)throws Exception{
+  try{
+   Document hits=koreanResults(game+" "+topic+" 아이템 검색");
+   for(Element link:hits.select("a[href^=https]")){
+    String url=link.absUrl("href");
+    if(!Web.safe(url)||!norm(link.text().split(" [-|–] ")[0]).equals(norm(topic))
+      ||!norm(link.text()).contains(norm(game)))continue;
+    Document record=Web.doc(url);
+    if(!Web.host(record.location()).equals(Web.host(url)))break;
+    Page match=article(record,game,topic,q,false);
+    if(match.facts.guide!=null)return match;
+    break;
+   }
+  }catch(java.io.IOException ignored){}
+  return null;
+ }
  static Page web(String game,String q,String topic)throws Exception{
   String terms=Evidence.searchTerms(q);
   String alt=Evidence.metric(q)?(terms.equals(q)?topic+" 확률":q):q.replaceFirst(" (추천|최적|종결|선마|마스터) "," ");
@@ -668,19 +684,8 @@ class Research {
   if(Evidence.shop(q)){terms=topic;alt=topic+" 아이템 가격";}
   if(Evidence.months(q)){
    terms=topic+" 아이템 검색";alt=topic+" 북반구";
-   try{
-    Document hits=koreanResults(game+" "+topic+" 아이템 검색");
-    for(Element link:hits.select("a[href^=https]")){
-     String url=link.absUrl("href");
-     if(!Web.safe(url)||!norm(link.text().split(" [-|–] ")[0]).equals(norm(topic))
-       ||!norm(link.text()).contains(norm(game)))continue;
-     Document record=Web.doc(url);
-     if(!Web.host(record.location()).equals(Web.host(url)))break;
-     Page match=article(record,game,topic,q,false);
-     if(match.facts.guide!=null)return match;
-     break;
-    }
-   }catch(java.io.IOException ignored){}
+   Page match=seasonalRecord(game,q,topic);
+   if(match!=null)return match;
   }
   // Bare equipment names surface category indexes that omit stat terminology.
   if(Evidence.needsStats(q))alt=topic;
@@ -713,6 +718,11 @@ class Research {
      match.facts.guide.put("catalogName",model).put("verifiedBy",first.label).put("secondURL",first.url);
      match.add(topic,"모델명 대조 "+model,first.url);
      return match;
+    }
+    // A time-only question may still need a hemisphere-specific catalog.
+    if(Evidence.habitat(q)&&!Evidence.months(q)){
+     Page record=seasonalRecord(game,topic+" 월별 출현 시간 장소",topic);
+     if(record!=null&&Evidence.hasHours(record.facts.guide))return record;
     }
     Page retry=webResults(game,q,topic,alt);
     if(Evidence.clearGold(q)&&(retry==null||retry.facts.guide==null)&&!Thread.currentThread().isInterrupted())

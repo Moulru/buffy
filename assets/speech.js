@@ -94,6 +94,18 @@ function joinSpeechNames(s){
 }
 function transcribed(text,ageMs=0){
  if(!active)return
+ // Restore a pause inside an already known title, never arbitrary sentences or URLs.
+ const splitTitle=text.match(/^(지금|오늘은?|요즘은?) +([가-힣 ]{2,16})[.。] +([가-힣 ]{1,16}?) *(하고 *있어|하는 *중이야|켰어)[.。]?$/)
+ if(splitTitle&&precise()){
+  const [,prefix,a,b,verb]=splitTitle
+  const matches=speechLabels().filter(n=>/^[가-힣 ]{4,24}$/.test(n)&&digest(n)===digest(a+b))
+  if(matches.length===1)text=prefix+' '+matches[0]+' '+verb
+  else if(!held&&!$('query').value&&document.activeElement!==$('query')){
+   showTranscript(text,true)
+   toast('게임 이름 중간에 문장이 끊겨 검색을 보류했어요')
+   return
+  }
+ }
  // A single recording can contain both an introduction and a question.
  // Preserve embedded dots (URLs, decimals) for the privacy filter.
  const s=text.replace(/^([^.!?]{2,60})(?:[.!?]+ +|[。？！]+ *)(?=[가-힣])/, (all,first)=>{
