@@ -520,7 +520,8 @@ class Research {
   return null;
  }
  static Page koreanGuide(String game,String q,String topic)throws Exception{
-  Document results=koreanResults(game+" "+topic);
+  boolean weapons=q.equals(topic+" 무기 추천");
+  Document results=koreanResults(game+" "+(weapons?q:topic));
   if(Evidence.production(q)){
    String base=norm(game).replaceFirst("리마스터$",""),key=norm(topic);
    Set<String> visited=new HashSet<>();
@@ -555,7 +556,8 @@ class Research {
    String url=a.absUrl("href"),title=norm(a.text()),host=Web.host(url);
    if(!Web.safe(url)||host.equals(Web.host(results.location()))||a.text().length()>110||
       !title.contains(norm(topic))||Evidence.sequel(a.text(),game))continue;
-   boolean wiki=host.contains("wiki")&&title.startsWith(norm(topic));
+   if(weapons&&!host.contains("wiki"))continue;
+   boolean wiki=host.contains("wiki")&&(weapons||title.startsWith(norm(topic)));
    if(q.endsWith(" 제작법 재료")&&!wiki)continue;
    if(!wiki&&!title.contains(norm(game)))continue;
    int priority=wiki?0:title.startsWith(norm(game+topic))&&title.matches(".*(날씨|시간|위치|조건|장소).*")?1:
@@ -573,6 +575,12 @@ class Research {
    pending.add(ready.submit(()->{
     Document d=Web.doc(url);
     if(!host.equals(Web.host(d.location()))||Evidence.sequel(d.title(),game))return null;
+    if(weapons){
+     Page p=new Page(d.location());
+     p.facts.guide=Evidence.weaponOptions(d,game,topic);
+     if(p.facts.guide==null)return null;
+     p.add(topic,d.title(),p.url);p.score=300;return p;
+    }
     boolean linked=false;
     if(!belongs(d,game)&&!Evidence.bossQuery(q)&&!Evidence.unitQuery(q)){
      if(links.get(url)!=0||!norm(d.title().split(" [-|–] ")[0]).equals(norm(topic)))return null;
@@ -1597,6 +1605,7 @@ class Research {
  }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 무기 추천"))return koreanGuide(game,q,topic);
   boolean season=q.equals(topic+" 이번 시즌 인기 빌드 패시브");
   if(season||q.equals(topic+" 룬 순서")){
    try{

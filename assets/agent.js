@@ -459,18 +459,20 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const last=history[history.length-1]||''
  const follow=/^(그럼|그건|그거|그걸|그놈|걔|얘|저거|이거|이건|그쪽|그재료|거기|그다음|다른건|어디|얼마|뭘로|약점|패턴|재료|드롭|보상)/.test(z)
  // A complete, terse equipment request can run even while the AI is busy.
- const quickGear=!wallet&&!follow&&/^([가-힣a-zA-Z0-9]{4,30}) +([가-힣a-zA-Z0-9]{2,18}) +(장비|무기|세팅|빌드)[?!.,]*$/.exec(q)
+ // A typed correction can include a spaced title. Keep the broader form out of ambient speech.
+ const correction=!spoken&&!title&&/^([가-힣A-Za-z0-9]{2,16}(?: +[가-힣A-Za-z0-9]{1,12}){0,3}) +([가-힣A-Za-z]{2,16}) +(무기) *추천(?: *해 *줘)?[?!.]*$/.exec(q)
+ const quickGear=!wallet&&!follow&&(correction||/^([가-힣a-zA-Z0-9]{4,30}) +([가-힣a-zA-Z0-9]{2,18}) +(장비|무기|세팅|빌드)[?!.,]*$/.exec(q))
  if(quickGear&&safe(q.replace(/[?!.,]+$/,''))&&!/^(추천|전용|종결|최고|최신|초반|초보|가성비|어떤|좋은|맞는|필요한)$/.test(quickGear[2])&&
     (!title||digest(quickGear[1])===digest(title)||!spoken&&quickGear[1].length>=6)&&
     (!gameHint||!spoken||digest(gameHint.name)===digest(quickGear[1]))){
   const [,name,subject,intent]=quickGear
-  const query=subject+' '+intent
+  const query=subject+' '+intent+(correction?' 추천':'')
   if(spoken&&name===title&&query===lastAuto&&now-lastAt<12000)return nextTurn()
   gameHint=null
   if(digest(title)!==digest(name))identify(name)
-  if(!spoken)teachSpeech(name,subject)
+  if(!spoken&&!correction)teachSpeech(name,subject)
   if(spoken){lastAuto=query;lastAt=now}
-  remember(subject);lookup(query,false,viewFrom(query))
+  remember(subject);lookup(query,false,correction?'guide':viewFrom(query))
   return nextTurn()
  }
  const hint=intro(q)
@@ -479,8 +481,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   primeSpeech(hint.name)
   if(!hint.rest&&!/해보자|하자|하는데/.test(z)){idle();return}
  }
+ const weaponAsk=!wallet&&!follow&&/^([가-힣A-Za-z]{2,18}) +무기 *추천 *(?:해 *줘|해 *주세요|좀)?[?!.]*$/.exec(hint?.rest||q)
+ const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
- if(gameHint&&(!hint||hint.rest)&&(wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -504,6 +508,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   else {routing=true;inferGenre(nextTurn)}
  }
  if(heading&&heading[1].trim().length>=2&&(!title||/^(오늘은|지금|이제)/.test(z)||/해보자|게임시작|로전환|로바꿔/.test(z)))return selectGame(heading[1].trim(),heading[2])
+ if(!title&&namedWeapon){
+  nextTurn()
+  if(spoken)speechBusy('게임명 확인 필요')
+  return toast('게임명을 인식하지 못했어요')
+ }
+ if(title&&namedWeapon&&digest(weaponAsk[1])!==digest(title))
+  return submit(weaponAsk[1]+' 무기 추천','guide',weaponAsk[1])
  const cast=title&&!follow&&recentCast(q)
  if(cast&&digest(cast.name)!==digest(title)){
   const clock={at:saidAt,seconds:cast.seconds}

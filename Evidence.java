@@ -3127,6 +3127,61 @@ final class Evidence {
   return effect;
  }
  static boolean structuredRequest(String q){return focusedArticle(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ // Only a leading explicit attribution in the character's own equipment list
+ // establishes a signature. Later entries are listed options, not a ranking.
+ static JSONObject weaponOptions(Document d,String game,String topic)throws JSONException{
+  String title=d.title().split(" [-|–] ")[0];
+  if(!title.equals(d.select("h1").text())||sequel(title,game))return null;
+  String full=title.split("[(]")[0].trim();
+  if(!full.equals(topic)&&!full.matches("[가-힣]{1,10} "+Pattern.quote(topic)))return null;
+  boolean owned=false;
+  for(Element link:d.select("a[title]")){
+   String owner=link.attr("title").split("[:/]",2)[0];
+   if(norm(owner).equals(norm(game))){owned=true;break;}
+  }
+  if(!owned||title.contains("(")&&!norm(title.substring(title.indexOf('(')+1).split("[:)]")[0]).equals(norm(game)))return null;
+  boolean inside=false;
+  String kind="",grade="";
+  JSONArray choices=new JSONArray();
+  for(Element e:d.select("h2,h3,h4,li")){
+   String tag=e.tagName();
+   if(tag.startsWith("h")){
+    String text=e.text().replaceFirst("^[0-9.]+[.] *","").replace("[편집]","").trim();
+    if(tag.equals("h4")&&inside){
+     if(!text.matches("[1-9]성|[A-Z]급"))break;
+     grade=text;continue;
+    }
+    if(inside)break;
+    inside=text.matches("(?:추천 *)?(무기|(?:[A-Z]-)?엔진)");
+    if(inside)kind=text.endsWith("무기")?"무기":"엔진";
+    continue;
+   }
+   if(!inside||e.selectFirst("ul,ol")!=null)continue;
+   Element label=e.selectFirst("strong");
+   if(label==null)continue;
+   String name=label.text(),line=e.text();
+   if(!line.startsWith(name)||!name.matches("[가-힣A-Za-z0-9 ·'-]{2,24}"))continue;
+   String body=line.substring(name.length()).trim();
+   if(choices.length()==0&&!body.matches("(?:(?:"+Pattern.quote(full)+"|"+Pattern.quote(topic)+")의 *)?전용 *"+kind+"[ .。].*"))return null;
+   Element group=e.parent().parent();
+   String tier=grade;
+   if(group!=null&&group.tagName().equals("li")&&group.selectFirst("strong")!=null){
+    String rank=group.selectFirst("strong").text();
+    if(rank.matches("[A-Z]급|[1-9]성"))tier=rank;
+   }
+   choices.put(pair(name,tier));
+   if(choices.length()==4)break;
+  }
+  if(choices.length()<2)return null;
+  Element og=d.selectFirst("meta[property=og:image]");
+  String image=og==null?"":og.absUrl("content");
+  for(Element icon:d.select("img[alt][src]")){
+   if(norm(icon.attr("alt")).equals(norm(game+full+"아이콘"))&&Visuals.usable(icon.absUrl("src"))){
+    image=icon.absUrl("src");break;
+   }
+  }
+  return new JSONObject().put("weaponOptions",choices).put("owner",full).put("image",Visuals.usable(image)?image:"");
+ }
  static String portrait(Document d,String topic){
   String key=norm(topic);
   for(Element img:d.select("img[alt][src]")){

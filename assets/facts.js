@@ -259,6 +259,18 @@ function showFacts(c){
    if(seconds)g={seconds,image:g.image,extras:g.metrics.slice(1)}
   }
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.weaponOptions?.length){
+   const [[name,tier],...others]=g.weaponOptions
+   $('tag').innerHTML=I('swords')+esc(g.owner)+'　·　전용 장비'
+   $('title').textContent=name+(tier?'　·　'+tier:'')
+   $('desc').textContent='대체 후보　·　공략에 나온 순서'
+   el.innerHTML='<section class="fieldGuide">'+picture(g.image)+'<div class="fieldList">'+
+    others.map(([item,rank])=>'<div><span>'+esc(item)+'</span><b>'+esc(rank)+'</b></div>').join('')+
+    '<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   const img=el.querySelector('img')
+   if(img)img.onerror=()=>img.remove()
+   return true
+  }
   if(g.weakness){
    $('tag').innerHTML=I('swords')+'공략에 기록된 약점'
    $('title').textContent=c.subject+'　·　'+g.weakness

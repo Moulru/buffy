@@ -18,7 +18,7 @@ function hasSubjectEvidence(card){
   /^(장비|무기|세팅|빌드)$/.test(card.q?.slice(card.subject?.length+1))&&
   card.rows[0][0].includes(card.q)
 }
-function addRecentSubject(terms,title){
+function addRecentSubject(terms,title,limit=1){
  if(!title||title===AUTO||!safe(title))return
  const now=Date.now()
  for(const card of cache){
@@ -26,8 +26,9 @@ function addRecentSubject(terms,title){
   if(names[card.g]!==title||!card.version16||card.legacy||!card.rows?.length||!hasSubjectEvidence(card)||
      !Number.isFinite(card.time)||card.time>now||now-card.time>86400000||
      typeof subject!=='string'||!/^[가-힣A-Za-z]{2,16}$/.test(subject)||!card.q?.startsWith(subject+' '))continue
-  if([...terms,subject].join(', ').length<=160)terms.add(subject)
-  break
+  if(terms.has(subject)||[...terms,subject].join(', ').length>160)continue
+  terms.add(subject)
+  if(--limit===0)break
  }
 }
 let hintTimer,transcriptTimer
@@ -35,7 +36,7 @@ function primeSpeech(name){
  if(!window.Device||!Device.speechMode||!precise()||!safe(name))return
  clearTimeout(hintTimer)
  const terms=new Set([name,...speechWords()])
- addRecentSubject(terms,name)
+ addRecentSubject(terms,name,2)
  Device.speechMode(true,[...terms].join(', ').slice(0,160))
  hintTimer=setTimeout(syncSpeech,150000)
 }
@@ -44,7 +45,7 @@ function syncSpeech(){
  if(!window.Device||!Device.speechMode)return
  if(!active)usingWhisper=precise()
  const terms=new Set(speechLabels())
- if(precise())addRecentSubject(terms,names[game])
+ if(precise())addRecentSubject(terms,names[game],2)
  // In automatic mode bias only the decoder. Never replace text with a past title.
  if(precise()&&names[game]===AUTO){
   let added=0,latest
@@ -69,7 +70,12 @@ function teachSpeech(name,subject){
 }
 function joinSpeechNames(s){
  // Only restore spacing for an exact sequence of Korean syllables.
- const labels=speechLabels().filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ const known=new Set(speechLabels())
+ if(precise())addRecentSubject(known,gameHint?.name||names[game],2)
+ const labels=[...known].filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
+ // Preserve the exact subject when the recognizer joins it to a weapon request.
+ const request=s.replaceAll(' ','').match(/^([가-힣]{2,16})(무기추천(?:해줘|해주세요|좀)?)$/)
+ if(request&&known.has(request[1]))return request[1]+' '+request[2]
  // A recognizer can join both learned names and the final intent into one word.
  // Recover boundaries only when all syllables match a unique pair.
  const gear=s.replaceAll(' ','').match(/^([가-힣]{6,48})(장비|무기|세팅|빌드)$/)

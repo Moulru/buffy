@@ -18,6 +18,8 @@ final class Utterance {
   int minContext(String terms,int heat){
    if(heat!=0)return 320;
    if(DOMAIN.equals(terms)&&pcm.length<=4*16000)return 640;
+   // A game and character hint can accompany a short complete request.
+   if(terms.contains(", ")&&pcm.length>=120*320)return 512;
    return pcm.length>=3*16000?512:320;
   }
   long age(long now){return Math.max(0,now-ended);}

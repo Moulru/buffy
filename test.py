@@ -56,6 +56,12 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['연습상자','설명']],
    facts:{guide:{note:'제작대 공방',catalog:[['나무','3개'],['끈','1개']],yieldCount:1}}})""")
   assert E("$('tag').textContent.includes('제작 재료 2종')&&document.querySelectorAll('.ingredientAmount').length===2")
+  E("transcribed('별빛기사 무기 추천해 줘')")
+  assert E("args[2]==='별빛기사 무기 추천'&&args[3]==='별빛기사'&&window.ai===previousAI")
+  E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],rows:[['별빛기사','설명']],
+    facts:{guide:{owner:'별빛기사',weaponOptions:[['은빛검','5성'],['새벽검','4성']]}}})""")
+  assert E("context==='연습장, 별빛기사, 연습상자'&&!localStorage.speechWords&&$('title').textContent.includes('은빛검')&&$('results').textContent.includes('새벽검')")
+  assert E("joinSpeechNames('별 빛 기사무기 추천해 줘')==='별빛기사 무기추천해줘'&&joinSpeechNames('빛기사무기추천')==='빛기사무기추천'")
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
