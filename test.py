@@ -17,6 +17,11 @@ if __name__=='__main__':
   E=t.evaluate
   E("""Device.speechReady=()=>true
    Device.speechMode=(on,words)=>window.context=words
+   const initialHeading=$('title').textContent
+   transcribed('오늘 새벽별이 뜨켰어.')
+   if(gameHint||context||!$('title').textContent.includes('게임명 확인 필요'))throw Error('unverified speech title')
+   clearTranscript()
+   if($('title').textContent!==initialHeading)throw Error('stale speech notice')
    transcribed('불을 켜켰어.')
    if(gameHint||context)throw Error("unexpected name hint")
    transcribed('창을 닫고 방을 들엔 켰어?')
@@ -238,6 +243,16 @@ if __name__=='__main__':
   assert E("$('title').textContent.includes('100%')&&!JSON.stringify(cache).includes('missed')")
   E("lookup(current.q)")
   assert E("!document.querySelector('.drawSplit')&&$('title').textContent.includes('UR 10%')")
+  E("window.savedLookup=args;window.savedIntent=ai;transcribed('기본 소환 45번 돌려도 알 수 없는 등급이 안 뜰 확률 얼마야?')")
+  assert E("savedLookup===args&&ai===savedIntent&&$('state').textContent.includes('횟수·등급 확인 필요')")
+  assert E("drawCount('스물 세')===23&&drawCount('아흔아홉')===99&&drawCount('스무')===20&&Number.isNaN(drawCount('서른십'))")
+  assert E("!noDropQuestion('기본 소환 0회 동안 UR 하나도 안 뜰 확률')&&!noDropQuestion('기본 소환 30회 동안 UR 하나라도 뜰 확률')")
+  assert E("noDropQuestion('기본 소환 서른 두 번 돌려도 칠성이 하나도 안 뜰 확률은 얼마야?').draws===32")
+  assert E("nextDraws(100,{after:0,step:0},{missed:0,draws:1}).miss===0")
+  E("window.lastModel=ai;transcribed('기본 소환 두 번 돌려도 유 알이 한 번도 안 나올 확률은 얼마야?')")
+  assert E("ai===lastModel&&$('title').textContent.includes('UR 미획득　81.00%')&&!JSON.stringify(cache).includes('noDrop')")
+  E("resolve('기본 소환 5회 동안 UR 하나도 안 뜰 확률',false)")
+  assert E("$('title').textContent.includes('미획득　0%')&&document.querySelector('.drawSplit').textContent.includes('1회 이상 100%')")
   assert E("drawThreshold('기본 소환 몇 뽑 해야 육성 하나라도 뜰 확률이 구십 퍼 넘어?').rank==='6성'")
   assert E("!drawThreshold('기본 소환 몇 뽑 해야 UR 하나라도 뜰 확률이 70억 퍼 넘어?')")
   assert E("firstDrawCrossing(50,{after:0,step:0},{percent:75,strict:true}).draws===3")

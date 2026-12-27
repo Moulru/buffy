@@ -124,7 +124,26 @@ function transcribed(text,ageMs=0){
  if(!s||/^[(\[].*[)\]]$/.test(s))return
  heard(s,true,Date.now()-Math.max(0,ageMs))
 }
-function speechBusy(label){if(active)$('state').querySelector('b').textContent=label}
+let speechNotice=null
+function resetSpeechNotice(){
+ if(!speechNotice)return
+ const {gameId,request,title,desc}=speechNotice
+ speechNotice=null
+ if(!current&&game===gameId&&seq===request){
+  $('title').textContent=title
+  $('desc').textContent=desc
+ }
+}
+function speechBusy(label){
+ if(!active)return
+ $('state').querySelector('b').textContent=label
+ // Explain skipped lookups on the idle screen, never cover the last result.
+ if(!current&&label.endsWith('확인 필요')&&!$('editSpeech').hidden){
+  if(!speechNotice)speechNotice={gameId:game,request:seq,title:$('title').textContent,desc:$('desc').textContent}
+  $('title').textContent=label
+  $('desc').textContent='인식이 불확실해 검색을 보류했어요. 아래에 들은 문장을 표시했어요.'
+ }
+}
 function speechSettings(offer=false){
  const present=!!(window.Device&&Device.speechReady&&Device.speechReady())
  const installing=speechPct!==null
@@ -164,12 +183,14 @@ function speechProgress(n){
 }
 
 function clearTranscript(){
+ resetSpeechNotice()
  clearTimeout(transcriptTimer)
  $('editSpeech').textContent='수정'
  $('editSpeech').hidden=true
  $('query').placeholder='게임에 대해 물어보세요'
 }
 function showTranscript(s,done){
+ resetSpeechNotice()
  clearTimeout(transcriptTimer)
  $('editSpeech').textContent='수정'
  $('query').placeholder=s

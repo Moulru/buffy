@@ -15,11 +15,11 @@ function firstDrawCrossing(base,rule,target){
  return null
 }
 function nextDraws(base,rule,{missed,draws}){
- if(!rule||![missed,draws].every(n=>Number.isInteger(n)&&n>=1&&n<=999))return null
+ if(!rule||!Number.isInteger(missed)||missed<0||missed>999||!Number.isInteger(draws)||draws<1||draws>999)return null
  const {after,step}=rule
  if(!(base>=0&&base<=100&&step>=0&&step<=100&&Number.isInteger(after)&&after>=0))return null
  const rate=i=>Math.min(100,base+Math.max(0,i-after)*step)
- if(rate(missed)>=100)return null
+ if(missed&&rate(missed)>=100)return null
  let miss=1
  for(let i=1;i<=draws;i++)miss*=1-rate(missed+i)/100
  return {draws,miss:100*miss,certain:rate(missed+draws)===100,next:rate(missed+1),increasing:step>0}
@@ -571,8 +571,11 @@ function showFacts(c){
    if(g.resetUnknown)$('desc').textContent='획득 후 초기화 조건 미확인 · 1회 기본 확률만 표시'
    const ctx=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const streak=ctx?.streak,target=ctx?.threshold
-   const forecast=target?(target.rank===rank&&firstDrawCrossing(parseFloat(rate),g.drawRule,target)):
+   const none=ctx?.noDrop
+   const forecast=none?(none.rank===rank&&nextDraws(parseFloat(rate),g.drawRule,{missed:0,draws:none.draws})):
+    target?(target.rank===rank&&firstDrawCrossing(parseFloat(rate),g.drawRule,target)):
     streak?nextDraws(parseFloat(rate),g.drawRule,streak):g.forecast
+   if(none&&!forecast)$('desc').textContent='미획득 확률 계산 불가 · 1회 기본 확률만 표시'
    if(target&&!forecast)$('desc').textContent='999회 이내 목표 도달 여부 미확인 · 기본 확률만 표시'
    if(streak&&!forecast)$('desc').textContent='연속 미획득 횟수 또는 확률 규칙 확인 필요 · 기본 확률만 표시'
    let summary=''
@@ -580,9 +583,11 @@ function showFacts(c){
     const goal=forecast.minimum||1,hit=goal+'회 이상',below=goal===1?'미획득':(goal-1)+'회 이하'
     const pct=n=>forecast.certain||parseFloat(rate)===0?(n?'100%':'0%'):n>=99.995?'>99.99%':n<0.005?'<0.01%':n.toFixed(2)+'%'
     $('tag').innerHTML=I('layers')+esc(c.subject)+'　·　누적 확률 추정'
-    $('title').textContent=(streak?'다음 ':'')+forecast.draws+'회 중 '+rank+' '+hit+'　'+pct(100-forecast.miss)
+    const primary=none?below:hit,other=none?hit:below
+    const value=none?forecast.miss:100-forecast.miss
+    $('title').textContent=(streak?'다음 ':'')+forecast.draws+'회 중 '+rank+' '+primary+'　'+pct(value)
     $('desc').textContent=(streak?'같은 모집 '+streak.missed+'회 미획득　·　다음 1회 '+Number(forecast.next.toFixed(6))+'%':'누적 0회부터')+'　·　'+(forecast.increasing?'확률 상승 반영':'매회 기본 확률 가정')+(goal>1?'　·　중복 포함 등급 전체':'　·　등급 전체 기준')
-    summary='<div class="drawSplit"><b>'+hit+' '+esc(pct(100-forecast.miss))+'</b><span>'+below+' '+esc(pct(forecast.miss))+'</span><i style="--hit:'+(100-forecast.miss)+'%"></i></div>'
+    summary='<div class="drawSplit"><b>'+primary+' '+esc(pct(value))+'</b><span>'+other+' '+esc(pct(none?100-forecast.miss:forecast.miss))+'</span><i style="--hit:'+value+'%"></i></div>'
    }
    if(target&&forecast){
     const threshold=target.percent+'% '+(target.strict?'초과':'이상')

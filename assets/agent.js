@@ -304,6 +304,33 @@ function spokenRank(value){
  }
  return !s&&rank.length>=2?rank:''
 }
+// Native Korean counters are common in speech even when the rank is spelled out.
+function drawCount(value){
+ const s=value.replaceAll(' ','')
+ const tens=['열','스물','서른','마흔','쉰','예순','일흔','여든','아흔']
+ const units=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉']
+ if(s==='스무')return 20
+ for(const [i,t] of tens.entries())if(s.startsWith(t)){
+  const unit=units.indexOf(s.slice(t.length))
+  return unit<0?NaN:10*(i+1)+unit
+ }
+ return spokenCount(s)
+}
+function noDropQuestion(q){
+ const m=/^([가-힣a-zA-Z0-9 ]{2,32}?) *(?:번|회|뽑|연차) *(?:돌려도|뽑아도|해도|동안|돌렸을 *때) +([가-힣a-zA-Z1-9 ]{1,17}?)(?:이|가|을|를)? *(?:한 *(?:번|명|개)도|하나도|전혀) *(?:안 *(?:나올|뜰)|못 *(?:뽑을|얻을)) *확률(?:은|이|도)? *(?:얼마야|얼마지|얼마|몇 *퍼(?:센트)?야|알려 *줘)?[?!., ]*$/.exec(q.trim())
+ if(!m)return null
+ const rank=spokenRank(m[2]),parts=m[1].trim().split(/ +/)
+ if(!rank)return null
+ // Try a split spoken count before the last word alone.
+ for(const width of [2,1]){
+  if(parts.length<=width)continue
+  const count=parts.slice(-width).join(' ')
+  if(width===2&&/\d/.test(count))continue
+  const draws=drawCount(count),pool=parts.slice(0,-width).join(' ')
+  if(draws>=1&&draws<=999&&pool.length>=2&&pool.length<=22&&safe(pool))return {pool,rank,draws}
+ }
+ return null
+}
 function drawThreshold(q){
  const m=/^([가-힣A-Za-z0-9 ]{2,22}?) +몇 *(?:(?:뽑|회|연차) *(?:해야|하면|뽑으면)|뽑아야) +([가-힣a-zA-Z1-9 ]{1,17}?) *(?:하나라도|한 *명이라도|한 *번이라도|최소 *한 *번) *(?:나올|뜰|뽑을|얻을) *확률(?:이|은)? *([1-9]\d?|[일이삼사오육칠팔구십 ]{1,8}) *(?:%|퍼센트|퍼|프로)(?:를|가)? *(넘어|넘을까|이상|돼|될까)(?:이야|돼|될까|요)?[?.! ]*$/.exec(q)
  if(!m||!safe(m[1]))return null
@@ -340,6 +367,11 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ // An incomplete negative question must not become a positive drop-rate search.
+ if(spoken&&/(?:번|회|뽑|연차) *돌려도.*(?:안 *(?:나올|뜰)|못 *(?:얻을|뽑을)) *확률/.test(q)&&!noDropQuestion(q)&&!intro(q)){
+  if(!held){speechBusy('횟수·등급 확인 필요');toast('뽑기 횟수와 등급을 구분하지 못했어요')}
+  return
+ }
  // A broken quantity must not fall through to free-form web search.
  if(spoken&&/(?:인데|있는데|있어)[, .]*(?:언제 *(?:꽉|가득) *차|(?:다|꽉|가득) *차려면)/.test(q)&&
     /(?:\d|십|백|천)/.test(q)&&!fullRecharge(q)){
@@ -503,7 +535,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const hint=intro(q)
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
- if(spoken&&hint&&!hint.rest&&/[을를] +[가-힣](?:에(?:는|서)?|엔)? *켰어[.?!]*$/.test(q)&&
+ if(spoken&&hint&&!hint.rest&&/(?:[을를] +[가-힣](?:에(?:는|서)?|엔)? *|[이가] +[가-힣])켰어[.?!]*$/.test(q)&&
     ![...names,...speechLabels()].some(n=>digest(n)===digest(hint.name))){
   gameHint=null
   syncSpeech()
@@ -601,6 +633,20 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const recipe=single||q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
  if(title&&recipe&&!follow&&safe(recipe[1])&&digest(title)!==digest(recipe[1])&&!/^(강화|돌파|승급|육성|진화|제작|조합)$/.test(recipe[1]))
   return submit(recipe[1]+' 제작법 재료','guide',recipe[1])
+ if(spoken&&!title&&!follow&&/(?:\d|십|백) *(?:회|번|뽑|연차).*확률/.test(q)){
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
+ }
+ const none=noDropQuestion(q)
+ if(none&&!follow){
+  if(!title||digest(none.pool)===digest(title)){
+   nextTurn()
+   if(spoken)speechBusy('게임명 확인 필요')
+   return toast('게임명과 모집 종류를 확인하지 못했어요')
+  }
+  const {pool,rank,draws}=none
+  return submit(pool+' '+rank+' 등급 확률','guide',pool,null,null,{noDrop:{draws,rank}})
+ }
  const threshold=drawThreshold(q)
  if(title&&!follow&&threshold&&digest(threshold.pool)!==digest(title)){
   const {pool,rank,percent,strict}=threshold
