@@ -428,6 +428,10 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("transcribed('오늘 연습장 켰어');transcribed('정찰병 경기관총 탄창 몇 발이야?')")
+  assert E("args.slice(1,4)")==['연습장','정찰병 경기관총 탄창 용량','정찰병 경기관총']
+  t,errors=open_app(p)
+  E=t.evaluate
   E("transcribed('오늘 연습장 하는 증이야.');transcribed('연습총 대탄 끼면 한 번에 몇 발 들어가?');inferred(ai[0],'연습총')")
   assert E("args.slice(1,4)")==['연습장','연습총 대용량 탄창 장탄수','연습총']
   assert not errors,errors
@@ -705,6 +709,7 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['연습 망치','제작']],facts:{guide:{catalog:[['가루','3개']],note:'제작 1회 기준'}}})""")
   assert E("$('title').textContent.includes('1회 기준 가루 3개')&&document.querySelectorAll('.unitTiles i').length===3")
+  assert E("materialQuestion('은 단검 만들려면 빛나는 광석 몇 개 필요해?').ingredient==='빛나는 광석'&&!materialQuestion('은 단검 3개 만들려면 철 몇 개 필요해?')?.subject.includes('3개')")
   assert E("materialQuestion('은 단검 하나 만들려면 빛나는  광석 몇 개 필요해?').ingredient==='빛나는 광석'")
   assert E("!materialQuestion('은 단검 하나 만들려면 가죽이랑 철 몇 개 필요해?')")
   assert E("materialQuestion('은 단검 하나 만들려면 나무 몇 개 필요해?').subject==='은 단검'&&!materialQuestion('은 하나 만들려면 나무 몇 개 필요해?')")

@@ -868,7 +868,7 @@ function showFacts(c){
    const matches=ingredient?amounts.filter(([name])=>name.split(' 또는 ').includes(ingredient)):[]
    const focus=matches.length===1?matches[0]:null
    $('title').textContent=c.subject+(runs?'　'+wanted+'개 목표'+(focus?'　·　'+ingredient+' '+focus[1]:''):'')
-   if(ingredient&&!runs&&wanted){
+   if(ingredient&&!runs&&!refill){
     $('title').textContent=c.subject+'　·　1회 기준 '+(focus?ingredient+' '+focus[1]:'재료 미확인')
    }
    const total=runs*g.yieldCount

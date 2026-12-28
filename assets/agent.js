@@ -149,9 +149,14 @@ function spokenPhase(q){
  return {name,mode:prefix?prefix[1]:suffix[2],stage:Number(tail[2])||' 일이삼사오육칠팔구'.indexOf(tail[2])}
 }
 function materialQuestion(text){
- const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(?:(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *)?(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
  if(!m||m[1].length<2||!safe(m[1])||!safe(m[3]))return null
  if(/(?:하고|이랑|랑|와|과|또는|및) +/.test(m[3])||/ +(?:각각|총|전부)$/.test(m[3]))return null
+ if(!m[2]){
+  // No output count specified. Keep the source's per-craft amounts.
+  if(/(?:^| )(?:[0-9]+|[가-힣]+개|한|두|세|네|몇|여러|하나|둘|셋|넷)$/.test(m[1])||/\d+ *(?:개|장|자루|세트)$/.test(m[1]))return null
+  return {subject:m[1],ingredient:m[3].replace(/ +/g,' ')}
+ }
  const goal=m[2]==='하나'?1:spokenCount(m[2].slice(0,-1).trim())
  return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3].replace(/ +/g,' ')}:null
 }
@@ -808,6 +813,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명 확인 필요')
  }
+ // A bare, explicit capacity question already contains the search subject.
+ const capacity=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +(?:탄창|장탄수)(?:에|은|는|이|가)? *몇 *발(?:이야|인가요|이지|이냐)?[.?!]*$/)
+ if(title&&!follow&&capacity&&safe(capacity[1])&&!/(?:은|는|이|가|대탄|확장|대용량|한|기본|보라|파랑|예비탄)$/.test(capacity[1]))
+  return submit(capacity[1]+' 탄창 용량','guide',capacity[1])
  const material=materialQuestion(q)
  if(material&&!follow){
   if(!title){
