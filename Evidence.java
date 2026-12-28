@@ -616,6 +616,24 @@ final class Evidence {
      (title+" "+desc).matches("(?i).*(arena|아레나|전략적 팀|칼바람|모바일|구버전|패치 전|테스트 서버).*")||
      sequel(title,game)||norm(game).length()<2)return;
   if(q.endsWith(" 상점 가격 구매")){
+   String body=d.body().text(),name=Pattern.quote(topic);
+   Matcher ability=Pattern.compile(name+" 제공 능력치: [+]([1-9][0-9]{0,3}) 주문력").matcher(body);
+   Matcher total=Pattern.compile(name+" 가격은 ([0-9,]+) 골드").matcher(body);
+   Matcher detail=Pattern.compile("총 가격 ([0-9,]+) 조합 비용 [0-9,]+ 판매 가격 [0-9,]+ 주문력 능력치와 효과 주문력 ([1-9][0-9]{0,3}) ").matcher(body);
+   boolean source=norm(body).contains(norm(game+"에서 "+topic+" 아이템"))&&ability.find()&&total.find();
+   boolean secondary=d.select("h1").text().equals(topic)&&detail.find();
+   if(source||secondary){
+    String cost=numberCell(source?total.group(1):detail.group(1)),power=source?ability.group(1):detail.group(2);
+    if(cost.isEmpty()||source&&secondary||(source?(ability.find()||total.find()):detail.find()))return;
+    String icon="";
+    for(Element img:d.select("img[alt][src]"))if(img.attr("alt").equals(topic)&&Visuals.usable(img.absUrl("src"))){
+     icon=img.absUrl("src");break;
+    }
+    Matcher patch=Pattern.compile(source?"([0-9]+[.][0-9]+) 패치 "+Pattern.quote(game):"패치 ([0-9]+[.][0-9]+) "+name).matcher(body);
+    listing=new JSONObject().put("source",source).put("price",cost).put("stat",power).put("power",true)
+      .put("attack",false).put("bonus",new JSONArray()).put("image",icon).put("patch",patch.find()?patch.group(1):"");
+    return;
+   }
    shopInfo(d,game,topic,topic+" 상점 가격 공격력");
    if(listing==null)shopInfo(d,game,topic,topic+" 상점 가격 재사용");
    return;
@@ -3081,6 +3099,17 @@ final class Evidence {
      if(rate.matches("-[1-9][0-9]?%")&&kind.matches("[가-힣]{1,8}")&&weak.length()<22)
       weak+=(weak.isEmpty()?"":" · ")+kind+" "+rate;
     }
+   }
+  }
+  if(health&&requested.equals("1회차")&&phase.matches("[12]페이즈")){
+   Matcher split=Pattern.compile("(?<![0-9])(?:초회차|1회차) 기준 1페이즈 체력은 ([0-9,]{1,11})이지만 2페이즈 ([0-9,]{1,11})의 체력이 더해져 도합 ([0-9,]{1,11})의 체력").matcher(d.body().text());
+   if(split.find()){
+    String a=numberCell(split.group(1)),b=numberCell(split.group(2)),sum=numberCell(split.group(3));
+    if(split.find()||a.isEmpty()||b.isEmpty()||sum.isEmpty()||
+       Integer.parseInt(a.replace(",",""))+Integer.parseInt(b.replace(",",""))!=Integer.parseInt(sum.replace(",","")))return;
+    String value=phase.startsWith("1")?a:b;
+    if(!hp.isEmpty()&&!hp.equals(value))return;
+    hp=value;
    }
   }
   String answer=health?hp:reward;

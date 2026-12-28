@@ -138,6 +138,11 @@ function resetAgent(){
 }
 // In speech the difficulty can follow the name and a phase can be a
 // spoken numeral. Accept the page homophone only inside an HP question.
+function priceOnly(q){
+ const ask=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +(?:사려면|구매하려면) +골드 *(?:얼마|얼마나) *필요해(?:요)?[?!.]*$/.exec(q)
+ if(!ask||!safe(ask[1])||/(?:랑|하고|와|과|개|합쳐서|만|씩)(?: |$)/.test(ask[1]))return null
+ return ask[1]
+}
 function spokenPhase(q){
  const tail=/^([가-힣A-Za-z0-9 '-]{2,36}?) +([1-9일이삼사오육칠팔구]) *페(?:이즈|이지)? *(?:체력|피통|HP)(?:이|은)? *(?:얼마|몇 *조|몇 *억)(?:야|지|예요|인가요|나 *돼)?[?!.]*$/i.exec(q)
  if(!tail)return null
@@ -716,7 +721,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    return
   }
  }
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||priceOnly(hint?.rest||q)||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -946,6 +951,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const stageAsk=spoken&&!follow&&spokenPhase(q)
  if(stageAsk&&title&&digest(stageAsk.name)!==digest(title))
   return submit(stageAsk.name+' '+stageAsk.mode+' '+stageAsk.stage+'페이즈 체력','boss',stageAsk.name)
+ // A bare phase is usable only if the source explicitly confirms the phase and cycle.
+ const bare=spoken&&!follow&&title&&/^([가-힣]{3,14}) +([일이삼사오육칠팔구]) *페이즈 +(?:체력|피통)(?:이|은)? +(?:얼마야|얼마지|몇이야)[?.!]*$/.exec(q)
+ if(bare&&!/(?:이지|노멀|노말|하드|헬|익스트림|회차)/.test(bare[1])&&digest(title)!==digest(bare[1]))
+  return submit(bare[1]+' '+' 일이삼사오육칠팔구'.indexOf(bare[2])+'페이즈 1회차 보스 체력','guide',bare[1])
  // A lost difficulty or a fused boss name must not silently become a first-run HP query.
  if(spoken&&!follow&&/ +[일이삼사오육칠팔구] *페(?:이즈|이지) *(?:체력|피통|HP)/i.test(q)){
   nextTurn()
@@ -1052,6 +1061,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(target+' 전체 '+growth[2]+' 재료','guide',target,null,null,inventory)
   })
  }
+ const price=priceOnly(q)
+ if(title&&price&&!follow)return submit(price+' 상점 가격 구매','guide',price)
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)
  if(title&&shop&&!follow&&safe(shop[1])){
   const phrase=shop[1].trim()

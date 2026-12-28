@@ -811,9 +811,11 @@ class Research {
   if(source==null||check==null||source.label.equals(check.label))return false;
   JSONObject a=source.facts.listing,b=check.facts.listing;
   if(a==null||b==null||!a.getBoolean("source")||b.getBoolean("source")||
-     a.getBoolean("attack")!=b.getBoolean("attack")||!a.getString("price").equals(b.getString("price"))||
+     a.optBoolean("power")!=b.optBoolean("power")||a.getBoolean("attack")!=b.getBoolean("attack")||!a.getString("price").equals(b.getString("price"))||
      !a.getString("stat").equals(b.getString("stat")))return false;
   if(a.getString("image").isEmpty())a.put("image",b.getString("image"));
+  if(a.optBoolean("power")&&!b.optString("patch").isEmpty()&&!a.optString("patch").equals(b.optString("patch")))
+   a.put("patch",a.optString("patch").isEmpty()?b.optString("patch"):a.optString("patch")+" / "+b.optString("patch"));
   source.facts.guide=a.put("verifiedBy",check.label).put("secondURL",check.url);
   source.add(topic,q,source.url);
   source.add(topic,"가격 및 능력치 대조",check.url);

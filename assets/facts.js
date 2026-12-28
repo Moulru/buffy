@@ -444,7 +444,7 @@ function showFacts(c){
   }
   if(g.verifiedBy&&g.price&&g.stat){
    $('tag').innerHTML=I('layers')+'상점 아이템'
-   const stat=g.attack?'공격력 +'+g.stat:'쿨타임 '+g.stat+'초'
+   const stat=g.power?'주문력 +'+g.stat:g.attack?'공격력 +'+g.stat:'쿨타임 '+g.stat+'초'
    $('title').textContent=c.subject+'　·　'+g.price+' 골드　·　'+stat
    $('desc').textContent=(g.patch?'자료 기준 패치 '+g.patch+'　·　':'')+'최신 패치 미확인'
    const gold=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext.gold:null
