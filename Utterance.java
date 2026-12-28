@@ -130,6 +130,12 @@ final class Utterance {
  private static String speechKey(String text){
   return text.replaceAll("[^가-힣A-Za-z0-9]","").toLowerCase(java.util.Locale.ROOT);
  }
+ // Korean ㅎ deletion and liaison make the adjective sound like a resource.
+ // Require a named subject and an explicit cost question. Never rewrite the name.
+ static String costSpeech(String text){
+  if(!text.contains("많아"))return text;
+  return text.replaceFirst("^([가-힣A-Za-z0-9'-]{2,20}(?: +[가-힣A-Za-z0-9'-]{1,16}){0,2}) +많아 +(?=(?:몇 *(?:개 *)?(?:들어|드니|필요해)|얼마 *들어)[?!.]*$)","$1 마나 ");
+ }
  static String recognize(String terms,Decoder decoder,java.util.function.BooleanSupplier mayRetry){
   String text=singleSentence(decoder.read(terms));
   if(!terms.isEmpty()){
@@ -140,10 +146,10 @@ final class Utterance {
    // A literal list of hints is not evidence of a request. Preserve single names.
    if(terms.contains(",")&&compact.equals(speechKey(terms)))return "";
   }
-  if(!broken(text))return text;
+  if(!broken(text))return costSpeech(text);
   if(!terms.isEmpty()&&mayRetry.getAsBoolean()){
    text=singleSentence(decoder.read(""));
-   if(!broken(text))return text;
+   if(!broken(text))return costSpeech(text);
   }
   return "";
  }

@@ -634,7 +634,10 @@ function splitRequest(q){
  if(!/^[가-힣a-zA-Z ]{2,16}$/.test(suffix))return null
  return {name,subject,query:subject+' '+suffix}
 }
+let unclearIntroUntil=0
 function turn(q,spoken,wallet=null,saidAt=Date.now()){
+ const unclearIntro=spoken&&Date.now()<unclearIntroUntil
+ unclearIntroUntil=0
  const z=q.replace(/\s/g,''),now=Date.now()
  const title=names[game]===AUTO?'':names[game]
  const history=history4.filter(h=>now-h.time<180000).map(h=>h.term)
@@ -663,6 +666,16 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return
  }
  const hint=intro(q)
+ // Two short modifiers with repeated vowel sounds can come from a garbled lead-in.
+ // Keep the original visible and avoid forwarding a guessed title to search.
+ const modifiers=spoken&&!title&&hint&&!hint.rest&&/^([가-힣]{1,2}는) ([가-힣]{2}) .{3,}$/.exec(hint.name)
+ if(modifiers&&[...modifiers[2]].every(ch=>Math.floor((ch.charCodeAt(0)-44032)/28)%21===18)&&
+    (modifiers[2].charCodeAt(1)-44032)%28===4&&!speechLabels().some(n=>digest(n)===digest(hint.name))){
+  unclearIntroUntil=Date.now()+30000
+  gameHint=null
+  syncSpeech()
+  return speechBusy('게임명 확인 필요')
+ }
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
  if(spoken&&hint&&!hint.rest&&(/^(?:오늘|지금|요즘|어제|이번)(?:으로|로) +/.test(hint.name)||
@@ -946,14 +959,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   })
  }
  const alternatives=spokenDuel(q)
- if(title&&alternatives&&!follow&&safe(alternatives[1])&&!/[을를]$/.test(alternatives[1])){
-  const target=alternatives[1].trim()
-  return submit(target+' 약점 속성','boss',target,null,null,{elements:alternatives.slice(2)})
- }
  const duel=alternatives||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) +([가-힣]{1,8}?)(?: *속성| *타입)? *(?:이랑|랑|하고|과|와) +([가-힣]{1,8}?)(?: *속성| *타입)? *중(?:에서|에)? *(?:뭐|어느|어떤).{0,14}(?:세|강|좋|잘 *들어|유리)/)
  const matchup=duel||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:잡을 *때|상대로|상대할 *때|잡으려면|한테) *(?:무슨|어떤|뭔) *(?:속성|타입|원소)(?:이|가|으로|로)? *(?:(?:제일|가장|더) *)?(?:잘 *들어|잘 *먹|좋|효과|유리|세|강|써|때리)/)
  if(title&&matchup&&!follow&&safe(matchup[1])){
   const phrase=matchup[1].trim()
+  if(duel&&!/[을를]$/.test(phrase))
+   return submit(phrase+' 약점 속성','boss',phrase,null,null,{elements:[duel[2],duel[3]]})
   return think(promptFor('Extract the exact enemy name. Remove only Korean object particles.',phrase),20,raw=>{
    const name=raw.trim()
    const target=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
@@ -1198,9 +1209,15 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  const upgrade=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,30}?) +(?:강화|업그레이드)(?:하면|했을 때| 후|시| 시)? *(피해|데미지|대미지|방어도)/)
  const pairedCost=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +몇 *코(?:스트)?(?:에|고|로|짜리)? *(?:몇 *)?(?:뎀|피해|데미지|대미지)/)
- const singleCost=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}) +(에너지|마나|기력)(?:가|이|는|은)? *(?:얼마|몇|소모|필요|비용)/)
+ const singleCost=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,20}(?: +[가-힣A-Za-z0-9'-]{1,16}){0,2}) +(에너지|마나|기력)(?:가|이|는|은)? *(?:얼마|몇|소모|필요|비용)/)
  const cardQuery=upgrade||pairedCost||singleCost
+ if(!title&&unclearIntro&&singleCost){
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
+ }
  if(title&&spoken&&!follow&&cardQuery&&safe(cardQuery[1])){
+  if(cardQuery===singleCost&&!/^(?:혹시|그) |[을를]$/.test(singleCost[1]))
+   return submit(singleCost[1]+' '+singleCost[2]+' 소모량','guide',singleCost[1])
   return think(planPrompt(title,last,q),16,raw=>{
    const phrase=cardQuery[1].trim(),name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['혹시 '+name,'그 '+name,name+'을',name+'를'].includes(phrase)?name:phrase

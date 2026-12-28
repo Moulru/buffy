@@ -20,6 +20,10 @@ public class VoiceFrames {
   pending.offer(question,16000);
   if(pending.poll().pcm!=question)throw new AssertionError();
   String domain=intro.prompt("");
+  if(!Utterance.recognize(domain,t->"은빛 화살 많아 몇 개 들어?",()->false)
+      .equals("은빛 화살 마나 몇 개 들어?"))throw new AssertionError("spoken cost");
+  for(String plain:new String[]{"자원이 많아", "물약이 많아 몇 개 남아?", "상자 많아 몇 개 들어 있는지 확인해", "많아 몇 개 들어?"})
+   if(!Utterance.costSpeech(plain).equals(plain))throw new AssertionError(plain);
   for(String terms:new String[]{domain,new Utterance.Clip(new short[49000],0).prompt("연습장"),"연습장, 임시이름"})
    if(!Utterance.recognize(terms,t->t.replace(",","，"),()->false).isEmpty())throw new AssertionError();
   if(!Utterance.recognize("연습장",t->t,()->false).equals("연습장"))throw new AssertionError();

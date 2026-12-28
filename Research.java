@@ -717,7 +717,13 @@ class Research {
   if(Evidence.ammo(q)){terms=topic;alt=topic+" 탄약";}
   if(Evidence.harvest(q)){terms=topic;alt=topic+" 수확 시기";}
   if(Evidence.upgrade(q)){terms=topic;alt=topic+" 강화";}
-  if(Evidence.skillCost(q)){terms=topic;alt=q.endsWith(" 비용 피해")||Evidence.actor(topic).isEmpty()?topic+" 카드":Evidence.actor(topic)+" 스킬";}
+  if(Evidence.skillCost(q)){
+   // Multiword card names can also look like an actor and skill. Keep the
+   // complete subject and the requested resource on the first lookup.
+   boolean split=!q.endsWith(" 비용 피해")&&!Evidence.actor(topic).isEmpty();
+   terms=split&&q.startsWith(topic+" ")?q.substring(0,q.lastIndexOf(' ')):topic;
+   alt=split?Evidence.actor(topic)+" 스킬":topic+" 카드";
+  }
   if(Evidence.habitat(q)){terms=topic;alt=topic+" 시간 장소";}
   if(q.endsWith("F 반격 가드 프레임")&&!Evidence.normalAttack(Evidence.ability(topic)).equals(norm(Evidence.ability(topic)))){
    alt=Evidence.owner(topic)+" 프레임 데이터";

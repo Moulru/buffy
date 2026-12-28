@@ -36,7 +36,10 @@ if __name__=='__main__':
   assert E("spokenEdition('연습왕국 투 확장판')==='연습왕국 2 확장판'")
   E("transcribed('문을 연습왕국 켰어');transcribed('수정돌 세트 3개 넣는 순서 알려줘')")
   assert E("!gameHint&&!window.args&&!window.ai")
-  for phrase,expected in [('달빛 기사 어떻게 해금해?', '달빛 기사 해금 조건'),
+  E("transcribed('하는 으른 연습왕국 하고 있어');transcribed('은빛 화살 마나 몇 개 들어?')")
+  assert E("!gameHint&&!window.ai&&!window.args&&$('title').textContent==='게임명 확인 필요'")
+  for phrase,expected in [('은빛 화살 마나 몇 개 들어?', '은빛 화살 마나 소모량'),
+                          ('달빛 기사 어떻게 해금해?', '달빛 기사 해금 조건'),
                           ('은빛검 진화하려면 패시브 뭐 집어야 돼?', '은빛검 진화 조합'),
                           ('고대갑옷 룬 세 개 넣는 순서 알려줘','고대갑옷 룬 순서'),
                           ('푸른새 진화하려면 사탕 몇 개 필요해','푸른새 진화에 필요한 사탕'),
@@ -606,7 +609,8 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!queryContext&&!$('title').textContent.includes('부족')")
   assert not errors,errors
-  E("heard('시험룡 상대로 물이랑 빛 중에 뭐가 더 세?',true);inferred(ai[0],'시험룡')")
+  E("window.beforeDuel=window.ai;heard('시험룡 상대로 물이랑 빛 중에 뭐가 더 세?',true)")
+  assert E("window.ai===beforeDuel")
   assert E("args[2]==='시험룡 약점 속성'&&queryContext.elements.join()==='물,빛'")
   assert E("compareElements([['빛','×2.4'],['물','×1.5']],queryContext.elements).detail.includes('60%')")
   assert E("compareElements([['빛','★★'],['물','★']],queryContext.elements).text==='빛 ★★ > 물 ★'")
