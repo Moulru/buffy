@@ -274,7 +274,9 @@ function speechBusy(label){
  if(!current&&label.endsWith('확인 필요')&&!$('editSpeech').hidden){
   if(!speechNotice)speechNotice={gameId:game,request:seq,title:$('title').textContent,desc:$('desc').textContent}
   $('title').textContent=label
-  $('desc').textContent='인식이 불확실해 검색을 보류했어요. 아래에 들은 문장을 표시했어요.'
+  $('desc').textContent=gameHint&&label==='질문 확인 필요'
+   ?'앞서 들은 게임은 '+gameHint.name+'입니다. 질문을 정확히 듣지 못해 검색을 보류했어요.'
+   :'인식이 불확실해 검색을 보류했어요. 아래에 들은 문장을 표시했어요.'
  }
 }
 function speechSettings(offer=false){

@@ -35,6 +35,13 @@ if __name__=='__main__':
   assert E("!gameHint&&!window.args&&!window.ai")
   E("transcribed('오늘 연습왕국 켰어');transcribed('물약 다시 조합하는데 소리가나')")
   assert E("gameHint?.name==='연습왕국'&&names.length===1&&!window.args&&!window.ai")
+  E("transcribed('지금 은하 전설 켰어.');transcribed('청동활 탄첨 며피야.');inferred(ai[0],'공략');inferred(ai[0],'0')")
+  assert E("gameHint?.name==='은하 전설'&&!window.args&&$('title').textContent==='질문 확인 필요'&&$('desc').textContent.includes('은하 전설')")
+  E("transcribed('청동활 기본 탄창 몇 발이야?')")
+  assert E("args[1]==='은하 전설'&&args[2]==='청동활 기본 탄창 장탄수'")
+  t.context.close()
+  t,errors=open_app(p)
+  E=t.evaluate
   assert E("spokenEdition('연습왕국 투 확장판')==='연습왕국 2 확장판'")
   E("transcribed('문을 연습왕국 켰어');transcribed('수정돌 세트 3개 넣는 순서 알려줘')")
   assert E("!gameHint&&!window.args&&!window.ai")

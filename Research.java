@@ -472,6 +472,42 @@ class Research {
   if(frame.facts.guide!=null){frame.add(topic,q,page.location());frame.score=300;}
   return frame;
  }
+ static Page translatedFrame(String game,String q,String topic)throws Exception{
+  String fighter=Evidence.owner(topic),move=Evidence.ability(topic);
+  if(!move.matches("[약중강] +[가-힣]{2,12}"))return null;
+  String base=move.substring(1).trim();
+  for(Element hit:weaponLinks(game+" "+q)){
+   String url=destination(hit);
+   if(!hit.text().startsWith(base+" - ")||!Web.safe(url)||!Web.host(url).contains("wiki"))continue;
+   Document def=Web.doc(url);
+   if(!Web.host(url).equals(Web.host(def.location())))return null;
+   String script=Evidence.moveScript(def,base);
+   if(script.isEmpty())return null;
+   Set<String> names=Collections.singleton(fighter);
+   for(Element entry:weaponLinks(game+" "+fighter+" 프레임")){
+    String link=destination(entry);
+    if(!Web.safe(link)||!entry.text().contains(fighter+" 가이드")||!norm(entry.text()).contains(norm(game)))continue;
+    Document bio=Web.doc(link);
+    if(!Web.host(link).equals(Web.host(bio.location()))||!belongs(bio,game)||!bio.select("h1").text().equals(fighter))continue;
+    for(Element a:bio.select("a[href]")){
+     if(!norm(a.text()).matches("프레임데이터|프레임표"))continue;
+     String path=a.absUrl("href");
+     if(!Web.safe(path)||!Web.host(link).equals(Web.host(path)))continue;
+     Document page=Web.doc(path);
+     if(!Web.host(path).equals(Web.host(page.location())))return null;
+     String label=Evidence.strengthLabel(page,move.substring(0,1),script);
+     if(label.isEmpty())return null;
+     Page p=framePage(page,game,fighter+" "+label,q,names);
+     if(p.facts.guide==null)return null;
+     p.facts.guide.put("expandedMove",label).put("definitionHost",Web.host(url));
+     p.add(topic,"기술명 대조",def.location());
+     return p;
+    }
+   }
+   break;
+  }
+  return null;
+ }
  static Page localFrameGuide(String game,String q,String topic)throws Exception{
   String name=Evidence.owner(topic);
   Document hits=koreanResults(game+" "+name+" 프레임표");
@@ -1919,6 +1955,8 @@ class Research {
   Future<Store> catalog=network.submit(()->focusedGuide||id.isEmpty()&&game.matches("[A-Z0-9]{2,5}")?new Store():store(game,id));
   boolean articleOnly=Evidence.focusedArticle(q)||Evidence.fullGrowth(q);
   if(!articleOnly)tasks.add(jobs.submit(()->wiki(game,topic,q,"wiki.gg")));
+  if(Evidence.frames(q)&&Evidence.ability(topic).matches("[약중강] +[가-힣]{2,12}"))
+   tasks.add(jobs.submit(()->translatedFrame(game,q,topic)));
   if(Evidence.frames(q)&&Evidence.owner(topic).matches("[가-힣]+")&&
      Evidence.normalAttack(Evidence.ability(topic)).equals(norm(Evidence.ability(topic))))
    tasks.add(jobs.submit(()->localFrameGuide(game,q,topic)));

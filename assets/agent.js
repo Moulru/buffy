@@ -743,7 +743,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    const uncertain=spoken&&!title&&(gameHint&&labels[decisionForTitle]||decisionForTitle==='게임 시작')
    if(uncertain&&decisionForTitle==='게임 시작'){gameHint=null;syncSpeech()}
    nextTurn()
-   if(uncertain)speechBusy('게임명 확인 필요')
+   if(uncertain)speechBusy(gameHint?'질문 확인 필요':'게임명 확인 필요')
    return
   }
   gameHint=null;identify(proposal)

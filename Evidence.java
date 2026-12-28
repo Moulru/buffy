@@ -2688,6 +2688,30 @@ final class Evidence {
   String power=parts.group(2).equals("약")?"light":parts.group(2).equals("중")?"medium":"heavy";
   return pose+power+(parts.group(3).matches("손|펀치")?"punch":"kick");
  }
+ static String moveScript(Document definition,String move){
+  if(!definition.title().split(" [-|–] ",2)[0].equals(move)||!definition.select("h1").text().equals(move))return "";
+  Matcher m=Pattern.compile(Pattern.quote(move)+" *[(（]([一-龥]{2,12})[,，)）]").matcher(definition.body().text());
+  if(!m.find())return "";
+  String name=m.group(1);
+  while(m.find())if(!m.group(1).equals(name))return "";
+  return name;
+ }
+ static String strengthLabel(Document page,String power,String script){
+  if(script.isEmpty()||!power.matches("[약중강]"))return "";
+  String index="약중강";
+  String level="LMH".substring(index.indexOf(power),index.indexOf(power)+1);
+  String ideogram="弱中強".substring(index.indexOf(power),index.indexOf(power)+1);
+  String label="";
+  for(Element card:page.select("article[data-ml-search]")){
+   String data=card.attr("data-ml-search");
+   if(!(" "+data+" ").contains(" "+ideogram+" "+script+" "))continue;
+   Element link=card.selectFirst("a[href]");
+   if(link==null||!label.isEmpty()||!link.text().matches(level+" [A-Za-z '-]{2,36}")||
+      !data.startsWith(link.text().toLowerCase(Locale.ROOT)+" "))return "";
+   label=link.text();
+  }
+  return label;
+ }
  static String command(Element scope){
   if(scope==null)return "";
   List<String> buttons=new ArrayList<>();
@@ -2797,7 +2821,7 @@ final class Evidence {
    Element link=card.selectFirst("a[href]");
    if(link==null||!norm(link.text()).equals(key))continue;
    String start=stat(card,"발생"),guard=stat(card,"가드"),hit=stat(card,"히트"),damage=stat(card,"데미지");
-   if(hit.isEmpty()&&card.select("span,li,b").stream().anyMatch(el->el.ownText().equals("히트")&&el.nextElementSibling()!=null&&el.nextElementSibling().text().equals("D")))hit="다운";
+   if(hit.isEmpty()&&card.select("span,li,b").stream().anyMatch(el->el.ownText().equals("히트")&&el.nextElementSibling()!=null&&el.nextElementSibling().text().matches("D(?: [+-][0-9]{1,3})?")))hit="다운";
    if(!start.matches("[1-9][0-9]*")||guard.isEmpty()||hit.isEmpty())continue;
    JSONArray rows=new JSONArray().put(pair("발동",start+"F")).put(pair("가드",guard+"F")).put(pair("히트",hit.equals("다운")?hit:hit+"F"));
    if(!damage.isEmpty())rows.put(pair("피해",damage));
