@@ -34,10 +34,23 @@ public class VoiceFrames {
    throw new AssertionError();
   short[] stretched=new Utterance.Clip(new short[]{0,100,200,300,400,500,600,700,800},0).slower();
   if(stretched.length!=10||stretched[1]!=90||stretched[9]!=800)throw new AssertionError();
+  for(int length:new int[]{31999,32000,47999,48000,55999}){
+   short[] samples=new short[length];
+   samples[0]=123;samples[length-1]=-456;
+   Utterance.Clip clip=new Utterance.Clip(samples,0);
+   short[] input=clip.input(clip.prompt(""),0);
+   if(length>=32000&&length<48000){
+    if(input.length!=length+4800||input[4799]!=0||input[4800]!=123||
+       input[input.length-1]!=-456||samples[0]!=123)throw new AssertionError("intro PCM");
+   }else if(input!=samples)throw new AssertionError("unexpected padding");
+   if(clip.input(domain,1)!=samples||clip.input("이름",0)!=samples||clip.input("",0)!=samples)
+    throw new AssertionError("warm, hinted or retry audio");
+  }
   if(intro.minContext(domain,0)!=640||intro.minContext(domain,1)!=320||
      new Utterance.Clip(new short[31999],0).minContext(domain,0)!=640||
-     new Utterance.Clip(new short[32000],0).minContext(domain,0)!=512||
-     new Utterance.Clip(new short[47999],0).minContext(domain,0)!=512||
+     new Utterance.Clip(new short[32000],0).minContext(domain,0)!=768||
+     new Utterance.Clip(new short[47999],0).minContext(domain,0)!=768||
+     new Utterance.Clip(new short[48000],0).minContext(domain,0)!=512||
      new Utterance.Clip(new short[55999],0).minContext(domain,0)!=512||
      voicedIntro.minContext(domain,1)!=320||
      intro.minContext("기존 이름",0)!=320||intro.minContext("",0)!=320||

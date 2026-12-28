@@ -73,7 +73,7 @@ final class LocalSpeech extends ModelFile {
     boolean[] repeated={false};
     String prompt=clip.prompt(hints);
     String text=Utterance.recognize(prompt,terms->{
-     byte[] bytes=decode(handle,clip.pcm,terms,heat>=2?1:3,clip.minContext(terms,heat));
+     byte[] bytes=decode(handle,clip.input(terms,heat),terms,heat>=2?1:3,clip.minContext(terms,heat));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
      repeated[0]|=Utterance.broken(result);

@@ -21,10 +21,16 @@ final class Utterance {
    // Avoid implying that every three-second clip answers a title question.
    return pcm.length>=56000?QUESTION:DOMAIN;
   }
+  // Give short introductions a quiet lead-in and a longer encoder window.
+  // Keep follow-ups, warm devices and the original retry PCM unchanged.
+  private boolean shortIntro(String terms,int heat){
+   return heat==0&&DOMAIN.equals(terms)&&pcm.length>=2*16000&&pcm.length<3*16000;
+  }
   // Extra acoustic context for unfamiliar titles and complete questions.
   // Keep the small window for brief hinted names and under thermal load.
   int minContext(String terms,int heat){
    if(heat!=0)return 320;
+   if(shortIntro(terms,heat))return 768;
    // Limit padding for short, unhinted introductions. Long sentences keep the larger window.
    if(DOMAIN.equals(terms)&&pcm.length>=2*16000&&pcm.length<56000)return 512;
    if((DOMAIN.equals(terms)||QUESTION.equals(terms))&&pcm.length<=4*16000)return 640;
@@ -44,6 +50,13 @@ final class Utterance {
   boolean ambiguousStart(String terms,String text){
    return DOMAIN.equals(terms)&&pcm.length<3*16000&&
     text.matches("[가-힣]{1,3}[을를] [가-힣A-Za-z0-9 ]{3,30} (?:켰어|하고 있어|하는 중이야)[.?!]?");
+  }
+  short[] input(String terms,int heat){
+   if(!shortIntro(terms,heat))return pcm;
+   int lead=15*FRAME; // 300 ms at 16 kHz
+   short[] padded=new short[pcm.length+lead];
+   System.arraycopy(pcm,0,padded,lead,pcm.length);
+   return padded;
   }
   short[] slower(){
    short[] out=new short[pcm.length*10/9];
