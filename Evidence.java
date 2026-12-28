@@ -1531,10 +1531,31 @@ final class Evidence {
   return norm(title).equals(norm(game))||title.matches(Pattern.quote(game)+"[!：:] +[A-Za-z: -]{2,22}");
  }
  // A planner may document a per-pull price without listing a ten-pull bundle.
+ // Match the complete title before the currency, including edition numbers.
+ static boolean plannerTitle(String title,String game,String currency){
+  int at=title.indexOf(" "+currency);
+  if(at<=0||currency.isEmpty()||!title.endsWith("계산기"))return false;
+  String rest=title.substring(at+1+currency.length());
+  return (rest.startsWith(" ")||rest.startsWith("·"))&&
+    title.substring(0,at).replaceAll("[:：] *"," ").equals(game.replaceAll("[:：] *"," "));
+ }
+ void reloadTable(Document d,String game,String topic)throws JSONException{
+  String name=d.select("h1").text(),body=d.body().text();
+  if(!name.matches(Pattern.quote(topic)+"(?: [(]단일[)])?")||!d.title().startsWith(name+" ")||
+     body.length()>100000||d.select("strong").stream().noneMatch(e->e.ownText().equals(game+" 무기 통계")))return;
+  Matcher m=Pattern.compile("전술 재장전 · 게임 수치 ([0-9]{1,2}(?:[.][0-9]{1,3})?)초 빈 탄창 재장전 · 게임 수치 ([0-9]{1,2}(?:[.][0-9]{1,3})?)초").matcher(body);
+  if(!m.find())return;
+  String loaded=m.group(1),empty=m.group(2);
+  if(m.find()||Double.parseDouble(loaded)<=0||Double.parseDouble(empty)<=0)return;
+  Matcher season=Pattern.compile("데이터 기준 · (시즌 [0-9]{1,3}) ").matcher(body);
+  String scope=season.find()?season.group(1):"시즌 미확인";
+  guide=new JSONObject().put("metrics",new JSONArray().put(pair("전술 재장전",loaded+"초")).put(pair("빈 탄창",empty+"초")))
+    .put("profile",true).put("category","재장전 시간").put("condition",name+" · "+scope+" · 통계 페이지 기준");
+ }
  void plannerPrice(Document doc,String game,String currency)throws JSONException{
   String title=doc.title().trim(),body=doc.body().text();
   if(!currency.matches("[가-힣A-Za-z]{2,12}")||body.length()>150000||
-     !title.startsWith(game+" "+currency)||!title.endsWith("계산기")||
+     !plannerTitle(title,game,currency)||
      !body.contains(title)||!Pattern.compile("뽑기|모집|소환|헤드헌팅|가챠|추첨").matcher(body).find())return;
   Matcher prices=Pattern.compile("1회당 "+Pattern.quote(currency)+" ([1-9][0-9]{0,4})개").matcher(body);
   int unit=0;

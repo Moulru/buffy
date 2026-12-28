@@ -1366,6 +1366,16 @@ class Research {
      if(p.facts.guide!=null&&(!reload||p.facts.focusReload())){p.add(topic,d.title(),p.url);return p;}
      break;
     }
+    if(reload)for(Element link:hits){
+     if(!link.text().contains("무기 통계")||!Evidence.exactTitle(link.text(),topic))continue;
+     String url=destination(link);
+     if(!Web.safe(url))continue;
+     Document doc=Web.doc(url);
+     Page p=new Page(doc.location());
+     p.facts.reloadTable(doc,game,topic);
+     if(p.facts.guide!=null){p.add(topic,doc.title(),p.url);return p;}
+     break;
+    }
     return null;
    }
    Elements names=titles.get(6,TimeUnit.SECONDS);
@@ -1740,7 +1750,7 @@ class Research {
   // Keep the private balance out of discovery queries.
   try{
    for(Element link:weaponLinks(game+" "+topic+" 뽑기")){
-    if(!link.text().startsWith(game+" "+topic)||!link.text().endsWith("계산기"))continue;
+    if(!Evidence.plannerTitle(link.text(),game,topic))continue;
     String url=destination(link);
     if(!Web.safe(url))continue;
     Document doc=Web.doc(url);

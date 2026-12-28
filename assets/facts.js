@@ -714,6 +714,12 @@ function showFacts(c){
    const rate=g.spawnRate
    const visual=Number.isFinite(rate)&&rate>=0&&rate<=100?'<span class="chanceDial" style="--rate:'+rate+'%"><strong>'+rate+'%</strong></span>':picture(g.image)
    el.innerHTML='<section class="fieldGuide">'+calendar+visual+'<div class="fieldList">'+rows+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
+   if(g.category==='재장전 시간'&&metrics.length===2&&label==='전술 재장전'&&
+      metrics[1][0]==='빈 탄창'&&metrics.every(([,v])=>/^[0-9]{1,2}(?:[.][0-9]{1,3})?초$/.test(v)&&parseFloat(v)>0)){
+    const peak=Math.max(...metrics.map(([,v])=>parseFloat(v)))
+    el.querySelector('.fieldList>div').innerHTML='<span>조건별 시간</span><section class="cycles">'+
+     metrics.map(([k,v])=>'<div><i style="width:'+100*parseFloat(v)/peak+'%"></i>'+esc(k)+'　'+esc(v)+'</div>').join('')+'</section>'
+   }
    if(cycle){
     const currentHP=Number(answer.replace(/,/g,'')),nextHP=Number(cycle[1].split('·').pop().replace(/,/g,''))
     if(currentHP>0&&nextHP>0){
