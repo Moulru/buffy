@@ -275,7 +275,7 @@ function catchBatch(q){
  return count>=1&&count<=999?{subject:m[1],count}:null
 }
 function pullBalance(q){
- const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *(?:뽑을 *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
+ const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
   const currency=direct[1].replace(/ +/g,' ').replace(/[은는]$/,'')
@@ -494,7 +494,7 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
   wallet=pullBalance(q)
   if(wallet?.capacity)q=wallet.currency+' 단차 비용'
   else if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
-  else if(/(?:[0-9]|천|백|십|만).*개.*몇 *(?:번|회).*(?:뽑을 *수|뽑아)/.test(q)){
+  else if(/(?:[0-9]|천|백|십|만).*(?:개|이면|에면).*(?:몇|[0-9]+) *(?:번|회).*(?:(?:뽑을|모집할|소환할) *수|뽑아)/.test(q)){
    if(spoken&&!held)speechBusy('재화·수량 확인 필요')
    return toast('재화 이름과 수량을 구분하지 못했어요')
   }
@@ -1295,6 +1295,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(name+(evolveItem?' 진화 조합':' 해금 조건'),'guide',name)
   })
  }
+ // A single spoken counter is not part of the unit name.
+ const singleUnit=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(?:한|1) *(?:기|대|마리|명)(?:를|을)? *(?:뽑는 *데|생산할 *때|만드는 *데) +(?:미네랄|광물) *(?:이랑|하고|과|랑) *가스(?:가|는)? *(?:각각 *)?얼마(?:나)? *(?:들어|필요해|들지|들어가)[?!.]*$/.exec(q)
+ if(title&&!follow&&singleUnit&&safe(singleUnit[1])&&!/(?:[0-9]|한|두|세|네) *(기|대|마리|명)$/.test(singleUnit[1]))
+  return submit(singleUnit[1]+' 생산 비용','guide',singleUnit[1])
  const squad=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([1-9]\d{0,2}) *(?:대|기|마리|명)(?:를|을)? *(?:뽑으려면|뽑는 *데|생산하려면|생산할 *때|생산 *비용)/)
  const unit=squad||q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
  if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){

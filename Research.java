@@ -120,6 +120,15 @@ class Research {
      }
     }catch(Exception ignored){}
  }
+ static boolean unitSubpage(Document overview,String page,String edition,String topic,String name){
+  if(edition.isEmpty()||!name.startsWith(page+"/")||!norm(name.substring(page.length()+1)).equals(edition))return false;
+  if(norm(page).equals(norm(topic)))return true;
+  for(Element row:overview.select("tr")){
+   if(row.childrenSize()==2&&row.child(0).text().matches("음역|별칭|영문명|원명")&&
+      norm(row.child(1).text().replaceFirst("\\[[0-9]+\\]$","")).equals(norm(topic)))return true;
+  }
+  return false;
+ }
  static Page article(Document d,String game,String topic,String q,boolean linked){
   Page p=new Page(d.location());String key=norm(topic);
   if((sequence(q)||Evidence.metric(q))&&!linked){
@@ -260,7 +269,8 @@ class Research {
      String edition=norm(game).replaceFirst("리마스터$","");
      for(Element a:d.select("a[title][href]")){
       String name=a.attr("title"),url=a.absUrl("href");
-      if(!name.startsWith(page+"(")||!name.endsWith(")")||!norm(name).equals(norm(page)+edition)||
+      boolean qualified=name.startsWith(page+"(")&&name.endsWith(")")&&norm(name).equals(norm(page)+edition);
+      if((!qualified&&!unitSubpage(d,page,edition,topic,name))||
          !Web.safe(url)||!Web.host(url).equals(p.label))continue;
       try{
        Document sheet=Web.doc(url);
