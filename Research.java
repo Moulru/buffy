@@ -1821,6 +1821,20 @@ class Research {
   }
   if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
    String owner=Evidence.owner(topic);
+   if(game.matches(".+ [0-9]{1,2}")&&Evidence.ability(topic).contains(" ")){
+    try{
+     for(Element link:weaponLinks(game+" "+topic)){
+      if(!link.text().split(" - ",2)[0].equals(owner))continue;
+      String url=destination(link);
+      if(!Web.safe(url)||!Web.host(url).contains("wiki"))continue;
+      Document doc=Web.doc(url);
+      Page p=new Page(doc.location());
+      p.facts.rankedCooldown(doc,game,topic);
+      if(p.facts.guide!=null){p.add(topic,doc.title(),p.url);return p;}
+      break;
+     }
+    }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
+   }
    try{
     Document results=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(game+" "+owner+" 나무위키"));
     int checked=0;

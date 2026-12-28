@@ -118,7 +118,8 @@ final class LocalSpeech extends ModelFile {
     }
     if(verifier!=null&&!unavailable&&live(id)&&activity.brain.heat()==0){
      final Second witnessEngine=verifier;
-     try{text=Cross.select(text,heard,()->witnessEngine.alternate(clip.pcm));}
+     final String raw=text;
+     try{text=Cross.select(raw,heard,()->witnessEngine.alternate(clip.pcm,Cross.fusedLead(raw,heard)));}
      catch(RuntimeException|LinkageError e){unavailable=true;}
     }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());

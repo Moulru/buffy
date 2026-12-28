@@ -23,6 +23,7 @@ final class Cross {
  }
  static int context(Utterance.Clip audio,String prompt,int heat,String heard){
   int original=audio.minContext(prompt,heat);
+  if(original==640&&key(heard).matches("[가-힣]{2,12}[0-9]{2,7}개면몇번.*"))return 384;
   // Keep the full lead-in and window for brief introductions.
   return heard.isEmpty()||original!=512?original:320;
  }
@@ -70,6 +71,10 @@ final class Cross {
   }
   return text;
  }
+ static boolean fusedLead(String text,String heard){
+  return text.matches("(?:오늘|요즘|지금)[가-힣] +[가-힣]{2,12} *하고 *있어[.?!]?")&&
+     "은는이가의".indexOf(text.charAt(2))<0&&key(text).equals(key(heard))&&heard.startsWith(text.substring(0,2)+" ");
+ }
  static String select(String text,String heard,java.util.function.Supplier<String> secondView){
   if(heard.isEmpty()||text.isEmpty()||Utterance.broken(heard)||!near(text,heard))return text;
   // Only reconstruct the launch verb if both readings agree on every
@@ -78,6 +83,13 @@ final class Cross {
      key(text).replaceFirst("켓어$","혔어").equals(key(heard))&&
      key(heard).equals(key(secondView.get())))
    return text.replaceFirst(" *켓어([.?!]?)$"," 켰어$1");
+  // A syllable attached to an adverb may be the first syllable of
+  // a short title. Require identical phonemes and two boundary votes.
+  if(fusedLead(text,heard)){
+   String check=secondView.get();
+   if(check.startsWith(text.substring(0,2)+" ")&&key(text).equals(key(check)))
+    return text.substring(0,2)+" "+text.substring(2,3)+text.substring(3).trim();
+  }
   if(INTRO.matcher(text).matches())return introRepair(text,heard,secondView);
   // At a word boundary a following stop can be decoded as a coda.
   // Only use a full syllable emitted by the other model, anchored

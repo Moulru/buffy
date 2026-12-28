@@ -19,6 +19,16 @@ public class CrossCheck {
   keep(joined,"지금 구름나비혔어");
   keep("오늘 노을나라 2켓어","오늘 노을나라 2혔어");
   keep("오늘 열쇠가 박혔어","오늘 열쇠가 박혔어");
+  String lead="지금도 구별하고 있어.",split="지금 도구별하고 있어";
+  if(!Cross.select(lead,split,()->split).equals("지금 도구별하고 있어."))throw new AssertionError("boundary");
+  if(!Cross.select(lead,split,()->lead).equals(lead))throw new AssertionError("veto");
+  keep("오늘은 구별하고 있어","오늘 은구별하고 있어");
+  keep("지금도 구별하고 있어","지금 도구벌하고 있어");
+  Utterance.Clip clip=new Utterance.Clip(new short[61000],0);
+  String domain=clip.prompt("");
+  if(Cross.context(clip,domain,0,"구슬 700개면 몇 번 가능해")!=384||
+     Cross.context(clip,domain,0,"")!=640||Cross.context(clip,domain,2,"구슬 700개면 몇 번 가능해")!=320)
+   throw new AssertionError("numeric context");
   String raw="지금 하늘 도로하고 있어.";
   String other="지금은 하늘됴로 하고 있어";
   String checked="지금 하늘됴로 하고 있어";

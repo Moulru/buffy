@@ -19,14 +19,15 @@ final class Second implements AutoCloseable {
    return engine.getResult(s).getText().trim();
   }finally{s.release();}
  }
- String alternate(short[] pcm){
-  // Slightly raise pitch. Use only to veto an unsupported boundary.
-  short[] fast=new short[pcm.length*10/11];
-  for(int i=0;i<fast.length;i++){
-   int j=i*11/10,r=i*11%10;
-   fast[i]=(short)((pcm[j]*(10-r)+pcm[Math.min(j+1,pcm.length-1)]*r)/10);
+ String alternate(short[] pcm,boolean fusedLead){
+  // Slower speech for joined syllables. Keep the original pitch shift for other checks.
+  int step=fusedLead?19:11,scale=fusedLead?20:10;
+  short[] shifted=new short[pcm.length*scale/step];
+  for(int i=0;i<shifted.length;i++){
+   int j=i*step/scale,r=i*step%scale;
+   shifted[i]=(short)((pcm[j]*(scale-r)+pcm[Math.min(j+1,pcm.length-1)]*r)/scale);
   }
-  return hear(fast);
+  return hear(shifted);
  }
  public void close(){engine.release();}
 }

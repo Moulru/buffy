@@ -615,9 +615,11 @@ function siteRequest(q){
 function spokenEdition(name){
  if(speechLabels().includes(name))return name
  const part=/^([가-힣A-Za-z]{2,14}(?: +[가-힣A-Za-z]{2,12}){0,2}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)( +[가-힣A-Za-z]{3,16})?$/.exec(name)
- return part&&digest(part[1]).length>=3?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2)+(part[3]||''):name
+ return part&&digest(part[1]).length>=2?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2)+(part[3]||''):name
 }
 function intro(q){
+ // A reload verb ending in 하는데 is part of a question, not a game title.
+ if(reloadQuestion(q))return null
  const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금[은의]?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
  return m&&safe(m[1].trim())&&m[1].trim().split(/ +/).length<=(/ (?:하는 ?중|플레이하|복귀했)/.test(q)?8:4)?{name:m[1].trim(),rest:m[2].trim()}:null
 }
@@ -775,7 +777,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명·스킬명 확인 필요')
  }
- const namedSkill=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ const namedSkill=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,12})?) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
  if(namedSkill&&!/^(?:이거|그거|지금|남은|현재|기본|방금|상대|내가|그냥)$/.test(namedSkill[1])&&digest(namedSkill[1])!==digest(title)){
   const skill=namedSkill[1]+' '+namedSkill[2]
   return submit(skill+' 쿨타임','guide',skill)

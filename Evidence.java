@@ -1552,6 +1552,24 @@ final class Evidence {
   guide=new JSONObject().put("metrics",new JSONArray().put(pair("전술 재장전",loaded+"초")).put(pair("빈 탄창",empty+"초")))
     .put("profile",true).put("category","재장전 시간").put("condition",name+" · "+scope+" · 통계 페이지 기준");
  }
+ void rankedCooldown(Document d,String game,String topic)throws JSONException{
+  if(!d.select("h1").text().equals(owner(topic))||!exactTitle(d.title(),owner(topic)))return;
+  if(d.select("a").stream().noneMatch(a->a.text().equals(game+"/영웅")))return;
+  String found=null;
+  for(Element icon:d.select("img[alt='Cooldown symbol']")){
+   Element cell=icon.closest("td"),table=icon.closest("table");
+   if(cell==null||table==null||!table.select("tr").first().text().equals(ability(topic)))continue;
+   String times=cell.text().replace(" ","");
+   if(found!=null||!times.matches("[1-9][0-9]?(?:[.][0-9])?(?:/[1-9][0-9]?(?:[.][0-9])?){1,5}"))return;
+   found=times;
+  }
+  if(found==null)return;
+  String[] ranks=found.split("/");
+  JSONArray rows=new JSONArray().put(pair("기본 대기시간",found.replace("/"," / ")+"초"));
+  for(int i=0;i<ranks.length;i++)rows.put(pair((i+1)+"레벨",ranks[i]+"초"));
+  guide=new JSONObject().put("metrics",rows).put("category","재사용 대기시간")
+    .put("condition",game+" · 스킬 레벨별 · 가속 적용 전");
+ }
  void plannerPrice(Document doc,String game,String currency)throws JSONException{
   String title=doc.title().trim(),body=doc.body().text();
   if(!currency.matches("[가-힣A-Za-z]{2,12}")||body.length()>150000||
@@ -1565,6 +1583,16 @@ final class Evidence {
    int cost=Integer.parseInt(prices.group(1));
    if(context.matches(".*(할인|이벤트 가격|변경 전|과거|첫 회|첫 구매).*")||unit!=0&&unit!=cost)return;
    unit=cost;
+  }
+  // Some income planners express one pull as either currency or a ticket.
+  if(doc.select("h1").text().equals(title)&&body.contains("보유 "+currency)){
+   Matcher rule=Pattern.compile("재화 ([1-9][0-9]{0,4})개와 (?:전용 )?티켓 1장은 각각 뽑기 1회로 계산").matcher(body);
+   while(rule.find()){
+    int cost=Integer.parseInt(rule.group(1));
+    String context=body.substring(Math.max(0,rule.start()-40),rule.end());
+    if(context.matches(".*(할인|변경 전|과거|첫 회|첫 구매).*")||unit!=0&&unit!=cost)return;
+    unit=cost;
+   }
   }
   if(unit>0)guide=new JSONObject().put("unit",unit).put("currency",currency)
    .put("scope",(body.contains("한정")?"한정 모집":"모집")+" 계산기 기준 · 패치 미확인");
