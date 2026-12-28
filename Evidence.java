@@ -1,4 +1,5 @@
 package app.sidekick.guide;
+import org.jsoup.select.Elements;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.*;
@@ -1551,6 +1552,32 @@ final class Evidence {
   String scope=season.find()?season.group(1):"시즌 미확인";
   guide=new JSONObject().put("metrics",new JSONArray().put(pair("전술 재장전",loaded+"초")).put(pair("빈 탄창",empty+"초")))
     .put("profile",true).put("category","재장전 시간").put("condition",name+" · "+scope+" · 통계 페이지 기준");
+ }
+ void sectionRecipe(Document doc,String game,String item)throws JSONException{
+  if(!doc.title().startsWith(item+" — "+game+" 제작법,")||
+     !doc.select("h1").text().equals(item))return;
+  Elements sections=doc.select("section#recipe");
+  if(sections.size()!=1||!sections.select("h2").text().equals(item+" 제작법"))return;
+  Elements entries=sections.select("li");
+  if(entries.isEmpty()||entries.size()>7)return;
+  Set<String> names=new HashSet<>();
+  JSONArray rows=new JSONArray();
+  for(Element entry:entries){
+   Elements links=entry.select("a[href]");
+   if(links.size()!=1)return;
+   String name=links.text();
+   if(!name.matches("[가-힣A-Za-z0-9 ]{1,26}")||!names.add(norm(name))||
+      !links.select("img").attr("alt").equals(name+" – "+game+" 아이템"))return;
+   Element count=entry.clone();
+   count.select("a").remove();
+   String amount=count.text().replace(" ","");
+   if(!amount.matches("×[1-9][0-9]{0,3}"))return;
+   rows.put(pair(name,amount.substring(1)+"개"));
+  }
+  guide=new JSONObject().put("catalog",rows).put("note","제작법 1회 기준 · 생산량 미확인");
+  String photo=doc.select("meta[property=og:image]").attr("content");
+  if(doc.select("meta[property=og:image:alt]").attr("content").equals(item+" – "+game+" 아이템")&&Web.safe(photo))
+   guide.put("image",photo);
  }
  void rankedCooldown(Document d,String game,String topic)throws JSONException{
   if(!d.select("h1").text().equals(owner(topic))||!exactTitle(d.title(),owner(topic)))return;

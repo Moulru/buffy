@@ -149,10 +149,11 @@ function spokenPhase(q){
  return {name,mode:prefix?prefix[1]:suffix[2],stage:Number(tail[2])||' 일이삼사오육칠팔구'.indexOf(tail[2])}
 }
 function materialQuestion(text){
- const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
  if(!m||m[1].length<2||!safe(m[1])||!safe(m[3]))return null
+ if(/(?:하고|이랑|랑|와|과|또는|및) +/.test(m[3])||/ +(?:각각|총|전부)$/.test(m[3]))return null
  const goal=m[2]==='하나'?1:spokenCount(m[2].slice(0,-1).trim())
- return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3]}:null
+ return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3].replace(/ +/g,' ')}:null
 }
 function reloadQuestion(q){
  const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,8}){0,4}?) +(?:(?:탄|탄창|총알)(?:을)? *(?:갈려면|갈면|가는 *데|갈아 *끼우면|바꾸면|교체하면)|(?:다시 +)?(?:재)?장전(?:하는 *데|하려면|하면)) *몇 *초 *(?:걸려|걸려요|걸리나요|걸리지|걸릴까|야|지)?[?!.]*$/.exec(q)

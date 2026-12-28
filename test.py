@@ -705,6 +705,8 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['연습 망치','제작']],facts:{guide:{catalog:[['가루','3개']],note:'제작 1회 기준'}}})""")
   assert E("$('title').textContent.includes('1회 기준 가루 3개')&&document.querySelectorAll('.unitTiles i').length===3")
+  assert E("materialQuestion('은 단검 하나 만들려면 빛나는  광석 몇 개 필요해?').ingredient==='빛나는 광석'")
+  assert E("!materialQuestion('은 단검 하나 만들려면 가죽이랑 철 몇 개 필요해?')")
   assert E("materialQuestion('은 단검 하나 만들려면 나무 몇 개 필요해?').subject==='은 단검'&&!materialQuestion('은 하나 만들려면 나무 몇 개 필요해?')")
   assert E("materialQuestion('망치 두 개 만드는데 끈 몇 개 들었고.').goal===2&&!materialQuestion('망치 0개 만드는데 끈 몇 개 필요해?')")
   E("heard('예비 도구 13개 만들려는데 모래 5개랑 끈 7개 있어. 각각 몇 개 더 필요해?',true)")

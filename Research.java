@@ -1750,7 +1750,7 @@ class Research {
   // Keep the private balance out of discovery queries.
   try{
    for(Element link:weaponLinks(game+" "+topic+" 뽑기")){
-    if(!Evidence.plannerTitle(link.text(),game,topic))continue;
+    if(!Evidence.plannerTitle(link.text().split(" - ",2)[0],game,topic))continue;
     String url=destination(link);
     if(!Web.safe(url))continue;
     Document doc=Web.doc(url);
@@ -1853,6 +1853,18 @@ class Research {
   if(q.endsWith(" 탄창 용량")||q.endsWith(" 재장전 시간"))return weaponStats(game,topic,q.endsWith(" 재장전 시간"));
   if(q.endsWith(" 구매 가격 탄창"))return catalogGuide(game,topic,true);
   if(q.endsWith(" 제작법 재료")){
+   if(q.equals(topic+" 제작법 재료")&&topic.contains(" "))try{
+    for(Element link:weaponLinks(game+" "+topic+" 제작법")){
+     if(!link.text().startsWith(topic+" — "+game+" 제작법,"))continue;
+     String url=destination(link);
+     if(!Web.safe(url))continue;
+     Document doc=Web.doc(url);
+     Page page=new Page(doc.location());
+     page.facts.sectionRecipe(doc,game,topic);
+     if(page.facts.guide!=null){page.add(topic,q,page.url);return page;}
+     break;
+    }
+   }catch(java.io.IOException unavailable){if(Thread.currentThread().isInterrupted())return null;}
    Page recipe=catalogGuide(game,topic,false);
    boolean batch=!q.equals(topic+" 제작법 재료");
    if(recipe!=null&&(!batch||recipe.facts.guide.has("yieldCount")))return recipe;
