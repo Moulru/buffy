@@ -650,7 +650,7 @@ function showFacts(c){
    el.innerHTML=summary+'<section class="fieldGuide odds"><div class="rateBars">'+(forecast?'<small>1회 기준 · 등급별 기본 확률</small>':'')+bars+'</div><div class="fieldList">'+rules+'<small>출처　'+esc(c.label)+'　·　최신 공지 미확인</small></div></section>'
    return true
   }
-  if(g.gearInfo||g.metrics){
+  if(g.gearInfo||(g.metrics&&!g.labels)){
    const metrics=g.metrics||g.gearInfo
    $('tag').innerHTML=I('layers')+esc(g.category)
    const [label,answer]=metrics[0]

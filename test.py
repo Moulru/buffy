@@ -825,3 +825,11 @@ if __name__=='__main__':
   E("lookup(current.q)")
   assert E("!pullFunds&&!document.querySelector('.ticketPlan')")
   assert not errors,errors
+  # Labeled columns must not render as a generic key/value pair.
+  for target,value in enumerate(('99','32','18')):
+   E("""target=>showFacts({subject:'정찰총',label:'example.org',facts:{guide:{
+     labels:['머리','몸통','다리'],target,metrics:[['0~10m','99','32','18']]
+   }}})""",target)
+   assert E("document.querySelector('.readout b').textContent")==value
+   assert E("document.querySelector('.metricGrid b.focus').textContent")==value
+  assert not errors,errors
