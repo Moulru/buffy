@@ -2062,6 +2062,29 @@ final class Evidence {
     .put("action",effect).put("exception",extra);
  }
  static String noNotes(String s){return s.replaceAll("\\[[A-Za-z0-9가-힣]+\\]","").trim();}
+ static JSONObject formulaGuide(Document d,String game,String topic)throws JSONException{
+  if(game.isEmpty()||topic.length()<2||!d.title().startsWith(game+" 무기 진화 ")
+     ||!d.select("h1").text().startsWith(game+" 무기 진화 "))return null;
+  String text=d.body().text();
+  if(text.length()>120000||!text.contains("무기를 최대 레벨")||!text.contains("대응 패시브 소지"))return null;
+  Pattern formula=Pattern.compile("(?:^|[.,] )"+Pattern.quote(topic)+"[＋+]([가-힣 ]{2,18})=([가-힣 ]{2,20})(?=[,.]|$)");
+  String support="",result="";
+  for(Element p:d.select("p")){
+   Matcher m=formula.matcher(p.text());
+   while(m.find()){
+    if(!support.isEmpty()&&(!support.equals(m.group(1))||!result.equals(m.group(2))))return null;
+    support=m.group(1);result=m.group(2);
+   }
+  }
+  if(support.isEmpty()||!text.contains(result+"("+topic+"＋"+support+")"))return null;
+  Matcher chest=Pattern.compile("([1-9][0-9]?분 이후 보스의 보물상자)").matcher(text);
+  if(!chest.find())return null;
+  String action=chest.group();
+  while(chest.find())if(!chest.group().equals(action))return null;
+  JSONArray chain=new JSONArray().put(pair(topic,"")).put(pair(support,"")).put(pair(result,""));
+  return new JSONObject().put("combination",chain).put("level","최대 레벨")
+    .put("action",action+" 열기").put("exception","스테이지별 조건 미확인");
+ }
  void discoveryGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=norm(d.title()),slug=norm(game);
   if(!title.contains(slug)||title.matches(".*"+Pattern.quote(slug)+"[0-9].*"))return;

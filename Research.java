@@ -1693,18 +1693,25 @@ class Research {
   }
   return null;
  }
+ static String numberedEdition(String game){
+  String[] words=game.split(" +");
+  if(words.length!=3||words[0].length()<3||words[2].length()<3||words[1].length()!=1)return game;
+  int n=" 일이삼사오육칠팔구".indexOf(words[1]);
+  return n>0?words[0]+" "+n+" "+words[2]:game;
+ }
  static Page rankedGuide(String game,String q,String topic)throws Exception{
   if(q.equals(topic+" 룬 순서")){
-   try{
-    Document db=koreanResults(game+" "+topic+" 룬워드");
+   for(String title:new LinkedHashSet<>(Arrays.asList(game,numberedEdition(game))))try{
+    Document db=koreanResults(title+" "+topic+" 룬워드");
     for(Element a:db.select("a[href^=https]")){
-     if(!norm(a.text()).startsWith(norm(topic+" 아이템 DB "+game)))continue;
+     if(!norm(a.text()).startsWith(norm(topic+" 아이템 DB "+title)))continue;
      String link=a.absUrl("href");
      if(!Web.safe(link))continue;
      Document doc=Web.doc(link);
      if(!Web.host(doc.location()).equals(Web.host(link)))break;
      Page p=new Page(doc.location());
-     p.facts.guide=Evidence.socketList(doc,game,topic);
+     p.facts.guide=Evidence.socketList(doc,title,topic);
+     if(p.facts.guide!=null&&!title.equals(game))p.facts.guide.put("edition",title);
      if(p.facts.guide!=null){p.add(topic,doc.title(),p.url);p.score=300;return p;}
      break;
     }
@@ -1823,6 +1830,19 @@ class Research {
    }finally{rule.cancel(true);}
   }
   if(q.equals(topic+" 무기 추천"))return koreanGuide(game,q,topic);
+  if(q.equals(topic+" 진화 조합"))try{
+   for(Element a:weaponLinks(game+" "+q)){
+    if(!a.text().startsWith(game+" 무기 진화 "))continue;
+    String url=destination(a);
+    if(!Web.safe(url))continue;
+    Document doc=Web.doc(url);
+    if(!Web.host(doc.location()).equals(Web.host(url)))break;
+    Page p=new Page(doc.location());
+    p.facts.guide=Evidence.formulaGuide(doc,game,topic);
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+    break;
+   }
+  }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
   boolean season=q.equals(topic+" 이번 시즌 인기 빌드 패시브");
   if(season||q.equals(topic+" 룬 순서")){
    try{

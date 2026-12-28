@@ -861,7 +861,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명 확인 필요')
  }
- const counted=/^([가-힣A-Za-z0-9'-]{2,22}) +룬(?:을)? *(두|세|네|다섯|여섯|[2-6]) *개 *(?:넣는|박는|끼우는) *순서(?: *알려 *줘| *뭐야)?[?!.]*$/.exec(q)
+ const counted=/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(두|세|네|다섯|여섯|[2-6]) *개 *(?:(?:넣는|박는|끼우는) *순서(?: *알려 *줘| *뭐야)?|(?:무슨|어떤) *순서로 *(?:넣어|박아|끼워))[?!.]*$/.exec(q)
  if(counted&&title&&!follow&&safe(counted[1]))
   return submit(counted[1]+' 룬 순서','guide',counted[1],null,null,{slots:spokenCount(counted[2])})
  const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:에|시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개(?:나)? *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
@@ -1034,7 +1034,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   })
  }
  const socketOrder=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,22}?) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(?:뭐부터|어떤 *순서|어떤 *순으로|(?:넣는 *)?순서)/)
- const passive=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(진화|돌파|업그레이드)(?:시키려면|하려면|할 때|하려는데) *(?:무슨|어떤|어느)? *(?:패시브|지원품|보조 *스킬|장신구)/)
+ const passive=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(진화|돌파|업그레이드)(?:시키려면|하려면|할 때|하려는데| 때) *(?:무슨|어떤|어느)? *(?:패시브|지원품|보조 *스킬|장신구)/)
  const combine=passive||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
  if(title&&!follow&&(socketOrder||combine)){
   const phrase=(socketOrder||combine)[1].trim()
