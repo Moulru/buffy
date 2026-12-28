@@ -1124,7 +1124,7 @@ function showFacts(c){
    const first=g.metrics[0],focus=g.target
    $('tag').innerHTML=I('layers')+(g.upgrade?'강화 확률':'거리별 피해량')
    $('title').textContent=c.subject+'　'+(g.upgrade?first[0]:g.labels[focus]+' 피해량')
-   $('desc').textContent=g.context||'출처 표 기준'
+   $('desc').textContent=(g.context||'출처 표 기준')+(g.secondPatch?.startsWith('패치')&&g.context?.startsWith('패치')&&g.context!==g.secondPatch?' · 출처별 패치 다름':'')
    const label=g.upgrade?'구간':'거리'
    const row=(items,tag)=>'<div>'+items.map((v,i)=>'<'+tag+(i===focus+1?' class="focus"':'')+'>'+esc(v)+'</'+tag+'>').join('')+'</div>'
    el.innerHTML='<section class="readings">'+

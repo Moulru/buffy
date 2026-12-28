@@ -1412,11 +1412,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  // Keep numeric endpoints and the requested body region out of the subject.
  const stage=q.match(/^(.{2,26}?) +(\d{1,3})(성|강|레벨|단계)\s*(?:에서|부터|→|->)\s*(\d{1,3})\3(?:으로|로|까지)?\s*(?:강화\s*)?성공\s*(?:확률|률)/)
- const impact=q.match(/^(.{2,26}?) +(머리|헤드샷|헤드|몸통|몸샷|다리)\s*(?:데미지|대미지|피해량)/)
+ const impact=q.match(/^(.{2,26}?) +(머리|헤드샷|헤드|몸통|몸샷|다리)\s*((?:한|1) *발(?:당|의)? *)?(?:데미지|대미지|피해량)/)
  const stat=stage||impact
  if(title&&spoken&&!follow&&stat&&safe(stat[1])&&stat[1].split(/ +/).length<=3&&digest(stat[1])!==digest(title)){
   const part=impact&&(/헤드/.test(impact[2])?'머리':impact[2]==='몸샷'?'몸통':impact[2])
   const detail=stage?stage[2]+stage[3]+' '+stage[4]+stage[3]+' 성공 확률':part+' 피해량'
+  if(impact?.[3]&&/^[가-힣A-Za-z0-9 -]+$/.test(stat[1])&&!/비교|이랑|하고|대신/.test(stat[1])&&/^ *(?:얼마야|몇이야|알려 *줘)?[?!.]*$/.test(q.slice(impact[0].length)))
+   return submit(stat[1]+' '+detail,'guide',stat[1])
   return think(promptFor('Extract only the name of the weapon or upgrade system in this Korean game question. Copy its name exactly, without levels or stats. Return 0 if unrelated.',q),16,raw=>{
    if(!digest(raw).startsWith(digest(stat[1]))||!digest(q).includes(digest(raw)))return classify()
    submit(stat[1]+' '+detail,'guide',stat[1])
