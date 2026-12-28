@@ -275,10 +275,10 @@ function catchBatch(q){
  return count>=1&&count<=999?{subject:m[1],count}:null
 }
 function pullBalance(q){
- const direct=/^(?:지금 +)?([가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *뽑을 *수 *있(?:어|나|을까|어요)[?!. ]*$/.exec(q)
+ const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *(?:뽑을 *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
-  const currency=direct[1].replace(/[은는]$/,'')
+  const currency=direct[1].replace(/ +/g,' ').replace(/[은는]$/,'')
   if(balance<=9999999&&currency.length>=2)return {currency,balance,capacity:true,showGap:true}
   return null
  }
@@ -494,7 +494,7 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
   wallet=pullBalance(q)
   if(wallet?.capacity)q=wallet.currency+' 단차 비용'
   else if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
-  else if(/(?:[0-9]|천|백|십|만).*개.*몇 *(?:번|회).*뽑을 *수/.test(q)){
+  else if(/(?:[0-9]|천|백|십|만).*개.*몇 *(?:번|회).*(?:뽑을 *수|뽑아)/.test(q)){
    if(spoken&&!held)speechBusy('재화·수량 확인 필요')
    return toast('재화 이름과 수량을 구분하지 못했어요')
   }
@@ -818,6 +818,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명 확인 필요')
  }
+ // A joint request must precede the single-stat match.
+ const weaponBundle=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +(?:가격|구매가)(?:이랑|하고|과|랑) +(?:탄창|장탄수)(?:에|은|는|이|가)? *몇 *발(?:인지|이야|인가요)?(?: +알려 *줘)?[.?!]*$/.exec(q)
+ if(title&&!follow&&weaponBundle&&safe(weaponBundle[1]))
+  return submit(weaponBundle[1]+' 구매 가격 탄창','guide',weaponBundle[1])
  // A bare, explicit capacity question already contains the search subject.
  const capacity=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +(?:탄창|장탄수)(?:에|은|는|이|가)? *몇 *발(?:이야|인가요|이지|이냐)?[.?!]*$/)
  if(title&&!follow&&capacity&&safe(capacity[1])&&!/(?:은|는|이|가|대탄|확장|대용량|한|기본|보라|파랑|예비탄)$/.test(capacity[1]))

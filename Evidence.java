@@ -1552,6 +1552,7 @@ final class Evidence {
  // A planner may document a per-pull price without listing a ten-pull bundle.
  // Match the complete title before the currency, including edition numbers.
  static boolean plannerTitle(String title,String game,String currency){
+  title=title.split(" [|] ",2)[0];
   int at=title.indexOf(" "+currency);
   if(at<=0||currency.isEmpty()||!title.endsWith("계산기"))return false;
   String rest=title.substring(at+1+currency.length());
@@ -1617,9 +1618,10 @@ final class Evidence {
  }
  void plannerPrice(Document doc,String game,String currency)throws JSONException{
   String title=doc.title().trim(),body=doc.body().text();
-  if(!currency.matches("[가-힣A-Za-z]{2,12}")||body.length()>150000||
+  boolean conversion=doc.select("h1").text().equals(currency+" 수급")&&title.startsWith(game+" "+currency+" 수급 ");
+  if(!currency.matches("[가-힣A-Za-z]{2,12}|[가-힣]{1,7}의 [가-힣]{2,6}")||body.length()>150000||
      !plannerTitle(title,game,currency)||
-     !body.contains(title)||!Pattern.compile("뽑기|모집|소환|헤드헌팅|가챠|추첨").matcher(body).find())return;
+     (!conversion&&!body.contains(title))||!Pattern.compile("뽑기|모집|소환|헤드헌팅|가챠|추첨").matcher(body).find())return;
   Matcher prices=Pattern.compile("1회당 "+Pattern.quote(currency)+" ([1-9][0-9]{0,4})개").matcher(body);
   int unit=0;
   while(prices.find()){
@@ -1628,6 +1630,16 @@ final class Evidence {
    int cost=Integer.parseInt(prices.group(1));
    if(context.matches(".*(할인|이벤트 가격|변경 전|과거|첫 회|첫 구매).*")||unit!=0&&unit!=cost)return;
    unit=cost;
+  }
+  if(conversion){
+   Matcher cost=Pattern.compile(Pattern.quote(currency)+" ([1-9][0-9]{0,4})개를 1회로 계산").matcher(body);
+   while(cost.find()){
+    String near=body.substring(Math.max(0,cost.start()-40),cost.end());
+    if(!near.contains("뽑기")||near.matches(".*(할인|변경 전|과거|첫 회|첫 구매|이벤트).*"))return;
+    int amount=Integer.parseInt(cost.group(1));
+    if(unit!=0&&unit!=amount)return;
+    unit=amount;
+   }
   }
   // Some income planners express one pull as either currency or a ticket.
   if(doc.select("h1").text().equals(title)&&body.contains("보유 "+currency)){
