@@ -149,8 +149,8 @@ function spokenPhase(q){
  return {name,mode:prefix?prefix[1]:suffix[2],stage:Number(tail[2])||' 일이삼사오육칠팔구'.indexOf(tail[2])}
 }
 function materialQuestion(text){
- const m=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
- if(!m||!safe(m[1])||!safe(m[3]))return null
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
+ if(!m||m[1].length<2||!safe(m[1])||!safe(m[3]))return null
  const goal=m[2]==='하나'?1:spokenCount(m[2].slice(0,-1).trim())
  return goal>=1&&goal<=999?{subject:m[1],goal,ingredient:m[3]}:null
 }

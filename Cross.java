@@ -32,8 +32,42 @@ final class Cross {
   int a=x/28%21,b=y/28%21;
   return (a==13&&b==18)||(a==18&&b==13);
  }
+ // Compare just the title. A recognizer may attach the verb to the name
+ // or include a different topic particle on the introductory adverb.
+ private static final java.util.regex.Pattern INTRO=java.util.regex.Pattern.compile(
+   "^((?:지금|오늘|요즘)(?:은)? +)([가-힣 ]{4,32}?)( *(?:하고 *있어|켰어|하는 *중이야)[.?!]?)$");
+ // Restrict to close vowel pairs with a glide or rounding difference.
+ private static boolean closeVowels(int x,int y){
+  int a=x/28%21,b=y/28%21,lo=Math.min(a,b),hi=Math.max(a,b);
+  return ((lo==0||lo==1||lo==4||lo==5)&&hi==lo+2)||(lo==8&&hi==12)||(lo==13&&hi==17)||
+    (lo==17&&hi==18)||backVowels(x,y);
+ }
+ private static String introRepair(String text,String heard,java.util.function.Supplier<String> secondView){
+  java.util.regex.Matcher w=INTRO.matcher(text),s=INTRO.matcher(heard);
+  if(!w.matches()||!s.matches()||!key(w.group(3)).equals(key(s.group(3))))return text;
+  String a=key(w.group(2)),b=key(s.group(2));
+  if(a.length()<4||a.length()!=b.length()||a.equals(b))return text;
+  int mismatch=-1;
+  for(int i=0;i<a.length();i++){
+   int x=a.charAt(i)-'가',y=b.charAt(i)-'가';
+   if(x==y)continue;
+   if(mismatch>=0||x/588!=y/588||x%28!=y%28||!closeVowels(x,y))return text;
+   mismatch=i;
+  }
+  java.util.regex.Matcher check=INTRO.matcher(secondView.get());
+  if(!check.matches()||!key(check.group(3)).equals(key(w.group(3)))||!key(check.group(2)).equals(b))return text;
+  String title=w.group(2);
+  int pos=0;
+  for(int i=0;i<title.length();i++){
+   if(title.charAt(i)==' ')continue;
+   if(pos++!=mismatch)continue;
+   return w.group(1)+title.substring(0,i)+b.charAt(mismatch)+title.substring(i+1)+" "+w.group(3).trim();
+  }
+  return text;
+ }
  static String select(String text,String heard,java.util.function.Supplier<String> secondView){
   if(heard.isEmpty()||text.isEmpty()||Utterance.broken(heard)||!near(text,heard))return text;
+  if(INTRO.matcher(text).matches())return introRepair(text,heard,secondView);
   // At a word boundary a following stop can be decoded as a coda.
   // Only use a full syllable emitted by the other model, anchored
   // on both sides. Do not change numbers or multiple boundaries.
