@@ -88,7 +88,7 @@ final class LocalSpeech extends ModelFile {
      if(!live(id))break;
     }
     final String heard=other;
-    String text=Utterance.recognize(prompt,terms->{
+    String text=Utterance.recognize(Cross.prompt(prompt,heard),terms->{
      byte[] bytes=decode(handle,clip.input(terms,heat),terms,heat>=2?1:3,Cross.context(clip,terms,heat,heard));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();

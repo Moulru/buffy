@@ -1,5 +1,10 @@
 package app.sidekick.guide;
 final class Cross {
+ // A weak aspirate on a short introduction can make Whisper attach
+ // a stop to the title. Avoid both domain priming and intro padding.
+ static String prompt(String prompt,String heard){
+  return heard.matches("(?:오늘|요즘|지금) +[가-힣]{3,16} *[가-힣]혔어[.?!]?")?"":prompt;
+ }
  static String key(String s){return s.replaceAll("[^가-힣A-Za-z0-9]","");}
  static boolean near(String a,String b){
   a=java.text.Normalizer.normalize(key(a),java.text.Normalizer.Form.NFD);
@@ -67,6 +72,12 @@ final class Cross {
  }
  static String select(String text,String heard,java.util.function.Supplier<String> secondView){
   if(heard.isEmpty()||text.isEmpty()||Utterance.broken(heard)||!near(text,heard))return text;
+  // Only reconstruct the launch verb if both readings agree on every
+  // preceding syllable and the raised-pitch pass confirms the boundary.
+  if(text.matches("(?:오늘|지금|요즘) +[가-힣 ]{4,24}켓어[.?!]?")&&
+     key(text).replaceFirst("켓어$","혔어").equals(key(heard))&&
+     key(heard).equals(key(secondView.get())))
+   return text.replaceFirst(" *켓어([.?!]?)$"," 켰어$1");
   if(INTRO.matcher(text).matches())return introRepair(text,heard,secondView);
   // At a word boundary a following stop can be decoded as a coda.
   // Only use a full syllable emitted by the other model, anchored

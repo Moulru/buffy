@@ -75,6 +75,13 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  E("transcribed('오늘 연습왕국 켰어');transcribed('푸른 기사 기력 몇 들어?')")
+  assert E("!window.ai&&args[2]==='푸른 기사 기력 소모량'&&args[3]==='푸른 기사'")
+  E("transcribed('푸른 기사 수정 몇 들어?')")
+  assert E("!window.ai&&args[2]==='푸른 기사 수정 배치 비용'&&args[3]==='푸른 기사'")
+  assert not errors,errors
+  t,errors=open_app(p)
+  E=t.evaluate
   E("transcribed('지금 연습왕국 하고 있어');transcribed('번개 쿨타임 몇 초야?')")
   assert E("!window.ai&&args[2]==='번개 기본 재사용 시간'&&args[3]==='번개'")
   assert not errors,errors

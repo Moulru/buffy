@@ -11,6 +11,14 @@ public class CrossCheck {
   keep("새로운 이름","");
   keep("","새로운 이름");
   keep("북두성 가방","전혀 다른 말");
+  String joined="지금 구름나라켓어.", weak="지금 구름나라혔어";
+  if(!Cross.prompt("목록",weak).isEmpty()||!Cross.prompt("목록","").equals("목록"))
+   throw new AssertionError("unbiased launch");
+  if(!Cross.select(joined,weak,()->weak).equals("지금 구름나라 켰어."))throw new AssertionError("launch");
+  if(!Cross.select(joined,weak,()->joined).equals(joined))throw new AssertionError("launch veto");
+  keep(joined,"지금 구름나비혔어");
+  keep("오늘 노을나라 2켓어","오늘 노을나라 2혔어");
+  keep("오늘 열쇠가 박혔어","오늘 열쇠가 박혔어");
   String raw="지금 하늘 도로하고 있어.";
   String other="지금은 하늘됴로 하고 있어";
   String checked="지금 하늘됴로 하고 있어";

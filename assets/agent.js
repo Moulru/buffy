@@ -1239,11 +1239,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const unitCost=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +([가-힣]{2,8}?) *(?:몇 *(?:개 *)?(?:들어|드냐|드니))/)
  if(title&&!follow&&(grade||unitCost)){
   const phrase=(grade||unitCost)[1].trim()
+  const field=grade?'희귀도 정보':unitCost[2].replace(/(.{2,})[이가은는]$/,'$1')+' 배치 비용'
+  const lookup=name=>submit(name+' '+field,'guide',name)
+  // The model may only remove a trailing particle. Skip inference when none is present.
+  if(!/[은는이가]$/.test(phrase))return lookup(phrase)
   return think(promptFor('Copy only the full name, keeping the original spelling and spaces. Remove topic particles.',phrase),18,raw=>{
    const name=raw.trim()
-   const subject=safe(name)&&name.length>=2&&['','은','는','이','가'].some(p=>name+p===phrase)?name:phrase
-   const field=grade?'희귀도 정보':unitCost[2].replace(/(.{2,})[이가은는]$/,'$1')+' 배치 비용'
-   submit(subject+' '+field,'guide',subject)
+   return lookup(safe(name)&&name.length>=2&&name===phrase.slice(0,-1)?name:phrase)
   })
  }
  const gear=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([가-힣]{2,8}) +(몇 *칸|누구한테|누구에게)/)
