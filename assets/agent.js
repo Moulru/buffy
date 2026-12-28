@@ -200,7 +200,7 @@ const patterns=[
  [/수확|며칠.*자라/,'성장 기간'],
  [/(에너지|마나|기력)(얼마|몇|소모|필요|비용)/,'소모량'],
  [/몇칸|누구한테|누구에게/,"조건"],
- [/(?:진화|업그레이드|강화).*(?:조합|합쳐|합치)|조합.*진화|해금조건|잠금해제/,"조건"],
+ [/(?:진화|업그레이드|강화).*(?:조합|합쳐|합치)|조합.*진화|해금조건|어떻게해금|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
  [/룬(?:을)?(?:[2-6두세네다섯여섯]+개(?:넣는|박는|끼우는)순서|뭐부터|어떤순|순서|넣는순서|박는순서|끼우는순서)|진화.*사탕/,"조건"],
@@ -714,7 +714,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  function selectGame(proposal,rest,decisionForTitle){
   if(!proposal||!digest(proposal)||!safe(proposal)||!digest(q).includes(digest(proposal))||proposal.length<2||proposal.length>38){
-   const uncertain=spoken&&!title&&gameHint&&labels[decisionForTitle]
+   const uncertain=spoken&&!title&&(gameHint&&labels[decisionForTitle]||decisionForTitle==='게임 시작')
+   if(uncertain&&decisionForTitle==='게임 시작'){gameHint=null;syncSpeech()}
    nextTurn()
    if(uncertain)speechBusy('게임명 확인 필요')
    return
@@ -832,6 +833,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개 *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
  if(fromSpecies&&title&&!follow&&safe(fromSpecies[1]))
   return submit(fromSpecies[1]+' 진화에 필요한 사탕','guide',fromSpecies[1])
+ const unlockAsk=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,22}(?: +[가-힣A-Za-z0-9'-]{1,16}){0,2}) +어떻게 *해금(?:해요?|하죠|하나요|하는 *거야)[?!.]*$/)
+ if(title&&!follow&&unlockAsk&&safe(unlockAsk[1]))
+  return submit(unlockAsk[1]+' 해금 조건','guide',unlockAsk[1])
  const runeOrder=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *건데|만드는데|제작하는데)[, .]+룬(?:을)? *(?:넣는|박는|끼우는) *순서(?:가|는)? *(?:뭐야|뭐예요|알려 *줘|어떻게 *돼)?[?!.]*$/)
  if(title&&!follow&&runeOrder&&safe(runeOrder[1]))
   return submit(runeOrder[1]+' 룬 순서','guide',runeOrder[1])
@@ -998,10 +1002,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const combine=passive||q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) +(?:업그레이드|강화|진화)(?:하려면|할 때|하려는데) *(?:뭐랑|어떤 .{1,10}) *(?:합쳐|합치|조합)/)
  if(title&&!follow&&(socketOrder||combine)){
   const phrase=(socketOrder||combine)[1].trim()
+  // The model may only strip an object particle. Skip it when that edit is impossible.
+  const suffix=socketOrder?' 룬 순서':passive?.[2]==='돌파'?' 돌파 조합':' 진화 조합'
+  if(passive&&safe(phrase)&&!/[을를]$/.test(phrase))return submit(phrase+suffix,'guide',phrase)
   if(safe(phrase))return think(promptFor('Copy only the item name exactly, without a trailing object particle.',phrase),16,raw=>{
    const name=raw.trim()
    const item=safe(name)&&name.length>=2&&['','을','를'].some(p=>name+p===phrase)?name:phrase
-   submit(item+(socketOrder?' 룬 순서':passive?.[2]==='돌파'?' 돌파 조합':' 진화 조합'),'guide',item)
+   submit(item+suffix,'guide',item)
   })
  }
  // A bare ascension request has no stage or inventory. Ask for labeled totals.

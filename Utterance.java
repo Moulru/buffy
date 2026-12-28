@@ -135,6 +135,19 @@ final class Utterance {
   return "";
  }
  private static final int FRAME=320, PRE=11;
+ // A persistent microphone offset can mask quiet speech in the noise gate.
+ // Only subtract a bias confirmed across three consecutive 20 ms frames.
+ private int previousMean,stableFrames;
+ void center(short[] frame){
+  int total=0;
+  for(short sample:frame)total+=sample;
+  int mean=total/FRAME;
+  stableFrames=Math.abs(mean-previousMean)<=24?Math.min(3,stableFrames+1):1;
+  previousMean=mean;
+  if(stableFrames<3||Math.abs(mean)<96)return;
+  for(int i=0;i<FRAME;i++)
+   frame[i]=(short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,frame[i]-mean));
+ }
  // Lift quiet onsets for VAD only. Keep decoder PCM and noise measurements unchanged.
  private final short[] detection=new short[FRAME];
  short[] detectionFrame(short[] frame){
@@ -153,8 +166,10 @@ final class Utterance {
  // Ignore VAD hangover on silent frames when measuring sustained fan-like noise.
  private int measured;
  private long sum,squares;
+ // Bound squared sums for 500 frames. Require two seconds for louder stationary noise.
+ private static final int FLOOR_LIMIT=1024*FRAME;
  private boolean steadyNoise(){
-  if(maxLevel<=160*FRAME&&measured>=50&&measured*5>=voice*4&&
+  if(maxLevel<=FLOOR_LIMIT&&measured>=(maxLevel<=160*FRAME?50:100)&&measured*5>=voice*4&&
      squares*measured*100<=sum*sum*101)return true;
   return voice>=30&&minLevel>0&&maxLevel<=96*FRAME&&maxLevel*2<=minLevel*3;
  }
@@ -172,7 +187,7 @@ final class Utterance {
   System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
   if(speech){
    voice++;quiet=0;
-   if(maxLevel<=160*FRAME){
+   if(maxLevel<=FLOOR_LIMIT){
     int level=0;
     for(short sample:frame)level+=Math.abs((int)sample);
     if(level>0){measured++;sum+=level;squares+=(long)level*level;}

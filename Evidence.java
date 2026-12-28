@@ -1993,6 +1993,21 @@ final class Evidence {
     guide=new JSONObject().put("unlockText",condition).put("warning",warning).put("matchedName",topic);
     return true;
    }
+   // Only accept a single labelled requirement on the exact item page.
+   if(d.select("h1").size()==1&&norm(d.selectFirst("h1").text()).equals(norm(topic))){
+    String condition="";
+    for(Element label:d.select("dl dt")){
+     if(!norm(label.text()).matches("해금조건|잠금해제조건"))continue;
+     Element value=label.nextElementSibling();
+     if(!condition.isEmpty()||value==null||!value.tagName().equals("dd"))return false;
+     condition=value.text();
+     if(!condition.matches(".{2,55}기")||condition.matches(".*(아니|않|과거|이전 버전|루머|불가능).*"))return false;
+    }
+    if(!condition.isEmpty()){
+     guide=new JSONObject().put("unlockText",condition).put("warning","").put("matchedName",topic);
+     return true;
+    }
+   }
    // A matching row can supply art and an effect, never an inferred unlock condition.
    for(Element tr:d.select("tr")){
     if(tr.childrenSize()<3||!tr.select("table").isEmpty())continue;

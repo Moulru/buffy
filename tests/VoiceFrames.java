@@ -97,6 +97,18 @@ public class VoiceFrames {
   }
   java.util.Arrays.fill(faint,(short)0);
   for(int i=0;i<30;i++)if(quietGate.add(faint,false)!=null)throw new AssertionError("steady background");
+  for(int i=0;i<200;i++){
+   java.util.Arrays.fill(frame,(short)(720+i%13));
+   quietGate.add(frame,true);
+  }
+  java.util.Arrays.fill(frame,(short)0);
+  for(int i=0;i<30;i++)if(quietGate.add(frame,false)!=null)throw new AssertionError("fan");
+  for(int i=0;i<3;i++){
+   java.util.Arrays.fill(frame,(short)-600);
+   frame[0]=-540;
+   quietGate.center(frame);
+   if(frame[0]!=(i<2?-540:59))throw new AssertionError("persistent offset");
+  }
   Utterance floor=new Utterance();
   for(int pass=0;pass<2;pass++){
    for(int i=0;i<50;i++){

@@ -690,7 +690,7 @@ class Research {
   if(Evidence.milestone.matcher(q).find()){terms=topic+" 랭크업 임무 표";alt=topic+" 랭크업 재료 표";}
   if(q.endsWith(" 필요 체력")){terms=topic+" 하트";alt=topic+" 획득 조건";}
   if(Evidence.combo(q))alt=q.endsWith(" 돌파 조합")?"스킬 돌파 조합표":"무기 목록";
-  if(Evidence.unlockRule(q))alt=topic+" 잠금 해제";
+  if(Evidence.unlockRule(q))alt=topic.contains(" ")?topic.substring(0,topic.lastIndexOf(' '))+" 해금":topic+" 잠금 해제";
   if(Evidence.production(q))alt=topic+" 광물 가스 보급품";
   if(Evidence.budget(q)){
    terms="천장 "+topic;alt=topic+" 픽업 천장";
@@ -952,7 +952,8 @@ class Research {
     continue;
    }
    if(Evidence.discovery(q)){
-    if(norm(a.text()).contains(norm(game))&&(line.contains(norm(topic))||line.matches(".*(목록|도감|해금|진화).*")))checkMeta.add(new String[]{a.text(),preview,url});
+    String stem=Evidence.unlockRule(q)&&topic.contains(" ")?topic.substring(0,topic.lastIndexOf(' ')):topic;
+    if(norm(a.text()).contains(norm(game))&&(line.contains(norm(stem))||line.matches(".*(목록|도감|해금|진화).*")))checkMeta.add(new String[]{a.text(),preview,url});
     continue;
    }
    if(Evidence.needsStats(q)&&norm(a.text().split("/")[0]).equals(norm(game))&&a.text().matches(".+/(무기|장비|아이템)/.+")){
