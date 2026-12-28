@@ -203,7 +203,7 @@ const patterns=[
  [/(?:진화|업그레이드|강화).*(?:조합|합쳐|합치)|조합.*진화|해금조건|잠금해제/,"조건"],
  [/(광물|미네랄).*가스|생산비용/,"생산 비용"],
  [/천장|몇뽑/,"천장 확률"],
- [/룬(?:을)?(?:뭐부터|어떤순|순서|넣는순서|박는순서|끼우는순서)|진화.*사탕/,"조건"],
+ [/룬(?:을)?(?:[2-6두세네다섯여섯]+개(?:넣는|박는|끼우는)순서|뭐부터|어떤순|순서|넣는순서|박는순서|끼우는순서)|진화.*사탕/,"조건"],
  [/(?:재장전|장전)(?:시간|몇초)/,'재장전 시간'],
  [/대탄|탄창|장탄수/,"구매 가격 탄창"],
  [/하트몇|체력몇|어디까지깨|어디까지밀/,"획득 조건"],
@@ -614,8 +614,8 @@ function siteRequest(q){
 // Only a separate, final spoken installment number in a game introduction.
 function spokenEdition(name){
  if(speechLabels().includes(name))return name
- const part=/^([가-힣A-Za-z]{2,14}(?: +[가-힣A-Za-z]{2,12}){0,2}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)$/.exec(name)
- return part&&digest(part[1]).length>=3?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2):name
+ const part=/^([가-힣A-Za-z]{2,14}(?: +[가-힣A-Za-z]{2,12}){0,2}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)( +[가-힣A-Za-z]{3,16})?$/.exec(name)
+ return part&&digest(part[1]).length>=3?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2)+(part[3]||''):name
 }
 function intro(q){
  const m=q.match(/^(?:(?:나|우리|요즘은?|어제|지금[은의]?|오늘은?|이번에|근데|혹시|다시)\s+)*(.{2,38}?)(?:을|를)?\s*(?:다시 +)?(?:하고\s?있|하는\s?중|하는\s?증이야$|하는데|해\s?봤|시작했|켰어|깔았|플레이하|복귀했|재밌|재미있|해\s?볼까|해\s?보자|할까|하자|하는\s?거)[가-힣]*[ ,.?!]*(.*)$/)
@@ -666,6 +666,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  // A verb fragment fused to a start phrase can poison the next Whisper prompt.
  // Keep established names, but don't learn a new title from this ambiguous pattern.
  if(spoken&&hint&&!hint.rest&&(/^(?:오늘|지금|요즘|어제|이번)(?:으로|로) +/.test(hint.name)||
+    (/^[가-힣]{1,3}[을를] +/.test(hint.name)&&/켰어[.?!]*$/.test(q))||
+    (/ [가-힣]하고 *있어[.?!]*$/.test(q)&&hint.name.includes(' ')&&spokenEdition(hint.name)===hint.name)||
     (/ [가-힣]켰어[.?!]*$/.test(q)&&hint.name.includes(" ")&&spokenEdition(hint.name)===hint.name)||
     /(?:[을를] +[가-힣](?:에(?:는|서)?|엔)? *|[이가] +[가-힣])켰어[.?!]*$/.test(q))&&
     !speechLabels().some(n=>digest(n)===digest(hint.name))){
@@ -818,6 +820,18 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const gateReward=gateText.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
  if(title&&!follow&&gateReward&&safe(gateReward[2]))
   return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])
+ // A count is a constraint, never an ingredient of the item name.
+ if(spoken&&!title&&!follow&&(/ +[2-6] *개 *(?:넣는|박는|끼우는) *순서/.test(q)||
+    /^[가-힣]{2,16} +진화(?:시키려면|하려면|할 *때) *사탕/.test(q))){
+  nextTurn()
+  return speechBusy('게임명 확인 필요')
+ }
+ const counted=/^([가-힣A-Za-z0-9'-]{2,22}) +룬(?:을)? *(두|세|네|다섯|여섯|[2-6]) *개 *(?:넣는|박는|끼우는) *순서(?: *알려 *줘| *뭐야)?[?!.]*$/.exec(q)
+ if(counted&&title&&!follow&&safe(counted[1]))
+  return submit(counted[1]+' 룬 순서','guide',counted[1],null,null,{slots:spokenCount(counted[2])})
+ const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개 *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
+ if(fromSpecies&&title&&!follow&&safe(fromSpecies[1]))
+  return submit(fromSpecies[1]+' 진화에 필요한 사탕','guide',fromSpecies[1])
  const runeOrder=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *건데|만드는데|제작하는데)[, .]+룬(?:을)? *(?:넣는|박는|끼우는) *순서(?:가|는)? *(?:뭐야|뭐예요|알려 *줘|어떻게 *돼)?[?!.]*$/)
  if(title&&!follow&&runeOrder&&safe(runeOrder[1]))
   return submit(runeOrder[1]+' 룬 순서','guide',runeOrder[1])

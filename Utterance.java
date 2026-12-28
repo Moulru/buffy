@@ -135,12 +135,27 @@ final class Utterance {
   return "";
  }
  private static final int FRAME=320, PRE=11;
+ // Lift quiet onsets for VAD only. Keep decoder PCM and noise measurements unchanged.
+ private final short[] detection=new short[FRAME];
+ short[] detectionFrame(short[] frame){
+  int peak=0;
+  for(short s:frame)peak=Math.max(peak,Math.abs((int)s));
+  if(peak<64||peak>=1024)return frame;
+  int gain=Math.min(4,2048/peak);
+  for(int i=0;i<FRAME;i++)detection[i]=(short)(frame[i]*gain);
+  return detection;
+ }
  private final short[] pcm=new short[FRAME*500];
  private int frames,voice,quiet,tailMs;
  // The VAD can stay open on a quiet, steady noise floor. Compare only
  // voiced frames so the end silence cannot masquerade as a volume change.
  private int minLevel=Integer.MAX_VALUE,maxLevel;
+ // Ignore VAD hangover on silent frames when measuring sustained fan-like noise.
+ private int measured;
+ private long sum,squares;
  private boolean steadyNoise(){
+  if(maxLevel<=160*FRAME&&measured>=50&&measured*5>=voice*4&&
+     squares*measured*100<=sum*sum*101)return true;
   return voice>=30&&minLevel>0&&maxLevel<=96*FRAME&&maxLevel*2<=minLevel*3;
  }
  long endedAt(long now){return now-tailMs;}
@@ -157,9 +172,10 @@ final class Utterance {
   System.arraycopy(frame,0,pcm,frames++*FRAME,FRAME);
   if(speech){
    voice++;quiet=0;
-   if(maxLevel<=96*FRAME){
+   if(maxLevel<=160*FRAME){
     int level=0;
     for(short sample:frame)level+=Math.abs((int)sample);
+    if(level>0){measured++;sum+=level;squares+=(long)level*level;}
     minLevel=Math.min(minLevel,level);
     maxLevel=Math.max(maxLevel,level);
    }
@@ -172,6 +188,7 @@ final class Utterance {
   int retained=frames-Math.max(0,quiet-30);
   short[] result=voice>=16&&!steadyNoise()?Arrays.copyOf(pcm,retained*FRAME):null;
   tailMs=quiet*20;
+  sum=squares=0;measured=0;
   frames=voice=quiet=maxLevel=0;minLevel=Integer.MAX_VALUE;
   return result;
  }

@@ -1760,6 +1760,22 @@ class Research {
  }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 진화에 필요한 사탕")){
+   int checked=0;
+   for(Element a:weaponLinks(game.replace(" ","")+" "+topic+" 진화")){
+    if(!norm(a.text()).contains(norm(topic+" 진화"))||!a.text().contains("사탕"))continue;
+    String link=destination(a);
+    if(!Web.safe(link))continue;
+    if(++checked>2||Thread.currentThread().isInterrupted())break;
+    try{
+     Document doc=Web.doc(link);
+     Page p=new Page(doc.location());
+     p.facts.evolutionCost(doc,game,topic);
+     if(p.facts.guide!=null){p.add(topic,doc.title(),p.url);p.score=300;return p;}
+    }catch(java.io.IOException ignored){}
+   }
+   return null;
+  }
   if(q.equals(topic+" 단차 비용"))return drawCost(game,q,topic);
   if(q.equals(topic+" 양손 필요 능력치")){
    Future<String[]> rule=readers.submit(()->gripRule(game));

@@ -1431,6 +1431,26 @@ final class Evidence {
   }
   return stages.length()==0?null:new JSONObject().put("passivePlan",stages).put("buildName",name);
  }
+ // The subject is the starting form. Do not invert a destination-based guide.
+ void evolutionCost(Document doc,String game,String topic)throws JSONException{
+  if(!topic.matches("[가-힣A-Za-z]{2,16}"))return;
+  String title=doc.title();
+  int end=title.indexOf(']');
+  if(!title.startsWith("[")||end<2||!norm(title.substring(1,end)).equals(norm(game))||
+     !title.substring(end+1).trim().startsWith(topic+" 진화"))return;
+  String text=doc.body().text();
+  if(text.length()>180000)return;
+  String name=Pattern.quote(topic);
+  Matcher rule=Pattern.compile(name+" 진화에(?:는)? "+name+"의 사탕 ([1-9][0-9]{0,4})개가 필요").matcher(text);
+  if(!rule.find())return;
+  String count=rule.group(1);
+  Matcher prices=Pattern.compile(name+"의 사탕 ([1-9][0-9]{0,4})개").matcher(title+" "+text);
+  while(prices.find())if(!prices.group(1).equals(count))return;
+  Matcher summary=Pattern.compile("사탕 ([1-9][0-9]{0,4})개").matcher(title);
+  if(!summary.find()||!summary.group(1).equals(count))return;
+  guide=new JSONObject().put("catalog",new JSONArray().put(pair(topic+"의 사탕",count+"개")))
+   .put("label","진화 비용").put("note",topic+" 진화 · 추가 조건 미확인");
+ }
  static boolean processQuery(String q){return q.endsWith(" 룬 순서")||q.endsWith(" 진화 사탕");}
  void processGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=norm(d.title());

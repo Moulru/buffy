@@ -85,6 +85,18 @@ public class VoiceFrames {
   String terms=new Utterance.Clip(new short[50000],0).prompt("시험장");
   if(!terms.startsWith("시험장, ")||!terms.contains("아이템")||!Utterance.recognize(terms,x->x,()->false).isEmpty()||
      !new Utterance.Clip(new short[50000],0).prompt("시험장, 별빛").equals("시험장, 별빛"))throw new AssertionError();
+  Utterance quietGate=new Utterance();
+  short[] faint=new short[320];
+  faint[10]=-180;
+  if(quietGate.detectionFrame(faint)[10]!=-720||faint[10]!=-180)throw new AssertionError("VAD changed PCM");
+  faint[0]=Short.MIN_VALUE;
+  if(quietGate.detectionFrame(faint)!=faint)throw new AssertionError("loud frame");
+  for(int i=0;i<100;i++){
+   java.util.Arrays.fill(faint,(short)(105+i%7));
+   quietGate.add(faint,true);
+  }
+  java.util.Arrays.fill(faint,(short)0);
+  for(int i=0;i<30;i++)if(quietGate.add(faint,false)!=null)throw new AssertionError("steady background");
   Utterance floor=new Utterance();
   for(int pass=0;pass<2;pass++){
    for(int i=0;i<50;i++){

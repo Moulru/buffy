@@ -844,6 +844,8 @@ function showFacts(c){
    $('tag').innerHTML=I('layers')+'룬 삽입 순서'
    $('title').textContent=c.subject
    $('desc').textContent=g.note
+   if(queryContext?.request===seq&&queryContext.slots&&queryContext.slots!==g.runes.length)
+    $('desc').textContent='수량 불일치 · 질문 '+queryContext.slots+'개 / 출처 '+g.runes.length+'개 · '+g.note
    const steps=g.runes.map((name,i)=>'<div><span>'+String(i+1).padStart(2,'0')+'</span><strong>'+esc(name)+'</strong></div>').join('<em>→</em>')
    const base=g.catalog.map(([key,value])=>'<div><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>').join('')
    el.innerHTML='<section class="discovery"><div class="chain sockets">'+steps+'</div><div class="fieldGuide"><div class="fieldList">'+base+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></div></section>'

@@ -33,7 +33,12 @@ if __name__=='__main__':
   assert E("!gameHint&&!window.args&&!window.ai")
   E("transcribed('오늘 연습왕국 켰어');transcribed('물약 다시 조합하는데 소리가나')")
   assert E("gameHint?.name==='연습왕국'&&names.length===1&&!window.args&&!window.ai")
-  for phrase,expected in [('은빛기사 얼음창 쿨타임이 몇 초야','은빛기사 얼음창 쿨타임'),
+  assert E("spokenEdition('연습왕국 투 확장판')==='연습왕국 2 확장판'")
+  E("transcribed('문을 연습왕국 켰어');transcribed('수정돌 세트 3개 넣는 순서 알려줘')")
+  assert E("!gameHint&&!window.args&&!window.ai")
+  for phrase,expected in [('고대갑옷 룬 세 개 넣는 순서 알려줘','고대갑옷 룬 순서'),
+                          ('푸른새 진화하려면 사탕 몇 개 필요해','푸른새 진화에 필요한 사탕'),
+                          ('은빛기사 얼음창 쿨타임이 몇 초야','은빛기사 얼음창 쿨타임'),
                           ('보라기사 하드 관문별 골드 얼마야','보라기사 하드 관문별 골드'),
                           ('은색 방패 만들려면 재료 몇 개씩 필요해','은색 방패 제작법 재료'),
                           ('보라기사 하드 이 페이즈 체력 얼마야','보라기사 하드 2페이즈 체력')]:
