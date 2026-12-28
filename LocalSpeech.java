@@ -13,13 +13,15 @@ final class LocalSpeech extends ModelFile {
  volatile String hints="";
  private long retryAfter; // Accessed only by the serial session executor.
  private final ExecutorService sessions=Executors.newSingleThreadExecutor();
+ final Witness witness;
  LocalSpeech(Main a){
   super(a,"speech.bin","speech.part",574041195L,
    "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin");
+  witness=new Witness(a);
  }
  void progress(int p){activity.js("speechProgress("+p+")");}
- void close(){closed=true;sessions.shutdown();}
+ void close(){closed=true;witness.stop();sessions.shutdown();}
  boolean live(int id){return !closed&&activity.visible&&activity.session==id;}
  void post(int id,String js){activity.runOnUiThread(()->{if(live(id))activity.js(js);});}
  void start(int id){sessions.execute(()->{
@@ -39,6 +41,8 @@ final class LocalSpeech extends ModelFile {
   int buffer=AudioRecord.getMinBufferSize(16000,channel,format);
   AudioRecord mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,channel,format,Math.max(buffer*2,16000));
   Utterance.Pending queue=new Utterance.Pending();
+  Second verifier=null;
+  boolean unavailable=false;
   Thread reader=new Thread(()->{
    Utterance gate=new Utterance();
    short[] frame=new short[320];
@@ -72,8 +76,20 @@ final class LocalSpeech extends ModelFile {
     post(id,"speechBusy('받아쓰는 중')");
     boolean[] repeated={false};
     String prompt=clip.prompt(hints);
+    String other="";
+    if(verifier!=null&&(!witness.active()||heat>=2)){
+     verifier.close();verifier=null;
+    }
+    if(heat==0&&hints.isEmpty()&&!unavailable&&witness.active()&&clip.pcm.length<=80000){
+     try{
+      if(verifier==null)verifier=witness.open();
+      if(verifier!=null)other=verifier.hear(clip.pcm);
+     }catch(RuntimeException|LinkageError e){unavailable=true;}
+     if(!live(id))break;
+    }
+    final String heard=other;
     String text=Utterance.recognize(prompt,terms->{
-     byte[] bytes=decode(handle,clip.input(terms,heat),terms,heat>=2?1:3,clip.minContext(terms,heat));
+     byte[] bytes=decode(handle,clip.input(terms,heat),terms,heat>=2?1:3,Cross.context(clip,terms,heat,heard));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
      repeated[0]|=Utterance.broken(result);
@@ -100,6 +116,11 @@ final class LocalSpeech extends ModelFile {
       text=missing?Utterance.Clip.recoveredIntro(second):Utterance.agreeOnTitle(text,second);
      }
     }
+    if(verifier!=null&&!unavailable&&live(id)&&activity.brain.heat()==0){
+     final Second witnessEngine=verifier;
+     try{text=Cross.select(text,heard,()->witnessEngine.alternate(clip.pcm));}
+     catch(RuntimeException|LinkageError e){unavailable=true;}
+    }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
     if(repeated[0]&&text.isEmpty()){
      post(id,"speechBusy('듣는 중');toast('받아쓰기가 깨지거나 반복돼 질문을 인식하지 못했어요')");
@@ -115,7 +136,7 @@ final class LocalSpeech extends ModelFile {
   }finally{
    reader.interrupt();
    try{if(mic.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)mic.stop();}
-   finally{reader.join();mic.release();}
+   finally{reader.join();mic.release();if(verifier!=null)verifier.close();}
   }
  }
 }

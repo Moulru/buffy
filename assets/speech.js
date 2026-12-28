@@ -287,6 +287,8 @@ function speechSettings(offer=false){
  '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
  (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
  '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+
+ (present&&window.Device&&Device.senseReady?(Device.senseReady()?choice('mic','SenseVoiceSmall 교차검증 '+(Device.senseActive()?'끄기':'켜기'),'Device.setSense(!Device.senseActive());speechSettings()'):
+ '<button id="senseInstall" class="choice" onclick="this.disabled=true;Device.installSense()">SenseVoiceSmall 교차검증 설치 · 240 MB (선택)</button>'):'')+
  (offer?choice('mic','기본 음성 인식으로 시작','closeModal();micStart()'):''))
 }
 function saveSpeechWords(){
@@ -336,4 +338,14 @@ function reviseTranscript(){
  q.value=q.placeholder
  clearTranscript()
  q.focus()
+}
+
+function senseProgress(n){
+ const b=$('senseInstall')
+ if(b){
+  b.disabled=n>=0
+  b.textContent=n<0?'교차검증 설치 재시도':n===101?'교차검증 설치됨':'교차검증 설치 중 '+n+'%'
+ }
+ if(n===101)toast('SenseVoiceSmall 설치 완료')
+ if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'교차검증 설치 실패')
 }

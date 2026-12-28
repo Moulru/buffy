@@ -152,6 +152,10 @@ public class Main extends Activity {
     }catch(Exception|LinkageError e){js("receive("+seq+",null)");}
    });
   }
+  @JavascriptInterface public boolean senseReady(){return local.witness.installed();}
+  @JavascriptInterface public boolean senseActive(){return local.witness.active();}
+  @JavascriptInterface public void setSense(boolean enabled){local.witness.enable(enabled);}
+  @JavascriptInterface public void installSense(){local.witness.install();}
   @JavascriptInterface public boolean speechReady(){return local.ready();}
   @JavascriptInterface public void installSpeech(){local.install();}
   @JavascriptInterface public void speechMode(boolean enabled,String words){

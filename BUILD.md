@@ -15,6 +15,13 @@ Linux x86_64에서 Bash, JDK 17, Python 3, CMake, zip, unzip, curl을 사용합�
 
 ```bash
 export SDK=/tmp/sdk AI=/tmp/ai
+# sherpa-onnx JNI와 Java API는 같은 버전을 사용합니다.
+base=https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.26
+curl -fsSL "$base/sherpa-onnx-v1.12.26.jar" -o "$SDK/sherpa.jar"
+curl -fsSL "$base/sherpa-onnx-v1.12.26-android-static-link-onnxruntime.tar.bz2" -o "$SDK/sherpa.tar.bz2"
+echo "6ecc577069e451602b080164d5699a70a354d73395682c887881bad2c56bf846  $SDK/sherpa.jar" | sha256sum -c -
+echo "7e8c758dc306ad88eb5a45c31f4d22a149f88677d4e7402bbad22320d09be696  $SDK/sherpa.tar.bz2" | sha256sum -c - &&
+ tar -xOjf "$SDK/sherpa.tar.bz2" ./jniLibs/arm64-v8a/libsherpa-onnx-jni.so >"$SDK/libsherpa-onnx-jni.so"
 curl -fL https://alphacephei.com/vosk/models/vosk-model-small-ko-0.22.zip -o assets/ko.zip
 bash engine/build.sh
 curl -fL https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.3 -o "$AI/whisper.tgz"

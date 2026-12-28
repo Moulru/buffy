@@ -28,6 +28,13 @@
 - 이름은 기기 내 받아쓰기 힌트입니다. 처음 듣는 이름이나 빠르게 말한 단어는 틀릴 수 있습니다. 말이 끝난 뒤 처리하는 데 시간이 걸립니다. 연속 발화는 최대 10초 단위로 나누며 처리 중 다음 발화 한 개만 대기합니다. 발열이 심하면 받아쓰기를 쉽니다.
 - 속도와 전력 소모가 중요할 때는 같은 메뉴에서 기본 인식으로 전환하고 마이크를 다시 켜세요.
 
+
+### 선택형 음성 교차검증
+
+Whisper가 설치된 기기는 음성 설정에서 SenseVoiceSmall 약 240 MB를 추가로 설치할 수 있습니다. 설치 후 이름 힌트가 없고 기기가 뜨겁지 않을 때 5초 이내 발화를 두 모델이 기기 안에서 처리합니다. 두 전사의 받침과 모음이 다를 때 발음과 앞뒤 음절을 대조하고 속도를 바꾼 음성으로 한 번 더 확인합니다. 인식한 이름을 자동으로 사전에 등록하지 않습니다. 새 모델은 오디오를 전송하지 않으며 추가 메모리와 시간이 필요합니다. 실험 기능이라 잘못된 이름을 그대로 읽거나 정상 발음을 잘못 고칠 수 있습니다.
+
+[SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) by FunAudioLLM / FunASR, Alibaba Group · [라이선스](https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md) · [INT8 ONNX 변환본](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)
+
 ## 알아두세요
 
 - PC 연결이나 유료 API 키가 필요하지 않습니다. 공개 웹 검색과 이미지 조회에는 인터넷이 필요합니다.
