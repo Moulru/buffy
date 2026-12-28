@@ -615,6 +615,8 @@ if __name__=='__main__':
   t,errors=open_app(p)
   E=t.evaluate
   assert E("spokenAdmission('하드 빛 몇 렙부터 갈 수 있어?').join(' ')==='빛 하드 입장 레벨'")
+  assert E("spokenAdmission('노멀 모래 몇 레벨부터 입장할 수 있어?').join(' ')==='모래 노말 입장 레벨'")
+  assert E("!spokenAdmission('노멀 하드 모래 몇 레벨부터 입장할 수 있어?')")
   assert E("!spokenAdmission('하드 안개 성 가려면 명성 얼마 필요해?')")
   assert E("!spokenAdmission('123456 가려면 명성 얼마 필요해?')")
   E("transcribed('지금 연습장 켰어');transcribed('시험 레이드 가려면 명성 얼마 필요해?')")

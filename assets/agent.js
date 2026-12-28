@@ -597,9 +597,9 @@ function inferGenre(fn){
 // Keep short-lived game hints locally. Never include the prior conversation in a web query.
 let gameHint=null
 function spokenAdmission(q){
- const level=/^(하드|노말|이지|익스트림|헬) +([가-힣A-Za-z0-9 ]{1,30}?) +몇 *(?:렙|레벨) *부터 *(?:갈 수|갈수|들어갈 수|입장할 수) *(?:있어|있지|있나요|있을까)[.?!]*$/.exec(q)
- if(level&&safe(level[2])&&!/하드|노말|이지|익스트림|헬/.test(level[2]))
-  return [level[2],level[1]+' 입장 레벨']
+ const level=/^(하드|노말|노멀|이지|익스트림|헬) +([가-힣A-Za-z0-9 ]{1,30}?) +몇 *(?:렙|레벨) *부터 *(?:갈 수|갈수|들어갈 수|입장할 수) *(?:있어|있지|있나요|있을까)[.?!]*$/.exec(q)
+ if(level&&safe(level[2])&&!/하드|노말|노멀|이지|익스트림|헬/.test(level[2]))
+  return [level[2],(level[1]==='노멀'?'노말':level[1])+' 입장 레벨']
  const fame=/^([가-힣A-Za-z0-9 ]{2,30}?) +(?:가려면|들어가려면|입장하려면) +명성(?:이)? *(?:얼마|몇) *(?:필요해|필요하지|필요한데|필요할까|필요한가요)[.?!]*$/.exec(q)
  if(fame&&safe(fame[1])&&!/하드|노말|이지|익스트림|헬/.test(fame[1]))return [fame[1],'입장 명성']
  return null

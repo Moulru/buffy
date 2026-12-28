@@ -333,3 +333,8 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 
 .catalog .fieldList .unitTiles{display:grid;grid-template-columns:repeat(10,1fr);gap:.45vw;background:none;padding:.6vh 0}
 .unitTiles i{height:2.6vh;background:#6de3cb;border-radius:.45vh}
+.partScores{width:29%;font-size:2.18vh;padding:1.8vh 1.4vw;border-radius:14px;background:#142330}
+.partScores strong{display:block;color:var(--mint);font-size:2.5vh}
+.partScores div{display:grid;grid-template-columns:1fr auto;gap:.5vh;margin-top:1.2vh;font-variant-numeric:tabular-nums}
+.partScores i{grid-column:1/-1;height:.6vh;background:#659fb8;border-radius:8px}
+.partScores div:first-of-type i{background:var(--mint)}

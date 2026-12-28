@@ -1114,7 +1114,11 @@ function showFacts(c){
     return '<div class="'+state+'"><span>'+esc(key)+'</span><b>'+esc(String(amount))+'</b></div>'
    }
    const feature=g.multiplier?'<div class="bestStat">공격 타입별 피해 배율</div>':weak?'<div class="bestStat">추천 속성 <b>'+esc(g.best.join(' · '))+'</b></div>':''
-   el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+picture(g.image)+'<div>'+feature+
+   const parts=weak&&Array.isArray(g.partScores)&&g.best.length===1?g.partScores.slice(0,5):[]
+   const bars=parts.length>=2&&parts[0][1]>0&&parts.every(([name,v])=>typeof name==='string'&&Number.isInteger(v)&&v>=0&&v<=parts[0][1])
+    ?'<section class="partScores"><strong>'+esc(g.best[0])+' 속성 육질</strong>'+parts.map(([name,v])=>
+     '<div><span>'+esc(name)+'</span><b>'+v+'</b><i style="width:'+100*v/parts[0][1]+'%"></i></div>').join('')+'</section>':''
+   el.innerHTML='<section class="fieldGuide '+(weak?'affinity':dense?'supplies dense':'supplies')+'">'+(bars||picture(g.image))+'<div>'+feature+
     '<div class="guideData" style="--cols:'+data.length+'">'+data.map(datum).join('')+'</div>'+
     '<small>출처　'+esc(c.label)+(weak?(g.multiplier?'　·　타입별 피해 배율':'　·　원문 별점 기준'):'　·　'+esc(label)+' 기준')+'</small></div></section>'
    const img=el.querySelector('img')

@@ -2560,6 +2560,35 @@ final class Evidence {
    return;
   }
  }
+ static String sharedEntry(Document guide,String game,String topic,String mode,String level,String area){
+  if(!guide.title().endsWith(" | "+game)||!guide.title().contains("가이드"))return "";
+  String found="";
+  for(Element heading:guide.select("h1")){
+   if(!heading.text().equals(topic))continue;
+   Element wrap=heading.nextElementSibling();
+   if(wrap==null)continue;
+   Element table=wrap.selectFirst("table");
+   if(table==null||!table.select("thead th").text().equals("선행 퀘스트 난이도 처치 가능 횟수 입장 가능 레벨"))continue;
+   Elements body=table.select("tbody > tr");
+   if(body.isEmpty()||body.first().childrenSize()!=4)continue;
+   Element row=body.first();
+   String span=row.child(3).attr("rowspan");
+   if(!span.matches("[2-9]")||!span.equals(row.child(0).attr("rowspan"))||!span.equals(row.child(2).attr("rowspan")))continue;
+   int n=Integer.parseInt(span);
+   String zone=row.child(0).text().replaceAll("[^가-힣 ]","").trim();
+   if(zone.length()<2||!Arrays.asList(area.split(" ")).contains(zone)||body.size()<n||
+      !row.child(3).text().matches("Lv[.] "+Pattern.quote(level)+" ~ Lv[.] *[1-9][0-9]{1,2}"))continue;
+   Set<String> modes=new HashSet<>();
+   for(int j=0;j<n;j++){
+    Element r=body.get(j);
+    if(r.childrenSize()!=(j==0?4:1)||!modes.add(r.child(j==0?1:0).text().replace("노멀","노말")))return "";
+   }
+   if(!modes.contains(mode))continue;
+   if(!found.isEmpty())return "";
+   found=zone;
+  }
+  return found;
+ }
  void raidGuide(Document wiki,Document manual,String game,String topic,String mode)throws JSONException{
   if(!linkedGame(wiki,game)||!raidIdentity(wiki.title(),game,topic))return;
   String text=wiki.body().text();
@@ -2584,11 +2613,14 @@ final class Evidence {
   }else{
    if(manual==null)return;
    boolean chart=raidChart(manual,game,topic);
-   if(!chart&&!norm(manual.select("h1").text()).equals(norm(topic)))return;
+   boolean guidePage=manual.title().endsWith(" | "+game)&&manual.title().contains("가이드");
+   if(!guidePage&&!chart&&!norm(manual.select("h1").text()).equals(norm(topic)))return;
    Matcher level=Pattern.compile("입장 가능 레벨 ([0-9]{1,3}) 출현 지역 ([가-힣 ]{1,20}?) 주요 보상").matcher(text);
    if(!level.find())return;
-   boolean verified=false;
-   for(Element table:manual.select("table")){
+   String zone=guidePage?sharedEntry(manual,game,topic,mode,level.group(1),level.group(2)):"";
+   if(guidePage&&zone.isEmpty())return;
+   boolean verified=guidePage;
+   if(!guidePage)for(Element table:manual.select("table")){
     Element head=table.selectFirst("tr");
     if(chart){
      if(head==null||head.childrenSize()<3||!head.child(0).text().equals("난이도")||
@@ -2612,6 +2644,10 @@ final class Evidence {
    if(!verified)return;
    if(!chart)rows.put(pair("최소 레벨",level.group(1)));
    rows.put(pair("출현 지역",level.group(2)));
+   if(guidePage){
+    Matcher quest=Pattern.compile("퀘스트: [(]Lv[.]"+level.group(1)+"[)] "+Pattern.quote("["+zone+"]")+" ([가-힣0-9 ]{2,28}?) 완료").matcher(text);
+    if(quest.find())rows.put(pair("선행 퀘스트",quest.group(1)));
+   }
    String guideText=manual.body().text();
    Matcher quest=Pattern.compile("선행 퀘스트 *- *'([^']{1,32})'").matcher(guideText);
    if(quest.find())rows.put(pair("선행 퀘스트",quest.group(1)));
@@ -3674,25 +3710,38 @@ final class Evidence {
    guide=result;
  }
  static String targetPart(Document d,String topic,String element){
+  return targetPart(d,topic,element,new JSONArray());
+ }
+ static String targetPart(Document d,String topic,String element,JSONArray scores){
   for(Element t:d.select("table")){
    if(!norm(t.select("caption").text()).equals(norm(topic+"의 부위별 육질")))continue;
    Element header=t.selectFirst("thead tr");
    if(header==null||header.childrenSize()==0||!header.child(0).text().equals("부위"))continue;
    int col=-1;
-   for(int i=1;i<header.childrenSize();i++)if(header.child(i).text().equals(element))col=i;
+   for(int i=1;i<header.childrenSize();i++)if(header.child(i).text().equals(element)){if(col!=-1)return "";col=i;}
    if(col<0)continue;
    int max=0;
-   Set<String> names=new LinkedHashSet<>();
+   Map<String,Integer> values=new LinkedHashMap<>();
    for(Element row:t.select("tbody tr")){
     if(row.childrenSize()!=header.childrenSize())return "";
     String name=row.child(0).text(),value=row.child(col).text();
     if(value.matches("[-—–]"))continue;
     if(!value.matches("[0-9]{1,3}"))return "";
     int n=Integer.parseInt(value);
-    if(n>max){max=n;names.clear();}
-    if(n==max&&name.matches("[가-힣 ]{1,10}")&&!name.contains("명칭 없음"))names.add(name);
+    max=Math.max(n,max);
+    if(!name.matches("[가-힣 ]{1,10}")||name.contains("명칭 없음"))continue;
+    Integer previous=values.put(name,n);
+    if(previous!=null&&previous!=n)return "";
    }
-   if(max>0&&!names.isEmpty()&&names.size()<=2)return String.join(" · ",names)+" ("+element+" 육질 "+max+")";
+   if(max==0)return "";
+   List<String> names=new ArrayList<>(values.keySet());
+   names.sort((a,b)->Integer.compare(values.get(b),values.get(a)));
+   int count=0;
+   while(count<names.size()&&values.get(names.get(count))==max)count++;
+   if(count==0||count>2)return "";
+   for(String key:names.subList(0,Math.min(5,names.size())))
+    scores.put(new JSONArray().put(key).put(values.get(key)));
+   return String.join(" · ",names.subList(0,count))+" ("+element+" 육질 "+max+")";
   }
   return "";
  }
@@ -3717,7 +3766,11 @@ final class Evidence {
     }
     if(chart.length()!=head.childrenSize()||max==0)continue;
     guide=new JSONObject().put("chart",chart).put("best",best).put("image",portrait(d,topic));
-    if(best.length()==1)guide.put("part",targetPart(d,topic,best.getString(0)));
+    if(best.length()==1){
+     JSONArray scores=new JSONArray();
+     guide.put("part",targetPart(d,topic,best.getString(0),scores));
+     if(scores.length()>=2)guide.put("partScores",scores).put("image","");
+    }
     return;
    }
    return;

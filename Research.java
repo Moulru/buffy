@@ -1521,6 +1521,20 @@ class Research {
     if(!mode.isEmpty()&&manual==null&&a.text().contains(" "+topic+" 패턴 정리 | ")){
      manual=readers.submit(()->Web.doc(url));continue;
     }
+    if(!mode.isEmpty()&&manual==null&&a.text().contains(" "+topic+" 입장 조건과 패턴 연습 안내 | ")){
+     manual=readers.submit(()->{
+      Document index=Web.doc(url);
+      if(!Web.host(url).equals(Web.host(index.location()))||!index.select("h1").text().equals(topic+": 입장 조건과 패턴 연습"))return null;
+      for(Element item:index.select("a[href]")){
+       String guide=item.absUrl("href");
+       if(!item.text().startsWith("공식 표에서 선행 퀘스트")||!Web.safe(guide))continue;
+       Document doc=Web.doc(guide);
+       return Web.host(guide).equals(Web.host(doc.location()))?doc:null;
+      }
+      return null;
+     });
+     continue;
+    }
     if(!Evidence.raidIdentity(a.text(),game,topic))continue;
     if(Web.host(url).contains("wiki")){
      if(wiki==null)wiki=readers.submit(()->Web.doc(url));
