@@ -33,6 +33,10 @@ class Extraction50 {
   check(!Research.confirmCapacity(one,read(grades.replace("시즌 4","시즌 6"),"b",query),"연습총",query));
   check(!Research.confirmCapacity(one,read(grades.replace("13","14"),"b",query),"연습총",query));
   check(Research.confirmCapacity(one,read(grades,"b",query),"연습총",query));
+  String bare="연습총 기본 탄창 장탄수";
+  Research.Page base=read(colors,"a",bare);
+  check(Research.confirmCapacity(base,read(grades,"b",bare),"연습총",bare));
+  check(base.facts.guide.getInt("selected")==0);
   check(one.facts.guide.getInt("selected")==3);
   String top="<div class=result><a class=result__a href=https://studio.example/>Studio: 시험작</a></div>";
   check(Followup.homeHit(Jsoup.parse(top),"시험작")!=null);

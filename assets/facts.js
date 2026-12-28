@@ -811,7 +811,7 @@ function showFacts(c){
    const n=g.capacity[g.selected],base=g.capacity[0]
    $('tag').innerHTML=I('layers')+'장탄수 비교'+(g.catalogName&&g.catalogName!==c.subject?' · '+esc(g.catalogName):'')
    $('title').textContent=c.subject+'　·　'+g.tiers[g.selected]+' 탄창 '+n+'발'
-   $('desc').textContent='기본 '+base+'발 대비 +'+(n-base)+'발'+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
+   $('desc').textContent=(g.selected===0?'탄창 부착물 없음':'기본 '+base+'발 대비 +'+(n-base)+'발')+(g.ammo?'　·　탄약 '+g.ammo:'')+(g.season?'　·　자료 기준 시즌 '+g.season:'')
    const request=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const rounds=request?.rounds
    const planning=Number.isInteger(rounds)&&rounds>=0&&g.capacity.every(v=>Number.isInteger(v)&&v>0)

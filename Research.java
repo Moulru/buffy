@@ -807,7 +807,7 @@ class Research {
   if(!a.getBoolean("primary")||b.getBoolean("primary")||!a.getString("season").equals(b.getString("season"))||
      !a.getJSONArray("capacity").toString().equals(b.getJSONArray("capacity").toString()))return false;
   List<String> tiers=Arrays.asList("기본","흰","파랑","보라");
-  for(int i=1;i<tiers.size();i++){
+  for(int i=0;i<tiers.size();i++){
    if(!q.endsWith(" "+tiers.get(i)+" 탄창 장탄수"))continue;
    source.facts.guide=a.put("tiers",new JSONArray(tiers)).put("selected",i).put("verifiedBy",check.label).put("secondURL",check.url);
    source.add(topic,q,source.url);
