@@ -154,7 +154,7 @@ function spokenPhase(q){
  return {name,mode:prefix?prefix[1]:suffix[2],stage:Number(tail[2])||' 일이삼사오육칠팔구'.indexOf(tail[2])}
 }
 function materialQuestion(text){
- const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(?:(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *)?(?:만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
+ const m=/^([가-힣A-Za-z0-9'-]{1,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(?:(하나|(?:[1-9]\d{0,2}|[가-힣]{1,4}) *개) *)?(?:만들 *때|제작할 *때|만드는데|만드는 데|제작하는 *데|만들려면|제작하려면)[, ]+([가-힣A-Za-z0-9'-]{1,14}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +몇 *개 *(?:들어가|필요해|들어|들지|들어가요|필요할까|들었고|들었어|들어갈까)[?!.]*$/.exec(text)
  if(!m||m[1].length<2||!safe(m[1])||!safe(m[3]))return null
  if(/(?:하고|이랑|랑|와|과|또는|및) +/.test(m[3])||/ +(?:각각|총|전부)$/.test(m[3]))return null
  if(!m[2]){
@@ -857,14 +857,14 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])
  // A count is a constraint, never an ingredient of the item name.
  if(spoken&&!title&&!follow&&(/ +[2-6] *개 *(?:넣는|박는|끼우는) *순서/.test(q)||
-    /^[가-힣]{2,16} +진화(?:시키려면|하려면|할 *때) *사탕/.test(q))){
+    /^[가-힣]{2,16} +진화(?:에|시키려면|하려면|할 *때) *사탕/.test(q))){
   nextTurn()
   return speechBusy('게임명 확인 필요')
  }
  const counted=/^([가-힣A-Za-z0-9'-]{2,22}) +룬(?:을)? *(두|세|네|다섯|여섯|[2-6]) *개 *(?:넣는|박는|끼우는) *순서(?: *알려 *줘| *뭐야)?[?!.]*$/.exec(q)
  if(counted&&title&&!follow&&safe(counted[1]))
   return submit(counted[1]+' 룬 순서','guide',counted[1],null,null,{slots:spokenCount(counted[2])})
- const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개 *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
+ const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:에|시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개(?:나)? *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
  if(fromSpecies&&title&&!follow&&safe(fromSpecies[1]))
   return submit(fromSpecies[1]+' 진화에 필요한 사탕','guide',fromSpecies[1])
  const unlockAsk=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,22}(?: +[가-힣A-Za-z0-9'-]{1,16}){0,2}) +어떻게 *해금(?:해요?|하죠|하나요|하는 *거야)[?!.]*$/)

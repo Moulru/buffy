@@ -868,6 +868,12 @@ function showFacts(c){
    const matches=ingredient?amounts.filter(([name])=>name.split(' 또는 ').includes(ingredient)):[]
    const focus=matches.length===1?matches[0]:null
    $('title').textContent=c.subject+(runs?'　'+wanted+'개 목표'+(focus?'　·　'+ingredient+' '+focus[1]:''):'')
+   // Show a unique possible contraction with its full source label.
+   // Never use it for inventory arithmetic or persist as a recognised alias.
+   if(runs&&ingredient&&!matches.length&&/^[가-힣]{2}$/.test(ingredient)){
+    const near=amounts.filter(([name])=>/^[가-힣] [가-힣]{2}$/.test(name)&&name[0]+name[3]===ingredient)
+    if(near.length===1)$('title').textContent+='　·　유사 재료 '+near[0].join(' ')
+   }
    if(ingredient&&!runs&&!refill){
     $('title').textContent=c.subject+'　·　1회 기준 '+(focus?ingredient+' '+focus[1]:'재료 미확인')
    }

@@ -1119,6 +1119,7 @@ final class Evidence {
    if(!count.matches("[1-9][0-9]{0,2}"))continue;
    Map<String,Integer> totals=new LinkedHashMap<>();
    JSONArray layout=new JSONArray();
+   Set<String> listed=null;
    for(Element slot:grid.select(".mcui-input .invslot")){
     layout.put(slot.childrenSize()!=0);
     if(slot.childrenSize()==0&&slot.text().isEmpty())continue;
@@ -1138,9 +1139,16 @@ final class Evidence {
       // Collapse variants only when the same row explicitly allows any member.
       Element row=grid.closest("tr");
       Element label=row==null?null:row.selectFirst("td");
-      if(label==null||label.select("a[title]").size()!=1)return false;
+      if(label==null||label.select("a[title]").isEmpty())return false;
       String category=label.select("a[title]").attr("title");
-      if(category.isEmpty()||category.length()>16||!label.text().equals("아무 "+category))return false;
+      if(category.isEmpty()||category.length()>16)return false;
+      List<String> names=new ArrayList<>();
+      for(Element a:label.select("a[title]")){
+       if(!a.text().equals(a.attr("title")))return false;
+       names.add(a.text());
+      }
+      listed=new LinkedHashSet<>(names);
+      if(listed.size()!=names.size()||!label.text().replaceAll(" *[+] *","+").equals("아무 "+String.join("+",names)))return false;
       for(String value:options)if(!value.endsWith(" "+category))return false;
       group=category;
      }
@@ -1152,6 +1160,7 @@ final class Evidence {
     if(name.isEmpty()||name.length()>26)return false;
     totals.put(name,totals.getOrDefault(name,0)+1);
    }
+   if(listed!=null&&!listed.equals(totals.keySet()))return false;
    if(totals.isEmpty()||totals.size()>5)return false;
    JSONArray rows=new JSONArray();
    for(String k:totals.keySet())rows.put(pair(k,totals.get(k)+"개"));

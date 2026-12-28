@@ -21,6 +21,10 @@ class Extraction56 {
   String row="<table><tr><td>아무 <a title='종류'>종류</a></td><td>"+grid.replace(slot+slot,variants)+"</td></tr></table>";
   check(e.craftingGrid(Jsoup.parse(row),"결과물")&&e.guide.toString().contains("종류"));
   check(!e.craftingGrid(Jsoup.parse(row.replace("아무","특정")),"결과물"));
+  String mixed=row.replace("종류</a></td>","종류</a>&nbsp;+<br><a title='재료'>재료</a></td>").replace(variants,variants+slot);
+  check(e.craftingGrid(Jsoup.parse(mixed),"결과물")&&e.guide.getJSONArray("catalog").length()==2);
+  check(!e.craftingGrid(Jsoup.parse(mixed.replace(variants+slot,variants)),"결과물"));
+  check(!e.craftingGrid(Jsoup.parse(mixed.replace("아무","지정")),"결과물"));
   String card="<title>도구 제작법 – 재료 | Demo</title><meta name=description content='Demo에서 도구 제작 방법: 3× 재료.'>"
    +"<h1>도구</h1><div>재료</div><div><a title=재료>재료 × 3</a></div>";
   check(Evidence.singleMaterial(Jsoup.parse(card),"가상","demo","도구")!=null);
