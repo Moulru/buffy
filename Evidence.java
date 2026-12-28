@@ -1663,6 +1663,27 @@ final class Evidence {
   if(unit>0)guide=new JSONObject().put("unit",unit).put("currency",currency)
    .put("scope",(body.contains("한정")?"한정 모집":"모집")+" 계산기 기준 · 패치 미확인");
  }
+ static boolean recruitmentTitle(String title,String game){
+  String[] path=title.split("/",-1);
+  return path.length==2&&drawTitle(path[0],game)&&path[1].matches("(?:[가-힣]{1,6} )?모집");
+ }
+ void recruitmentPrice(Document doc,String game,String currency)throws JSONException{
+  String title=doc.title().split(" - ",2)[0];
+  if(!recruitmentTitle(title,game)||!currency.matches("[가-힣A-Za-z]{2,12}"))return;
+  String token=Pattern.quote(currency),text=doc.body().text();
+  if(text.length()>250000)return;
+  Matcher price=Pattern.compile("(?<![0-9])1명 모집 시 ([1-9][0-9]{0,4}) *"+token+
+   ", 10명 모집 시 ([1-9][0-9]{0,5}) *"+token+"(?:이|가) 소모").matcher(text);
+  int unit=0;
+  while(price.find()){
+   String context=text.substring(Math.max(0,price.start()-70),price.start());
+   if(!context.contains("가챠")||context.matches(".*(유료|할인|과거|이전|변경 전|한정|특가|무료).*"))continue;
+   int n=amount(price.group(1));
+   if(n*10!=amount(price.group(2))||unit!=0&&unit!=n)return;
+   unit=n;
+  }
+  if(unit>0)guide=new JSONObject().put("unit",unit).put("currency",currency).put("edition",title.split("/")[0]).put("scope","기본 모집 · 패치 미확인");
+ }
  void drawPrice(Document doc,String game,String currency)throws JSONException{
   String title=doc.title().split(" - ",2)[0];
   if(!drawTitle(title,game)||!currency.matches("[가-힣A-Za-z]{2,12}"))return;
@@ -2720,6 +2741,11 @@ final class Evidence {
    if(!token.matches("[a-zA-Z0-9]{1,4}|[↑↗→↘↓↙←↖+×]"))return "";
    buttons.add(token.toUpperCase(Locale.ROOT));
   }
+  int n=buttons.size();
+  if(n>=2&&n<=8&&scope.text().equals("(동시에)")&&buttons.get(n-2).matches("[1-9]")&&buttons.get(n-1).matches("[LR][PK]")){
+   String button=buttons.remove(n-1);
+   buttons.set(n-2,buttons.get(n-2)+"+"+button);
+  }
   return buttons.size()<=8?String.join(" ",buttons):"";
  }
  static String stat(Element card,String key){
@@ -2744,6 +2770,23 @@ final class Evidence {
   while(m.find())if(!m.group(1).equals(key))return "";
   for(Element label:table.select("li p"))if(norm(label.text()).equals(key))return label.text();
   return "";
+ }
+ // Accept an abbreviated modifier only when the base article also
+ // names the requested form and lists the corresponding short stem.
+ static String variantMove(Document definition,Document table,String requested){
+  String base=definition.title().split(" - ",2)[0];
+  if(!base.matches("[가-힣]{3,8}")||!requested.matches("[가-힣]"+Pattern.quote(base)))return "";
+  String body=definition.body().text();
+  if(!body.contains(requested))return "";
+  String stem=requested.substring(0,requested.length()-1),match="";
+  for(Element label:table.select("li p")){
+   String text=norm(label.text());
+   if(!text.matches("[가-힣]{2,4}"+Pattern.quote(base)))continue;
+   if(!Pattern.compile(Pattern.quote(text)+" *[(] *"+Pattern.quote(stem)+" *(?:,|[)])").matcher(body).find())continue;
+   if(!match.isEmpty()&&!match.equals(text))return "";
+   match=text;
+  }
+  return match;
  }
  static boolean profileLabel(String full,String name){
   return full.matches(Pattern.quote(name)+"(?: [가-힣]{1,10})?")||full.matches("[가-힣]{1,10} "+Pattern.quote(name));

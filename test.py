@@ -695,6 +695,10 @@ if __name__=='__main__':
   assert E("!window.ai&&!window.args&&$('title').textContent==='게임명 확인 필요'")
   E("identify('연습장');switchGame(game,true);transcribed('샘 회전차기 막히면 몇 프레임이야')")
   assert E("args[2]==='샘 회전차기 가드 프레임'")
+  E("window.args=null;transcribed('샘 돌려차기 가드하면 몇 프레임이야')")
+  assert E("args[2]==='샘 돌려차기 가드 프레임'")
+  E("transcribed('샘 회전차기 막히면 몇 프레임이야')")
+  assert E("args[2]==='샘 회전차기 가드 프레임'")
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['회전차기','가드']],facts:{guide:{frameRows:[['가드','-9F'],['강화 상태','-4F']],headline:'가드 -9F'}}});syncSpeech()""")
   assert E("terms.includes('샘 회전차기')&&!terms.includes('9F')&&$('title').textContent.includes('일반 9F 불리')")

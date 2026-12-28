@@ -532,8 +532,21 @@ class Research {
    Document page=Web.doc(link);
    if(!Web.host(link).equals(Web.host(page.location()))||!norm(page.title()).equals(prefix+norm(alias)))return null;
    Page result=framePage(page,game,topic,q,Collections.singleton(alias));
-   if(result.facts.guide!=null||!q.endsWith(" 발동 프레임"))return result;
-   String expanded=Evidence.definedMove(bio,page,Evidence.ability(topic));
+   if(result.facts.guide!=null)return result;
+   String move=Evidence.ability(topic);
+   String expanded=Evidence.definedMove(bio,page,move);
+   if(expanded.isEmpty()&&move.matches("[가-힣]{4,9}")&&!Thread.currentThread().isInterrupted()){
+    for(Element anchor:bio.select("a[href]")){
+     if(!anchor.text().equals(move.substring(1)))continue;
+     String definition=anchor.absUrl("href");
+     if(!Web.safe(definition)||!Web.host(url).equals(Web.host(definition)))continue;
+     Document article=Web.doc(definition);
+     if(!Web.host(url).equals(Web.host(article.location())))return null;
+     expanded=Evidence.variantMove(article,page,move);
+     url=article.location();
+     break;
+    }
+   }
    if(expanded.isEmpty())return null;
    result=framePage(page,game,name+" "+expanded,q,Collections.singleton(alias));
    if(result.facts.guide!=null){
@@ -1812,6 +1825,19 @@ class Research {
     Page page=new Page(doc.location());
     page.facts.plannerPrice(doc,game,topic);
     if(page.facts.guide!=null){page.add(topic,q,page.url);page.score=300;return page;}
+    break;
+   }
+  }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
+  if(!Thread.currentThread().isInterrupted())try{
+   for(Element a:koreanResults(game+" "+topic+" 모집").select("a[href^=https]")){
+    if(!Evidence.recruitmentTitle(a.text(),game))continue;
+    String url=a.absUrl("href");
+    if(!Web.safe(url)||!url.contains("/w/")||url.contains("#"))continue;
+    Document d=Web.doc(url);
+    if(!Web.host(url).equals(Web.host(d.location())))break;
+    Page p=new Page(d.location());
+    p.facts.recruitmentPrice(d,game,topic);
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
     break;
    }
   }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}

@@ -408,8 +408,10 @@ function showFacts(c){
    }
    if(g.expandedMove){
     $('tag').innerHTML=I('layers')+esc(g.expandedMove)+'　·　명칭 대조 '+esc(g.definitionHost)
-    $('title').textContent=c.subject+'　·　기술표 '+g.headline
-    $('desc').innerHTML=keys+'커맨드 입력까지 걸리는 시간은 별도'
+    if(!block){
+     $('title').textContent=c.subject+'　·　기술표 '+g.headline
+     $('desc').innerHTML=keys+'커맨드 입력까지 걸리는 시간은 별도'
+    }
    }
    const timing=typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null
    const delay=timing?.delay

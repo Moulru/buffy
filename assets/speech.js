@@ -107,7 +107,7 @@ function joinSpeechNames(s){
  if(precise())addRecentSubject(known,gameHint?.name||names[game],2)
  const labels=[...known].filter(name=>/^[가-힣 ]+$/.test(name)).sort((a,b)=>b.length-a.length)
  // Require an exact, unique reading. Preserve the original transcript in the input.
- const frame=s.match(/^([가-힣 ]+?),? *((?:막히면|가드|발동|발생) *(?:몇 *)?프레임.*)$/)
+ const frame=s.match(/^([가-힣 ]+?),? *((?:막히면|가드(?:하면| 시)?|발동|발생) *(?:몇 *)?프레임.*)$/)
  if(frame){
   const matches=labels.filter(name=>name.includes(' ')&&digest(name)===digest(frame[1]))
   if(matches.length===1)return matches[0]+' '+frame[2]

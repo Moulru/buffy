@@ -711,12 +711,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const namedWeapon=weaponAsk&&!/^(?:내|좋은|전용|종결|가성비|초반|초보|최신|어떤|무슨|추천|무료|무과금)$/.test(weaponAsk[1])
  if(gameHint&&now-gameHint.time>150000)gameHint=null
  // Don't let the model discard a short fighter name and search for a verb fragment.
- if(spoken&&!hint&&/^[가-힣]{1,15} +[가-힣 ]{2,24}(?:막히면|발동|발생) *몇 *프레임/.test(q)){
+ if(spoken&&!hint&&/^[가-힣]{1,15} +[가-힣 ]{2,24}(?:막히면|가드하면|발동|발생) *몇 *프레임/.test(q)){
   if(!gameHint&&!title){
    speechBusy('게임명 확인 필요')
    return
   }
-  if(/[가-힣](?:막히면|발동|발생) *몇 *프레임/.test(q)){
+  if(/[가-힣](?:막히면|가드하면|발동|발생) *몇 *프레임/.test(q)){
    speechBusy('기술명 확인 필요')
    return
   }
@@ -1179,7 +1179,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(target+' '+punish[3]+'F 반격 가드 프레임','guide',target,null,null,late?{delay:Number(late[1])}:other?{other}:null)
   })
  }
- const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시)?|발동|발생) *(?:몇 *)?프레임/)
+ const frames=q.trim().match(/^([가-힣A-Za-z0-9'-]{1,15}) +([가-힣A-Za-z0-9 '-]{2,24}?) +(막히면|가드(?: 시|하면)?|발동|발생) *(?:몇 *)?프레임/)
  if(title&&spoken&&!follow&&frames){
   const phrase=frames[1]+' '+frames[2].trim()
   const subject=phrase.replace(/^(?:혹시|그) (?=\S+ +\S)/,'')
