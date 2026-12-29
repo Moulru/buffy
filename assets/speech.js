@@ -282,7 +282,7 @@ function speechBusy(label){
 function speechSettings(offer=false){
  modal('로컬 AI','<section id="modelHub">'+
   '<div id="models"><h3>모델 관리</h3><div id="languageRow"></div><div id="voiceRow"></div><div id="checkRow"></div>'+
-  '<small>Buffy 전용 언어 모델 · PC 실험 중<br>이 버전에는 포함되지 않았어요.</small></div>'+
+  '<div id="buffyRow"></div></div>'+
   '<div id="vocabulary"><h3>음성 인식 이름</h3><label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
   '<input id="terms" class="field" maxlength="130" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
   '<button class="primary" id="saveNames" onclick="saveSpeechWords()">이름 저장</button>'+
@@ -292,7 +292,18 @@ function speechSettings(offer=false){
   '</div></section>')
  refreshModels()
 }
+function syncBuffy(){
+ const available=!!(window.Device?.hasBuffy?.()&&installed&&languageOn()&&precise()&&Device.senseReady?.()&&Device.senseActive?.())
+ window.Device?.setBuffy?.(available&&localStorage.buffyOff!=='yes')
+ return available
+}
+function toggleBuffy(){
+ if(!syncBuffy())return
+ localStorage.buffyOff=localStorage.buffyOff==='yes'?'no':'yes'
+ refreshModels()
+}
 function refreshModels(){
+ const available=syncBuffy()
  if(!$('modelHub'))return
  const voiceReady=!!window.Device?.speechReady?.()
  const checking=!!window.Device?.senseReady?.()
@@ -314,6 +325,11 @@ function refreshModels(){
  row('checkRow',(checking?option('senseOption','layers','SenseVoiceSmall','toggleSense()',precise()&&Device.senseActive()):
   download('senseInstall','SenseVoiceSmall · 240 MB','installWitness()',sensePct,!voiceReady))+
   '<small>음성 교차검증 · '+(precise()?'빈 힌트 및 저발열 상태에서 사용':'Whisper 사용 시 적용')+'</small>')
+ row('buffyRow',window.Device?.hasBuffy?.()?
+  option('buffyOption','sparkles','Buffy 전용 모델','toggleBuffy()',available&&localStorage.buffyOff!=='yes')+
+  '<small>앱 내장 · '+(available?'이름 힌트가 없을 때 음성 표기 검증':'Qwen3 · Whisper · SenseVoice를 모두 켜 주세요')+'</small>':
+  '<small>이 빌드에는 Buffy 전용 모델이 없어요.</small>')
+ if($('buffyOption'))$('buffyOption').disabled=!available
  if($('senseOption'))$('senseOption').disabled=!precise()
 }
 function installWitness(){

@@ -33,6 +33,8 @@
 
 Whisper가 설치된 기기는 설정 → 로컬 AI에서 SenseVoiceSmall 약 240 MB를 추가로 설치할 수 있습니다. 설치 후 이름 힌트가 없고 기기가 뜨겁지 않을 때 5초 이내 발화를 두 모델이 기기 안에서 처리합니다. 두 전사의 받침과 모음이 다를 때 발음과 앞뒤 음절을 대조하고 속도를 바꾼 음성으로 한 번 더 확인합니다. 인식한 이름을 자동으로 사전에 등록하지 않습니다. 새 모델은 오디오를 전송하지 않으며 추가 메모리와 시간이 필요합니다. 실험 기능이라 잘못된 이름을 그대로 읽거나 정상 발음을 잘못 고칠 수 있습니다.
 
+**Buffy 전용 모델**은 공식 APK에 포함된 소형 학습 가중치입니다. 설정 → 로컬 AI에서 Qwen3와 Whisper, SenseVoiceSmall을 모두 켜면 기본으로 사용합니다. 세 모델을 설치한 뒤 추가 다운로드는 필요 없습니다. 이름 힌트가 비어 있고 기기가 뜨겁지 않을 때 두 음성 인식 결과에서 발음이 가까운 새 표기를 만들고 Qwen3와 함께 비교합니다. 일부 게임 시작 문장과 제작 수량 질문에 적용되며, 기기에서 대화를 학습하지 않습니다. 같은 화면에서 끌 수 있습니다.
+
 [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) by FunAudioLLM / FunASR, Alibaba Group · [라이선스](https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md) · [INT8 ONNX 변환본](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)
 
 ## 알아두세요

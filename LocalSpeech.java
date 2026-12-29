@@ -122,6 +122,9 @@ final class LocalSpeech extends ModelFile {
      try{text=Cross.select(raw,heard,()->witnessEngine.alternate(clip.pcm,Cross.fusedLead(raw,heard)));}
      catch(RuntimeException|LinkageError e){unavailable=true;}
     }
+    if(live(id)&&queue.idle()&&!unavailable&&hints.isEmpty()&&witness.active()&&!heard.isEmpty()){
+     text=activity.brain.restore(text,heard);
+    }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());
     if(repeated[0]&&text.isEmpty()){
      post(id,"speechBusy('듣는 중');toast('받아쓰기가 깨지거나 반복돼 질문을 인식하지 못했어요')");

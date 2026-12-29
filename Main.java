@@ -120,6 +120,8 @@ public class Main extends Activity {
  final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(2);
  java.util.concurrent.Future<?> pending;
  public class Bridge{
+  @JavascriptInterface public boolean hasBuffy(){return brain.hasHead();}
+  @JavascriptInterface public void setBuffy(boolean active){brain.useHead=active;}
   @JavascriptInterface public boolean bundled(){return brain.bundled();}
   @JavascriptInterface public boolean ready(){return brain.ready();}
   @JavascriptInterface public void install(){brain.install();}

@@ -15,6 +15,31 @@ class Brain extends ModelFile{
  volatile boolean loaded;
  volatile Future<?> job;
  Brain(Main a){super(a,"qwen3-17.gguf","qwen3.part",LENGTH,HASH,URL);}
+ volatile boolean useHead;
+ private byte[] head;
+ boolean hasHead(){
+  try(android.content.res.AssetFileDescriptor fd=activity.getAssets().openFd("buffy-head.bin")){
+   return fd.getLength()==46068;
+  }catch(IOException e){return false;}
+ }
+ private double score(String name,boolean closedLabel){
+  if(!useHead||closed||!activity.visible||heat()!=0||!ready()||job!=null&&!job.isDone())return Double.NaN;
+  try{
+   if(head==null){
+    byte[] bytes=new byte[46068];
+    try(DataInputStream in=new DataInputStream(activity.getAssets().open("buffy-head.bin"))){in.readFully(bytes);}
+    head=bytes;
+   }
+   System.loadLibrary("brain");loaded=true;
+   if(closed)return Double.NaN;
+   return BuffyModel.score(file.getAbsolutePath(),head,name,closedLabel);
+  }catch(IOException|LinkageError|RuntimeException e){return Double.NaN;}
+ }
+ String restore(String text,String witness){
+  if(!useHead||witness.isEmpty())return text;
+  String result=BuffyModel.repair(text,witness,this::score);
+  return useHead&&!closed&&heat()==0?result:text;
+ }
  boolean bundled(){
   try(android.content.res.AssetFileDescriptor fd=activity.getAssets().openFd("q.gguf")){return fd.getLength()==SIZE;}
   catch(IOException e){return false;}

@@ -8,7 +8,7 @@ with sync_playwright() as p:
     t.on('pageerror', lambda e: errors.append(str(e)))
     t.set_default_timeout(8000)
     t.add_init_script("""window.jobs=[];window.enabled=true
-        window.Device={speechReady:()=>true,ready:()=>false,heat:()=>0,dim(){},
+        window.Device={hasBuffy:()=>true,setBuffy:v=>window.head=v,speechReady:()=>true,ready:()=>false,heat:()=>0,dim(){},
           interrupt(){},lookup(...args){jobs.push(args)},senseReady:()=>true,
           senseActive:()=>enabled,setSense:v=>enabled=v}""")
     t.goto('http://127.0.0.1:8868/')
@@ -44,11 +44,21 @@ with sync_playwright() as p:
         assert t.is_visible('[aria-label="이전 설정"]')
         if i==0:
             t.fill('#terms','은빛바다')
+            assert t.is_disabled('#buffyOption')
+            E('installed=true;refreshModels()')
+            assert E('window.head')
+            click('#buffyOption')
+            assert E('!window.head')
+            click('#buffyOption')
+            click('#qwenOption')
+            assert t.is_disabled('#buffyOption') and E('!window.head')
+            click('#qwenOption')
+            assert E('window.head')
             click('#whisperOption')
-            assert t.is_disabled('#senseOption')
+            assert t.is_disabled('#senseOption') and E('!window.head')
             click('#whisperOption')
             click('#senseOption')
-            assert E("!enabled && $('terms').value==='은빛바다'")
+            assert E("!enabled && !window.head && $('terms').value==='은빛바다'")
             click('#modal .primary')
         elif i==1:
             t.locator('#tabs button').last.click()

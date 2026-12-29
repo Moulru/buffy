@@ -1,0 +1,26 @@
+package app.sidekick.guide;
+public class BuffyCheck {
+ static void check(String raw,String other,double evidence,String want){
+  int[] index={0};
+  String got=BuffyModel.repair(raw,other,(name,closed)->index[0]++%2==0?evidence:0);
+  if(!got.equals(want))throw new AssertionError(got);
+ }
+ public static void main(String[] args){
+  String raw="오늘 구름가든 하고 있어.",other="오늘 구름 가든 하고 있 어";
+  check(raw,other,3,"오늘 구름카든 하고 있어.");
+  check(raw,other,2,raw);
+  check(raw,other,Double.NaN,raw);
+  check(raw,"다른 게임",20,raw);
+  check(raw,"",20,raw);
+  String count="금속판 12개 만들려며 제로 여러 개 필요해.";
+  check(count,"금속판 13개 만들며 재료 몇 가지 필요해",9,count);
+  check(count,"금속판 12개 만들며 재료 몇 가지 필요해",9,"금속판 12개 만들려면 재료 몇 개 필요해?");
+  check("오늘은 파버 구슬하고 있어","오늘 에 파보 구슬 하고 어",4,"오늘 파보구슬 하고 있어");
+  check("지금 안개 바다이 다고 있어","지금 앙개 바늘 다 있 어",10,"지금 안개 바다이 다고 있어");
+  check("직을 모래 도고 있어.","지을 모래길도 하고 있 어",8,"지금 오래길도 하고 있어");
+  String dropped="문을 서사마루 하고 있어.";
+  String split="오늘 서수 사마루 하고 있 어";
+  if(!BuffyModel.repair(dropped,split,(name,closed)->closed&&name.equals("서수사마루")?1:0).equals("오늘 서수사마루 하고 있어"))throw new AssertionError();
+  System.out.println("Buffy acoustic constraints PASS");
+ }
+}

@@ -296,7 +296,7 @@ function settings(){
   choice('book-open','사용법과 개인정보','help()')+
   choice('scroll-text','오픈소스 라이선스','license()')+
   choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+
-  '</div><small>Buffy 0.168.0</small>')
+  '</div><small>Buffy 0.169.0</small>')
 }
 function confirmErase(){
  modal('모든 게임의 기록 삭제','<p>저장한 웹 자료와 검색 기록, 음성 인식 이름을 삭제합니다. 되돌릴 수 없습니다.</p><div class="actions"><button onclick="panelBack()">취소</button><button class="danger" onclick="erase()">모두 삭제</button></div>')
@@ -319,4 +319,4 @@ if(!names.includes(AUTO)){names.push(AUTO);ids.push('');localStorage.games6=JSON
 // Never resume an automatic guess as a manual game selection.
 game=names.indexOf(localStorage.manualGame)
 if(game<0)game=names.indexOf(AUTO)
-installed=!!(window.Device&&Device.ready());voice('off');switchGame(game,!!localStorage.manualGame)
+installed=!!(window.Device&&Device.ready());syncBuffy();voice('off');switchGame(game,!!localStorage.manualGame)

@@ -38,6 +38,10 @@ bash build.sh
 
 결과는 `out/Buffy.apk`입니다. 빌드 시 [Vosk 한국어 모델](https://alphacephei.com/vosk/models)의 해시를 확인합니다. 언어 모델은 앱에서 받아 사용합니다. `release.sh`는 공식 저장소와 서명용 배포 도구입니다. 개인 빌드에서는 실행하지 마세요.
 
+### Buffy 전용 모델
+
+공식 APK의 `assets/buffy-head.bin`은 Qwen3 1.7B용 rank-4 출력 가중치입니다. 모델 파일은 저장소에 넣지 않습니다. 동일한 빌드에는 공식 APK에서 이 파일을 추출하고 `BUFFY_ADAPTER` 환경 변수에 절대 경로를 지정하세요. 기본 경로는 `/tmp/buffy-lm/buffy-head.bin`입니다. 빌드 시 SHA-256이 다르면 중단합니다. 파일이 없으면 전용 모델 없이 빌드됩니다. JNI가 바뀌었으므로 `bash engine/build.sh`로 네이티브 라이브러리도 다시 만드세요.
+
 ## 테스트
 
 테스트는 /tmp/sdk, /tmp/ai를 가정합니다. SDK 폴더에 org.json:json의 json.jar를 두고 Playwright Python과 /usr/bin/chromium을 설치합니다. `python3 -m http.server 8868 --bind 127.0.0.1 -d assets` 실행 중 별도 셸에서 `bash tests/regress.sh`를 실행합니다.

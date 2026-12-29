@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/host.sh
 mkdir -p /tmp/classes
-compile Web.java Research.java Followup.java Visuals.java Evidence.java tests/Extraction*.java Utterance.java tests/VoiceFrames.java Cross.java tests/CrossCheck.java
+compile BuffyModel.java tests/BuffyCheck.java Web.java Research.java Followup.java Visuals.java Evidence.java tests/Extraction*.java Utterance.java tests/VoiceFrames.java Cross.java tests/CrossCheck.java
+runhost BuffyCheck
 runhost VoiceFrames
 runhost CrossCheck
 runhost Extraction9
