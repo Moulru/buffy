@@ -797,6 +797,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   const skill=namedSkill[1]+' '+namedSkill[2]
   return submit(skill+' 쿨타임','guide',skill)
  }
+ const ranked=title&&!follow&&/^([가-힣A-Za-z]{2,14} +[가-힣A-Za-z]{2,16}) +([1-6]) *(?:레벨|렙) *(?:기본 *)?(?:쿨타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ if(ranked&&safe(ranked[1]))return submit(ranked[1]+' '+ranked[2]+'레벨 쿨타임','guide',ranked[1])
  const duration=title&&!follow&&durationRequest(q)
  if(duration)return submit(duration+" 지속 시간","guide",duration)
  const cooldown=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,16}) +(?:쿨타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
@@ -898,7 +900,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
  // Short, explicit recipe requests need no separate intent or genre inference.
  const single=q.match(/^([가-힣A-Za-z0-9'-]{2,22}?) *(?:을|를)? +(?:만들려면|제작하려면|조합하려면) *(?:뭐가|무엇이|재료가) *몇 *개(?:씩)? *필요해(?:요)?[?!.]*$/)
- const recipe=single||q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
+ const compound=/^([가-힣A-Za-z]{1,12}의 +[가-힣A-Za-z]{2,14}) +(?:제작|조합) *재료(?:가|는)? *(?:뭐야|뭐지|알려 *줘)[?!.]*$/.exec(q)
+ const recipe=single||compound||q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
  if(title&&recipe&&!follow&&safe(recipe[1])&&digest(title)!==digest(recipe[1])&&!/^(강화|돌파|승급|육성|진화|제작|조합)$/.test(recipe[1]))
   return submit(recipe[1]+' 제작법 재료','guide',recipe[1])
  if(spoken&&!title&&!follow&&/(?:\d|십|백) *(?:회|번|뽑|연차).*확률/.test(q)){

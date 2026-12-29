@@ -1649,6 +1649,47 @@ final class Evidence {
   if(doc.select("meta[property=og:image:alt]").attr("content").equals(item+" – "+game+" 아이템")&&Web.safe(photo))
    guide.put("image",photo);
  }
+ void skillRank(Document d,String game,String topic,int rank)throws JSONException{
+  if(rank<1||rank>6||ability(topic).isEmpty()||
+     !norm(d.title().split(" - ",2)[0]).equals(norm(owner(topic)+"("+game+")")))return;
+  boolean active=false;
+  String[] series=null;
+  String image="",mana="",slot="",candidate="";
+  for(Element part:d.select("h2,h3,h4,h5,table")){
+   if(!part.tagName().equals("table")){
+    String name=part.text().replace("[편집]","").replaceFirst("^([0-9.]+ *)?([A-Z] *- *)?","").trim();
+    active=name.equals(ability(topic));
+    Matcher hotkey=Pattern.compile("(?:^| )([A-Z]) *- *").matcher(part.text());
+    slot=hotkey.find()?hotkey.group(1):"";
+    candidate="";
+    continue;
+   }
+   if(!active)continue;
+   for(Element icon:part.select("img[alt]")){
+    if(icon.closest("table")!=part)continue;
+    if(!slot.isEmpty()&&icon.attr("alt").matches(".+ "+slot+"(?: [0-9]{4})?")&&Visuals.usable(icon.absUrl("src")))
+     candidate=icon.absUrl("src");
+    if(!icon.attr("alt").replace(" ","").matches("(?:.+-)?재사용대기시간"))continue;
+    Element cell=icon.closest("td");
+    if(series!=null||cell==null)return;
+    String value=cell.text().replace(" ","");
+    if(!value.matches("[1-9][0-9]?(?:[.][0-9]+)?(?:/[1-9][0-9]?(?:[.][0-9]+)?){0,5}"))return;
+    series=value.split("/");
+    Element row=cell.closest("tr");
+    if(row!=null&&row.select("img[alt$=-마나]").size()==1){
+     Element cost=row.selectFirst("img[alt$=-마나]").closest("td");
+     if(cost!=null&&cost.closest("table")==part&&cost.text().matches("[0-9]{1,3}"))mana=cost.text();
+    }
+    image=candidate;
+   }
+  }
+  if(series==null||rank>series.length)return;
+  JSONArray rows=new JSONArray().put(pair(rank+"레벨",series[rank-1]+"초"));
+  if(series.length==1)rows.put(mana.isEmpty()?pair("표기 방식","단일 수치"):pair("마나 소모",mana));
+  else for(int i=0;i<series.length;i++)if(i+1!=rank)rows.put(pair((i+1)+"레벨",series[i]+"초"));
+  guide=new JSONObject().put("metrics",rows).put("category","재사용 대기시간").put("image",image)
+    .put("condition","스킬 "+rank+"레벨 · 가속 적용 전");
+ }
  void rankedCooldown(Document d,String game,String topic)throws JSONException{
   if(!d.select("h1").text().equals(owner(topic))||!exactTitle(d.title(),owner(topic)))return;
   if(d.select("a").stream().noneMatch(a->a.text().equals(game+"/영웅")))return;

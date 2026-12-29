@@ -1375,7 +1375,6 @@ class Research {
     if(Thread.currentThread().isInterrupted())throw new InterruptedException();
     Document results;
     try{results=Web.doc(engine+Web.enc(game+" "+topic+suffix));}catch(java.io.IOException ex){continue;}
-    if(alias==null)try{alias=name.get(5,TimeUnit.SECONDS);}catch(ExecutionException|TimeoutException ignored){alias="";}
     for(Element link:results.select(".result:not(.result--ad) a.result__a")){
      String title=norm(link.text()),key=norm(topic),url=destination(link);
      if(!weapon&&title.startsWith(key)&&title.endsWith("위키")&&Web.host(url).endsWith(".wiki")
@@ -1403,7 +1402,12 @@ class Research {
        }
       }
       Page p=new Page(d.location());
-      p.facts.catalog(d,game,alias,topic,weapon);
+      // Defer waiting for a title match until the source itself is available.
+      // A timeout on one result must not discard a later successful lookup.
+      if(alias==null)try{alias=name.get(3,TimeUnit.SECONDS);}
+      catch(ExecutionException failed){alias="";}
+      catch(TimeoutException pending){/* only accept the literal game title */}
+      p.facts.catalog(d,game,alias==null?"":alias,topic,weapon);
       if(p.facts.guide!=null){p.add(topic,d.title(),p.url);p.score=300;return p;}
      }catch(java.io.IOException|JSONException ignored){}
     }
@@ -1879,6 +1883,20 @@ class Research {
  }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  java.util.regex.Matcher rank=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(topic)+" ([1-6])레벨 쿨타임").matcher(q);
+  if(rank.matches()){
+   int checked=0;
+   for(Element link:weaponLinks(game+" "+topic)){
+    if(!norm(link.text().split(" - ",2)[0]).equals(norm(Evidence.owner(topic)+game)))continue;
+    String url=destination(link);
+    if(!Web.safe(url)||++checked>2)break;
+    Document doc=Web.doc(url);
+    Page p=new Page(doc.location());
+    p.facts.skillRank(doc,game,topic,Integer.parseInt(rank.group(1)));
+    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;return p;}
+   }
+   return null;
+  }
   if(q.equals(topic+" 진화에 필요한 사탕")){
    int checked=0;
    for(Element a:weaponLinks(game.replace(" ","")+" "+topic+" 진화")){
