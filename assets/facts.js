@@ -533,7 +533,7 @@ function showFacts(c){
    if(funds)rows.push(['사용량',fmt(count*g.unit)+'개'],['남는 재화',fmt(left)+'개'],['한 번 더 뽑으려면',fmt(g.unit-left)+'개 필요'])
    $('title').textContent=(g.edition?g.edition+' 기준 · ':'')+g.currency+(funds?' '+fmt(funds.balance)+'개로 '+fmt(count)+'회 가능':' · 1회 비용')
    $('desc').textContent=g.scope+' · 무료·할인·티켓 제외'
-   const progress=funds?'<div class="pullProgress ticketPlan"><strong>다음 1회까지</strong><div><i style="width:'+left*100/g.unit+'%"></i></div><b>'+fmt(left)+' / '+fmt(g.unit)+'개</b></div>':''
+   const progress=funds?'<div class="pullProgress ticketPlan"><strong>다음 1회까지 '+fmt(g.unit-left)+'개 부족</strong><div><i style="width:'+left*100/g.unit+'%"></i></div><b>'+fmt(left)+' / '+fmt(g.unit)+'개</b></div>':''
    el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<small>출처　'+esc(c.label)+' · 최신 공지 미확인</small></div></section>'
    return true
   }
@@ -1004,12 +1004,15 @@ function showFacts(c){
    }
    return true
   }
-  if(g.requirements||g.seconds){
-   const skill=!!g.seconds
+  if(g.requirements||g.seconds||g.effectTime){
+   const skill=!!(g.seconds||g.effectTime)
    $('tag').innerHTML=I(skill?'swords':'layers')+(skill?'스킬 정보':'착용 조건')
    $('title').textContent=c.subject
    $('desc').textContent=skill?g.description:g.condition
-   if(skill&&typeof queryContext!=='undefined'&&queryContext?.request===seq&&queryContext.reuse){
+   if(g.effectTime){
+    $('title').textContent=c.subject+'　·　'+g.effectTime
+    $('desc').textContent='효과 지속 시간　·　기본 기술 기준'
+   }else if(skill&&typeof queryContext!=='undefined'&&queryContext?.request===seq&&queryContext.reuse){
     $('title').textContent=c.subject+'　·　기본 '+g.seconds
     $('desc').textContent='재사용 대기시간　·　감소 효과 제외'
    }
@@ -1039,11 +1042,16 @@ function showFacts(c){
     const hint=current===undefined?'현재 미확인':delta>0?'+'+delta+' 필요':'충족'
     return '<div>'+esc(k)+'<b>'+esc(current===undefined?v:current+' → '+v)+'</b>'+(stats?'<small>'+hint+'</small>':'')+'</div>'
    }
-   const content=skill?
+   const phases=g.effectTime&&/^시전 ([0-9]+(?:[.][0-9]+)?)초, 회복 ([0-9]+(?:[.][0-9]+)?)초$/.exec(g.cast)
+   const times=phases&&[Number(phases[1]),parseFloat(g.effectTime),Number(phases[2])]
+   const chart=times&&times.every(n=>Number.isFinite(n)&&n>0)?
+    '<div class="phaseBars">'+times.map((v,i)=>'<div><span>'+['시전','효과 지속','회복'][i]+'</span><i style="width:'+v*100/Math.max(...times)+'%"></i><b>'+v+'초</b></div>').join('')+'</div>':''
+   const content=g.effectTime?
+    (chart||'<div class="timing"><span>효과 지속 시간</span><b>'+esc(g.effectTime)+'</b></div>'+row('시전과 회복',g.cast))+row('최대 공격 횟수',g.hitLimit):skill?
     '<div class="timing">'+picture(g.image)+'<span>재사용 대기시간</span><b>'+esc(g.seconds)+'</b></div>'+row('효과 지속',g.duration)+row('시전과 회복',g.cast)+(g.extras||[]).map(([k,v])=>row(k,v)).join(''):
     '<div class="needed">'+picture(g.image)+required.map(statCard).join('')+'</div>'+((g.weaponType||g.technique)?'<div class="weaponInfo">'+row('무기 유형',g.weaponType)+row('전투 기술',g.technique)+'</div>':'')+row('획득처',g.location)
    el.innerHTML='<section class="gameStats">'+content+'<small>출처　'+esc(c.label)+(g.twoHand&&g.gripSource?'　·　보정 '+esc(g.gripSource):'')+'　·　'+(skill?'기술 설명 기준 · 최신 패치 미확인':'공략 기준 · 최신 패치 미확인')+'</small></section>'
-   if(skill&&timed){
+   if(skill&&!g.effectTime&&timed){
     const clock=skillClock,base=parseFloat(g.seconds),value=el.querySelector('.timing b')
     const initial=remainingSeconds(base,clock.seconds,0)
     $('desc').textContent='기본 '+g.seconds+'　·　질문 시 '+initial+'초 남음　·　가속·초기화 제외'

@@ -833,6 +833,7 @@ if __name__=='__main__':
   assert not errors,errors
   t,errors=open_app(p)
   E=t.evaluate
+  assert E("durationRequest('별빛 태풍 지속 시간 몇 초야?')==='별빛 태풍' && !durationRequest('태풍 쿨타임 몇 초야?')")
   assert E("pullBalance('한정 15뽑 했고 보석 40개랑 단차 티켓 일곱 장이면 천장 돼?').count===7")
   assert E("!pullBalance('픽업 30뽑 했는데 보석 500개랑 티켓 두 장이면 천장 돼?')")
   assert E("pullPlan(90,30,86,0,2,10).cards===1&&pullPlan(90,30,86,0,2,10).tickets===10")

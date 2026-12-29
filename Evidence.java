@@ -279,6 +279,7 @@ final class Evidence {
  }
  static boolean affinity(String q){return norm(q).matches(".*(약점속성|속성약점|약점원소|원소약점)$");}
  static boolean needsStats(String q){return q.endsWith("필요 능력치");}
+ static boolean duration(String q){return q.endsWith(" 지속 시간");}
  static boolean cooldown(String q){return q.endsWith("쿨타임");}
  static String owner(String subject){return subject.split(" ",2)[0];}
  static String ability(String subject){return subject.substring(owner(subject).length()).trim();}
@@ -300,6 +301,47 @@ final class Evidence {
    else if(here&&norm(part.text()).contains(norm(game)))return true;
   }
   return false;
+ }
+ void skillDuration(Document d,String game,String subject)throws JSONException{
+  String skill=ability(subject),title=norm(d.title()),edition=norm(game);
+  if(skill.isEmpty()||!norm(d.title().split("[(（|/]",2)[0]).equals(norm(owner(subject)))||edition.length()<2)return;
+  String family=edition.replaceFirst("[0-9]+$","");
+  boolean numbered=!family.equals(edition);
+  if(family.length()<2||!title.contains(family))return;
+  Matcher version=Pattern.compile(Pattern.quote(family)+"[0-9]+").matcher(title);
+  while(version.find())if(!version.group().equals(edition))return;
+  JSONObject result=null;
+  Elements blocks=d.select("h2,h3,h4,h5,table,.wiki-paragraph");
+  for(int i=0;i<blocks.size();i++){
+   Element h=blocks.get(i);
+   if(!h.tagName().matches("h[2-5]"))continue;
+   String label=h.text().replace("[편집]","").replaceFirst("^([0-9.]+ *)?([A-Z] *- *)?","").replaceFirst("[(（].*$","").trim();
+   if(!norm(label).equals(norm(skill)))continue;
+   Element table=null;
+   boolean editionMatch=!numbered||title.contains(edition);
+   Pattern season=Pattern.compile(Pattern.quote(game)+" +[0-9]{1,3}시즌");
+   for(int j=i+1;j<blocks.size();j++){
+    Element part=blocks.get(j);
+    if(part.tagName().matches("h[2-5]"))break;
+    if(table==null&&part.tagName().equals("table")&&part.select("strong,b").text().contains("지속"))table=part;
+    if(!editionMatch&&part.hasClass("wiki-paragraph")&&season.matcher(part.text()).find())editionMatch=true;
+   }
+   if(!editionMatch||table==null)continue;
+   String cast="",seconds="",limit="";
+   for(Element field:table.select("strong,b")){
+    if(field.closest("table")!=table||!(field.nextSibling() instanceof TextNode))continue;
+    String key=norm(field.text()),value=((TextNode)field.nextSibling()).text().replaceFirst("^ *[:：] *","").trim();
+    if(key.equals("시전시간")&&value.matches("시전 [0-9.]+초, 회복 [0-9.]+초"))cast=value;
+    if(!key.equals("지속시간"))continue;
+    Matcher m=Pattern.compile("([0-9]{1,3}(?:[.][0-9]+)?초)(?: [(]최대 공격 횟수 ([0-9]{1,3}회)[)])?").matcher(value);
+    if(!seconds.isEmpty()||!m.matches())return;
+    seconds=m.group(1);limit=m.group(2);
+   }
+   if(seconds.isEmpty())continue;
+   if(result!=null)return;
+   result=new JSONObject().put("effectTime",seconds).put("cast",cast).put("hitLimit",limit);
+  }
+  guide=result;
  }
  void skill(Document d,String game,String subject)throws Exception{
   String skill=ability(subject);
@@ -3577,7 +3619,7 @@ final class Evidence {
   }
   return effect;
  }
- static boolean structuredRequest(String q){return focusedArticle(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
+ static boolean structuredRequest(String q){return focusedArticle(q)||equipment(q)||discovery(q)||production(q)||pity(q)||processQuery(q)||unlock(q)||gates(q)||habitat(q)||cooldown(q)||duration(q)||needsStats(q)||affinity(q)||materialType.matcher(q).find();}
  // Only a leading explicit attribution in the character's own equipment list
  // establishes a signature. Later entries are listed options, not a ranking.
  static JSONObject weaponOptions(Document d,String game,String topic)throws JSONException{

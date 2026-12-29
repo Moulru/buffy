@@ -628,6 +628,10 @@ function spokenEdition(name){
  const part=/^([가-힣A-Za-z]{2,14}(?: +[가-힣A-Za-z]{2,12}){0,2}) +(투|쓰리|포|파이브|식스|세븐|에이트|나인|텐)( +[가-힣A-Za-z]{3,16})?$/.exec(name)
  return part&&digest(part[1]).length>=2?part[1]+' '+('투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split(' ').indexOf(part[2])+2)+(part[3]||''):name
 }
+function durationRequest(q){
+ const m=/^([가-힣A-Za-z]{2,14} +[가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,12})?) +지속 *시간(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ return m&&safe(m[1])?m[1].replace(/ +/g,' '):null
+}
 function intro(q){
  // A reload verb ending in 하는데 is part of a question, not a game title.
  if(reloadQuestion(q))return null
@@ -721,7 +725,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    return
   }
  }
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||priceOnly(hint?.rest||q)||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||durationRequest(hint?.rest||q)||priceOnly(hint?.rest||q)||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -793,6 +797,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   const skill=namedSkill[1]+' '+namedSkill[2]
   return submit(skill+' 쿨타임','guide',skill)
  }
+ const duration=title&&!follow&&durationRequest(q)
+ if(duration)return submit(duration+" 지속 시간","guide",duration)
  const cooldown=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,16}) +(?:쿨타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
  if(cooldown&&!/^(?:이거|그거|스킬|기본|지금|남은|궁극기|현재)$/.test(cooldown[1])&&digest(cooldown[1])!==digest(title))
   return submit(cooldown[1]+' 기본 재사용 시간','guide',cooldown[1])

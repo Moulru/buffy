@@ -338,3 +338,8 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 .partScores div{display:grid;grid-template-columns:1fr auto;gap:.5vh;margin-top:1.2vh;font-variant-numeric:tabular-nums}
 .partScores i{grid-column:1/-1;height:.6vh;background:#659fb8;border-radius:8px}
 .partScores div:first-of-type i{background:var(--mint)}
+.phaseBars{display:grid;gap:2vh;padding:2vh 2vw;background:#14232f;border-radius:14px}
+.phaseBars>div{display:grid;grid-template-columns:6em 1fr 4em;align-items:center;gap:1vw;font-size:clamp(17px,3.2vh,34px)}
+.phaseBars i{background:#87bdeb;height:1.8vh;border-radius:1em}
+.phaseBars>div:nth-child(2) i{background:var(--mint)}
+.phaseBars b{text-align:right;font-variant-numeric:tabular-nums}

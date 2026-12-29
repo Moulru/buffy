@@ -339,6 +339,13 @@ class Research {
     }
    }catch(JSONException ignored){}
   }
+  if(Evidence.duration(q)){
+   try{
+    p.facts.skillDuration(d,game,topic);
+    if(p.facts.guide!=null){p.add(topic,p.facts.guide.getString("effectTime"),d.location());p.score=300;}
+   }catch(JSONException ignored){}
+   return p;
+  }
   if(Evidence.cooldown(q)){
    if(!Evidence.skillPage(d,game,topic))return p;
    try{p.facts.skill(d,game,topic);}catch(Exception ignored){}
@@ -1032,7 +1039,7 @@ class Research {
    }
    if(Evidence.pity(q)){
     if(!norm(a.text()).contains(norm(game))||!norm(a.text()).contains("천장"))continue;
-   }else if(Evidence.cooldown(q)){
+   }else if(Evidence.cooldown(q)||Evidence.duration(q)){
     if(!line.contains(norm(game))||!norm(a.text()).startsWith(norm(Evidence.owner(topic)))||!line.contains(norm(Evidence.ability(topic))))continue;
    }else if(!line.contains(norm(topic)))continue;
    String domain=Web.host(url);
@@ -1927,9 +1934,9 @@ class Research {
    }catch(java.io.IOException ignored){}
    if(season)return null;
   }
-  if(Evidence.cooldown(q)&&!Evidence.ability(topic).isEmpty()){
+  if((Evidence.cooldown(q)||Evidence.duration(q))&&!Evidence.ability(topic).isEmpty()){
    String owner=Evidence.owner(topic);
-   if(game.matches(".+ [0-9]{1,2}")&&Evidence.ability(topic).contains(" ")){
+   if(Evidence.cooldown(q)&&game.matches(".+ [0-9]{1,2}")&&Evidence.ability(topic).contains(" ")){
     try{
      for(Element link:weaponLinks(game+" "+topic)){
       if(!link.text().split(" - ",2)[0].equals(owner))continue;
