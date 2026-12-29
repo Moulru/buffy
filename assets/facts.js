@@ -284,6 +284,16 @@ function showFacts(c){
    if(seconds)g={seconds,image:g.image,extras:g.metrics.slice(1)}
   }
   const picture=url=>localStorage.images5!=='off'&&photoURL(url)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(url)+'">':''
+  if(g.groups?.length&&g.expanded&&g.total){
+   $('title').textContent=g.expanded+' · '+c.subject+' '+g.total+'개'
+   $('desc').textContent=g.groups.length+'개 등급 · '+(g.edition?'패치 '+g.edition+' 기준':'패치 미확인')
+   const peak=Math.max(...g.groups.map(row=>row[1]))
+   el.innerHTML='<section class="fieldGuide catalog"><div class="fieldList">'+g.groups.map(([k,v])=>
+    '<div class="ingredientAmount" style="--share:'+100*v/peak+'%"><span>'+esc(k)+'</span><b>'+esc(v)+'개</b></div>'
+   ).join('')+(g.filters?'<section class="filterTags">'+g.filters.map(x=>'<span>'+esc(x)+'</span>').join('')+'</section>':'')+
+    '<small>출처　'+esc(c.label)+' · 출처에 수록된 항목 기준</small></div></section>'
+   return true
+  }
   if(g.weaponOptions?.length){
    const [[name,tier],...others]=g.weaponOptions
    $('tag').innerHTML=I('swords')+esc(g.owner)+'　·　전용 장비'
@@ -912,7 +922,10 @@ function showFacts(c){
    }
    const meter=split&&runs?'<section class="batchMeter" style="--needed:'+100*wanted/total+'%"><span>'+(refill?'부족분 ':'필요 ')+wanted+'개</span><strong>'+remainder+'</strong></section>':''
    if(!runs&&!refill&&g.yieldCount)$('title').textContent+='　·　한 번에 '+g.yieldCount+'개'
-   const pattern=Array.isArray(g.grid)&&g.grid.length===9&&g.catalog.length===1?
+   const slots=Array.isArray(g.slotIds)&&g.slotIds.length===9&&g.slotIds.every(i=>Number.isInteger(i)&&i>=0&&i<=g.catalog.length)
+     &&g.catalog.every(([,v],i)=>g.slotIds.filter(id=>id===i+1).length+'개'===v)
+   const tile=i=>i?'<i class="matId id'+i+'">'+i+'</i>':'<i></i>'
+   const pattern=slots?'<section class="craftPattern" aria-label="한 번 제작할 때의 재료 번호">'+g.slotIds.map(tile).join('')+'</section>':Array.isArray(g.grid)&&g.grid.length===9&&g.catalog.length===1?
     '<section class="craftPattern" aria-label="제작대 배치">'+g.grid.map(filled=>'<i class="'+(filled?'filled':'')+'"></i>').join('')+'</section>':''
    const peak=!request?.craftLimit&&!runs&&!refill&&amounts.length>1&&amounts.every(([,v])=>/^[1-9]\d*개$/.test(v))?
     Math.max(...amounts.map(([,v])=>parseInt(v,10))):0
@@ -930,9 +943,9 @@ function showFacts(c){
      return [label,'보유 '+held+'개 · 남음 '+left+'개'+(left<cost?' · 다음 회차 '+(cost-left)+'개 부족':''),held?100*(held-left)/held:0]
     })
    }
-   const ingredientRow=([k,v,usage])=>{
+   const ingredientRow=([k,v,usage],index)=>{
     const style=stock&&Number.isFinite(usage)?' class="ingredientAmount" style="--share:'+usage+'%"':peak?' class="ingredientAmount" style="--share:'+100*parseInt(v,10)/peak+'%"':''
-    return '<div'+style+'><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'
+    return '<div'+style+'><span>'+(slots?tile(index+1):'')+esc(k)+'</span><b>'+esc(v)+'</b></div>'
    }
    el.innerHTML='<section class="fieldGuide catalog">'+pattern+picture(g.image)+'<div class="fieldList">'+amounts.map(ingredientRow).join('')+units+meter+'<small>출처　'+esc(c.label)+'　·　최신 패치 미확인</small></div></section>'
    const img=el.querySelector('img')

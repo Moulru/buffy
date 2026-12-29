@@ -1,5 +1,5 @@
 // Only short local labels enter the recognizer. Never use a search result as a transcript.
-let usingWhisper=false,speechPct=null
+let usingWhisper=false,speechPct=null,sensePct=null
 function precise(){return !!(window.Device&&Device.speechReady&&Device.speechReady()&&localStorage.speechLight!=='1')}
 function speechWords(s=localStorage.speechWords||''){
  return [...new Set(s.split(/[,，\n]/).map(x=>x.trim()).filter(x=>x.length>=2&&x.length<=24&&safe(x)))].slice(0,5)
@@ -224,7 +224,7 @@ function transcribed(text,ageMs=0){
   return
  }
  // Never split a malformed thousands group into unrelated names and amounts.
- if(text.length<=120&&/(뽑|연차|모집|천장|신호 *검색)/.test(text)&&
+ if(text.length<=120&&/(뽑|연차|모집|천장|워프|신호 *검색)/.test(text)&&
     (text.match(/\d+(?:[,，]\d+)+/g)||[]).some(n=>!/^\d{1,3}(?:[,，]\d{3}){1,2}$/.test(n))){
   if(!held&&!$('query').value&&document.activeElement!==$('query')){
    showTranscript(text,true)
@@ -286,12 +286,13 @@ function speechSettings(offer=false){
  '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
  '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
  '<small>자동으로 들은 이름과 검색 기록만으로는 음성 힌트를 만들지 않아요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
- '<button class="choice" onclick="saveSpeechWords()">이름 저장</button>'+
- (present?choice('mic',precise()?'Whisper 사용 중 · 기본으로 전환':'Whisper 사용하기','toggleSpeech()'):
+ '<button class="primary" onclick="saveSpeechWords()">이름 저장</button>'+
+ (present?option('whisperOption','mic','Whisper 사용','toggleSpeech()',precise()):
  '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+
- (present&&window.Device&&Device.senseReady?(Device.senseReady()?choice('mic','SenseVoiceSmall 교차검증 '+(Device.senseActive()?'끄기':'켜기'),'Device.setSense(!Device.senseActive());speechSettings()'):
- '<button id="senseInstall" class="choice" onclick="this.disabled=true;Device.installSense()">SenseVoiceSmall 교차검증 설치 · 240 MB (선택)</button>'):'')+
+ (present&&window.Device&&Device.senseReady?(Device.senseReady()?option('senseOption','mic','SenseVoiceSmall 교차검증','toggleSense()',Device.senseActive()):
+ '<button id="senseInstall" class="primary" onclick="senseProgress(0);Device.installSense()" '+(sensePct===null?'':'disabled')+'>'+(sensePct===null?'교차검증 설치 · 240 MB':'교차검증 설치 중 '+sensePct+'%')+'</button>'):'')+
  (offer?choice('mic','기본 음성 인식으로 시작','closeModal();micStart()'):''))
+ syncSwitches()
 }
 function saveSpeechWords(){
  localStorage.speechWords=speechWords($('terms').value).join(', ')
@@ -300,7 +301,26 @@ function saveSpeechWords(){
 }
 function toggleSpeech(){
  localStorage.speechLight=precise()?'1':'0'
- syncSpeech();speechSettings();if(active)toast('마이크를 다시 켜면 적용돼요')
+ syncSpeech();syncSwitches();if(active)toast('마이크를 다시 켜면 적용돼요')
+}
+function toggleSense(){
+ Device.setSense(!Device.senseActive())
+ syncSwitches()
+}
+function syncSwitches(){
+ checked('whisperOption',precise())
+ if($('senseOption')){
+  checked('senseOption',Device.senseActive())
+  $('senseOption').disabled=!precise()
+  $('senseOption').querySelector('span').textContent=precise()?'SenseVoiceSmall 교차검증':'교차검증 · Whisper 필요'
+ }
+}
+function refreshSpeechPanel(){
+ if(!$('terms'))return
+ const draft=$('terms').value,y=$('modal').scrollTop
+ speechSettings()
+ $('terms').value=draft
+ $('modal').scrollTop=y
 }
 function installSpeech(){
  saveSpeechWords()
@@ -313,7 +333,7 @@ function speechProgress(n){
  if(button){
   button.disabled=speechPct!==null
   button.textContent=speechPct!==null?'설치 중 '+n+'%':'다시 설치'
-  if(n===101)speechSettings()
+  if(n===101)refreshSpeechPanel()
  }
  if(n===101)toast('Whisper 설치 완료 · 마이크를 다시 켜세요')
  if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'음성 모델 설치 실패 · 다시 시도해 주세요')
@@ -343,11 +363,12 @@ function reviseTranscript(){
 }
 
 function senseProgress(n){
+ sensePct=n>=0&&n<=100?n:null
  const b=$('senseInstall')
  if(b){
   b.disabled=n>=0
   b.textContent=n<0?'교차검증 설치 재시도':n===101?'교차검증 설치됨':'교차검증 설치 중 '+n+'%'
  }
- if(n===101)toast('SenseVoiceSmall 설치 완료')
+ if(n===101){if(b)refreshSpeechPanel();toast('SenseVoiceSmall 설치 완료')}
  if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'교차검증 설치 실패')
 }

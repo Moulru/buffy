@@ -1265,11 +1265,11 @@ final class Evidence {
    if(count.isEmpty())count="1";
    if(!count.matches("[1-9][0-9]{0,2}"))continue;
    Map<String,Integer> totals=new LinkedHashMap<>();
-   JSONArray layout=new JSONArray();
+   JSONArray layout=new JSONArray(),slots=new JSONArray();
    Set<String> listed=null;
    for(Element slot:grid.select(".mcui-input .invslot")){
     layout.put(slot.childrenSize()!=0);
-    if(slot.childrenSize()==0&&slot.text().isEmpty())continue;
+    if(slot.childrenSize()==0&&slot.text().isEmpty()){slots.put(0);continue;}
     Element item=slot.selectFirst("[title]");
     if(item==null||!slot.text().isEmpty())return false;
     if(slot.hasClass("animated")){
@@ -1300,12 +1300,14 @@ final class Evidence {
       group=category;
      }
      totals.put(group,totals.getOrDefault(group,0)+1);
+     slots.put(new ArrayList<>(totals.keySet()).indexOf(group)+1);
      continue;
     }
     if(slot.select("img").size()!=1)return false;
     String name=item.attr("title").trim();
     if(name.isEmpty()||name.length()>26)return false;
     totals.put(name,totals.getOrDefault(name,0)+1);
+    slots.put(new ArrayList<>(totals.keySet()).indexOf(name)+1);
    }
    if(listed!=null&&!listed.equals(totals.keySet()))return false;
    if(totals.isEmpty()||totals.size()>5)return false;
@@ -1318,6 +1320,8 @@ final class Evidence {
       .put("image",Web.safe(photo)?photo:"").put("note","조합표 기준");
     if(layout.length()==9&&totals.size()==1&&!totals.keySet().iterator().next().contains(" 또는 "))
      guide.put("grid",layout);
+    if(slots.length()==9&&totals.size()>1&&!grid.hasClass("shapeless")&&grid.select("[class*=shapeless]").isEmpty())
+     guide.put("slotIds",slots);
     return true;
    }catch(JSONException ignored){return false;}
   }

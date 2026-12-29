@@ -1917,13 +1917,41 @@ class Research {
    }catch(Exception ignored){if(Thread.currentThread().isInterrupted())return null;}
    return null;
  }
+ // Query only the public index terms, never the player's balance or transcript.
+ static Elements indexLinks(String terms)throws Exception{
+  try{
+   Elements hits=Web.doc("https://html.duckduckgo.com/html/?q="+Web.enc(terms)).select(".result:not(.result--ad) a.result__a");
+   if(!hits.isEmpty())return hits;
+  }catch(java.io.IOException e){if(Thread.currentThread().isInterrupted())throw e;}
+  try{
+   Elements hits=unpackResults(Web.doc("https://www.bing.com/search?q="+Web.enc(terms)));
+   if(!hits.isEmpty())return hits;
+  }catch(java.io.IOException e){if(Thread.currentThread().isInterrupted())throw e;}
+  return koreanResults(terms).select("a[href^=https]");
+ }
+ static Elements unpackResults(Document doc){
+  Elements hits=new Elements();
+  for(Element a:doc.select("li.b_algo a[href]:not(.tilk)")){
+   String url=a.absUrl("href");
+   if(!Web.safe(url))continue;
+   if(Web.host(url).equals("www.bing.com")){
+    okhttp3.HttpUrl redirect=okhttp3.HttpUrl.parse(url);
+    String encoded=redirect.queryParameter("u");
+    if(!redirect.encodedPath().equals("/ck/a")||encoded==null||!encoded.startsWith("a1"))continue;
+    try{url=new String(Base64.getUrlDecoder().decode(encoded.substring(2)),java.nio.charset.StandardCharsets.UTF_8);}
+    catch(IllegalArgumentException malformed){continue;}
+   }
+   if(Web.safe(url))hits.add(a.attr("href",url));
+  }
+  return hits;
+ }
  static Page drawCost(String game,String q,String topic)throws Exception{
   // Keep the balance local. A planner must identify both game and currency.
   Set<String> planners=new HashSet<>();
   for(String suffix:new String[]{" 수급 계산기"," 뽑기"}){
    if(Thread.currentThread().isInterrupted())return null;
    try{
-    for(Element link:weaponLinks(game+" "+topic+suffix)){
+    for(Element link:indexLinks(game+" "+topic+suffix)){
      if(!Evidence.plannerTitle(link.text().split(" - ",2)[0],game,topic))continue;
      String url=destination(link);
      if(!Web.safe(url)||!planners.add(url))continue;
@@ -1967,8 +1995,70 @@ class Research {
   }
   return null;
  }
+ // A short mode nickname may exist only on the index page. Require the same
+ // heading, a written expansion and a complete, independently totalled list.
+ static Page categoryIndex(Document doc,String game,String topic)throws JSONException{
+  String title=doc.title();
+  java.util.regex.Matcher expanded=Pattern.compile("(?:^|\\s)"+Pattern.quote(game)+" *[(]([가-힣A-Za-z0-9 :·-]{2,28})[)] *"+Pattern.quote(topic)+"(?: |$)").matcher(title);
+  if(!expanded.find()||!Web.safe(doc.location()))return null;
+  java.util.regex.Matcher total=Pattern.compile(Pattern.quote(topic)+" *([1-9][0-9]{0,3}) *개").matcher(title);
+  if(!total.find())return null;
+  int count=Integer.parseInt(total.group(1));
+  if(total.find())return null;
+  Pattern group=Pattern.compile("([가-힣A-Za-z]{2,10}) *"+Pattern.quote(topic)+" *([1-9][0-9]{0,3}) *개");
+  for(Element list:doc.select("ul,ol")){
+   if(list.childrenSize()<2||list.childrenSize()>5)continue;
+   JSONArray groups=new JSONArray();
+   int sum=0;
+   Set<String> labels=new HashSet<>();
+   for(Element child:list.children()){
+    java.util.regex.Matcher m=group.matcher(child.text());
+    if(!m.matches()||!labels.add(m.group(1)))break;
+    int value=Integer.parseInt(m.group(2));
+    sum+=value;
+    groups.put(new JSONArray().put(m.group(1)).put(value));
+   }
+   if(sum!=count||groups.length()!=list.childrenSize())continue;
+   java.util.regex.Matcher patch=Pattern.compile("패치 *([0-9]{1,3}[.][0-9]{1,3})\\b").matcher(title);
+   Page p=new Page(doc.location());
+   p.facts.guide=new JSONObject().put("groups",groups).put("total",count)
+    .put("expanded",expanded.group(1)).put("edition",patch.find()?patch.group(1):"");
+   Element filters=doc.selectFirst("[role=group][aria-label=분류]");
+   if(filters!=null){
+    LinkedHashSet<String> tags=new LinkedHashSet<>();
+    for(Element btn:filters.select("button[aria-pressed]")){
+     String label=btn.text().trim();
+     if(label.matches("전체|모든 *분류"))continue;
+     if(!label.matches("[가-힣A-Za-z ]{1,10}")){tags.clear();break;}
+     tags.add(label);
+    }
+    if(tags.size()>=2&&tags.size()<=10)p.facts.guide.put("filters",new JSONArray(tags));
+   }
+   p.add(topic,title,p.url);
+   return p;
+  }
+  return null;
+ }
+ static Page categorySearch(String game,String topic)throws Exception{
+  int checked=0;
+  for(Element hit:indexLinks(game+" "+topic+" 종류")){
+   if(!hit.text().contains(game)||!hit.text().contains(topic))continue;
+   String url=destination(hit);
+   if(!Web.safe(url))continue;
+   if(++checked>3)break;
+   try{
+    Page index=categoryIndex(Web.doc(url),game,topic);
+    if(index!=null)return index;
+   }catch(Exception ignored){}
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 종류")){
+   Page index=categorySearch(game,topic);
+   if(index!=null)return index;
+  }
   java.util.regex.Matcher rank=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(topic)+" ([1-6])레벨 쿨타임").matcher(q);
   if(rank.matches()){
    int checked=0;

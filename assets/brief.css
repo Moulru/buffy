@@ -343,3 +343,36 @@ main.answered #results .mapGuide .zoneCrop img{position:static;width:100%;height
 .phaseBars i{background:#87bdeb;height:1.8vh;border-radius:1em}
 .phaseBars>div:nth-child(2) i{background:var(--mint)}
 .phaseBars b{text-align:right;font-variant-numeric:tabular-nums}
+.catalog .matId{display:inline-grid;place-items:center;background:var(--tile);color:#091621;border:0;font:700 3vh system-ui}
+.catalog .fieldList .matId{width:3vh;height:3vh;margin-right:.7em;border-radius:25%;font-size:2vh}
+.catalog .id1{--tile:#73e4cc}.catalog .id2{--tile:#99bfff}.catalog .id3{--tile:#ffcb82}.catalog .id4{--tile:#ff9aa5}.catalog .id5{--tile:#d3afff}
+#modal{outline:none;overscroll-behavior:contain;padding:0 1.25em 1em;scroll-padding-top:4.4em}
+#modal .row{position:sticky;top:0;background:#141b24;z-index:1;padding:.55em 0;border-bottom:1px solid var(--line)}
+#modal h2{flex:1;min-width:0;overflow-wrap:anywhere;font-size:1.25em}
+#modal button,header button,footer button{min-height:46px;min-width:46px;touch-action:manipulation}
+#modal .row button{padding:.5em;background:#202d39}
+#modal [aria-label="이전 설정"] svg{transform:rotate(180deg)}
+#modal button.choice{display:grid;grid-template-columns:1.25em minmax(0,1fr) auto;gap:.8em;align-items:center;padding:.8em .25em;min-height:50px;overflow-wrap:anywhere}
+#modal button.choice>svg{margin:0;width:1.15em}
+#modal button.choice>svg:first-child{color:var(--mint)}
+#modal button.choice:not(:has(svg)){display:flex;justify-content:center}
+#modal button[role=switch] i{width:46px;height:26px;padding:4px;border-radius:16px;background:#53616e}
+#modal button[role=switch] i:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white}
+#modal button[aria-checked=true] i{background:var(--mint)}
+#modal button[aria-checked=true] i:before{margin-left:auto;background:#0d2530}
+#modal .actions{display:flex;gap:1em}
+#modal .actions button{flex:1;background:#293a4c}
+#modal .actions .danger{background:#a63344}
+#options button:last-child{color:#ffacb4}
+#modal small{display:block;padding:.65em 0;line-height:1.55}
+#modal button:active{background:#294451;transform:none}
+button:focus-visible,#state:focus-visible,#modal input:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+#toast{pointer-events:none;max-width:90vw}
+#shade[style*="flex"]+#toast{bottom:1.2vh;padding:.5em 1em}
+@media(min-width:900px) and (max-height:760px){
+ #modal:has(#options){width:min(48em,92vw)}
+ #options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5em}
+}
+.filterTags{display:flex;gap:.4em;flex-wrap:wrap;margin-top:.6em}
+.filterTags span{background:#213344;color:#cde7fa;border-radius:.5em;padding:.35em .7em;font-size:.85em}
+#modal button:disabled{opacity:.54}

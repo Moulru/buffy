@@ -281,7 +281,7 @@ function catchBatch(q){
 }
 function pullBalance(q){
  // Keep an explicit action and balance together before parsing the amount.
- q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅|기원|튜닝|신호 *검색)(?:을|를)? *몇 *(?:번|회) *(?:가능(?:해|한가요|할까|해요)|돌려(?:요)?|(?:돌릴|할) *수 *있(?:어|어요|을까|나요))[?!. ]*$/, '$1 몇 번 뽑아?')
+ q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅|기원|튜닝|워프|신호 *검색)(?:을|를)? *몇 *(?:번|회) *(?:가능(?:해|한가요|할까|해요)|돌려(?:요)?|(?:돌릴|할) *수 *있(?:어|어요|을까|나요))[?!. ]*$/, '$1 몇 번 뽑아?')
  const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
@@ -586,7 +586,7 @@ function remember(term){
  topic=pendingSubject=term;subjectAt=Date.now()
 }
 function nextTurn(){
- routing=false;clearTimeout(routeTimeout);idle()
+ routing=false;clearTimeout(routeTimeout);idle();finishTyped()
  if(voiceQueue.length&&active&&!held)setTimeout(()=>{if(!routing&&voiceQueue.length&&active){const [q,wallet,at]=voiceQueue.shift();resolve(q,true,wallet,at)}},0)
 }
 function identify(title){
@@ -667,6 +667,18 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const history=history4.filter(h=>now-h.time<180000).map(h=>h.term)
  const last=history[history.length-1]||''
  const follow=/^(그럼|그건|그거|그걸|그놈|걔|얘|저거|이거|이건|그쪽|그재료|거기|그다음|다른건|어디|얼마|뭘로|약점|패턴|재료|드롭|보상)/.test(z)
+ // Treat an explicit mode + category question as a search, never as a
+ // permanent dictionary entry or an instruction to install a speech hint.
+ const categories=/^(?:([가-힣A-Za-z]{2,16}) +)?([가-힣A-Za-z]{2,14}) +(?:종류|등급)(?:는|가|이)? *(?:뭐 *있(?:지|어|나요|을까)|뭐가 *있(?:지|어|나요)|알려 *줘|보여 *줘)?[?!. ]*$/.exec(q)
+ if(categories&&!wallet&&(categories[1]||title)&&!follow){
+  const mode=categories[1]||title,subject=categories[2]
+  if(!/^(어떤|모든|현재|지금|이번|전체|여기|이거|다른)$/.test(mode)&&(!title||digest(mode)===digest(title))){
+   if(!title)identify(mode)
+   remember(subject)
+   lookup(subject+' 종류',false,'guide')
+   return nextTurn()
+  }
+ }
  // A complete, terse equipment request can run even while the AI is busy.
  // A typed correction can include a spaced title. Keep the broader form out of ambient speech.
  const correction=!spoken&&!title&&/^([가-힣A-Za-z0-9]{2,16}(?: +[가-힣A-Za-z0-9]{1,12}){0,3}) +([가-힣A-Za-z]{2,16}) +(무기) *추천(?: *해 *줘)?[?!.]*$/.exec(q)
@@ -964,7 +976,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  if(!ready()){
   if(!title&&splitRequest(q)){const a=splitRequest(q);identify(a.name);remember(a.subject);lookup(a.query,false,viewFrom(a.query));return nextTurn()}
-  if(!title){nextTurn();return toast('게임 이름을 먼저 말하거나 상단에서 선택하세요')}
+  if(!title){nextTurn();if(spoken)return toast('게임 이름을 먼저 말하거나 상단에서 선택하세요');return}
   let subject=(follow&&last)||subjectText(q)
   let intent=(patterns.find(([r])=>r.test(z))||[])[1]
   if(!spoken)return submit(q,viewFrom(q),subject)

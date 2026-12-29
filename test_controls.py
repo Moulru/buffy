@@ -1,0 +1,71 @@
+"""Cold WebView interactions with an isolated device bridge and no microphone."""
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    t = browser.new_page(viewport={'width': 1024, 'height': 600})
+    errors = []
+    t.on('pageerror', lambda e: errors.append(str(e)))
+    t.set_default_timeout(8000)
+    t.add_init_script("""window.jobs=[];window.enabled=true
+        window.Device={speechReady:()=>true,ready:()=>false,heat:()=>0,dim(){},
+          interrupt(){},lookup(...args){jobs.push(args)},senseReady:()=>true,
+          senseActive:()=>enabled,setSense:v=>enabled=v}""")
+    t.goto('http://127.0.0.1:8868/')
+    E = t.evaluate
+    click = t.click
+    for question, expected in [
+        ('안개 왕국 보석 800개면 워프 몇 번 돌릴 수 있어?', ['안개 왕국', '보석 단차 비용', '보석']),
+        ('안개숲 망치 여섯 개 만들려면 재료 몇 개씩 필요해?', ['안개숲', '망치 묶음 제작법 재료', '망치']),
+        ('하늘섬 문양 종류 뭐있지?', ['하늘섬', '문양 종류', '문양'])
+    ]:
+        t.reload()
+        t.fill('#query', question)
+        click('[aria-label="질문 보내기"]')
+        assert E('!active && jobs.length===1')
+        assert E('jobs[0].slice(1,4)') == expected
+    t.reload()
+    t.fill('#query', '망치 제작법')
+    t.press('#query', 'Enter')
+    assert E("$('query').value==='망치 제작법' && !jobs.length")
+    t.fill('#custom', '초록왕국')
+    click('#modal .primary')
+    assert E("jobs.length===1 && jobs[0][1]==='초록왕국' && !active")
+    click('[aria-label="설정"]')
+    for key in ['imageOption', 'dimOption']:
+        btn=t.locator('#'+key)
+        before=btn.locator('span').bounding_box()
+        btn.click()
+        assert btn.get_attribute('aria-checked')=='false'
+        assert btn.locator('span').bounding_box()==before
+    assert E("localStorage.images5==='off' && localStorage.dim==='no'")
+    for i in [0,1,3,4,6,7,8]:
+        t.locator('#options button').nth(i).click()
+        assert t.is_visible('[aria-label="이전 설정"]')
+        if i==0:
+            t.fill('#terms','은빛바다')
+            click('#whisperOption')
+            assert t.is_disabled('#senseOption')
+            click('#whisperOption')
+            click('#senseOption')
+            assert E("!enabled && $('terms').value==='은빛바다'")
+            click('#modal .primary')
+        elif i==1:
+            t.locator('#tabs button').last.click()
+            assert E('tab===2')
+        elif i==8:
+            t.get_by_text('취소',exact=True).click()
+            assert E("localStorage.speechWords==='은빛바다'")
+            continue
+        E('back()') if i%2 else click('[aria-label="이전 설정"]')
+    t.keyboard.press('Escape')
+    assert not t.is_visible('#shade')
+    t.reload()
+    assert E("!dim && localStorage.images5==='off' && !active")
+    click('[aria-label="설정"]')
+    t.locator('#options button').last.click()
+    click('.danger')
+    assert E("!localStorage.speechWords && !cache.length")
+    assert not errors,errors
+    browser.close()
+    print('PASS cold keyboard, send, resume, settings, back, switches and deletion')

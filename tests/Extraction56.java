@@ -40,6 +40,11 @@ class Extraction56 {
   String layout=grid.replace(slot+slot,slot+empty+slot+empty+slot+empty+slot+empty+slot);
   check(e.craftingGrid(Jsoup.parse(layout),"결과물"));
   check(e.guide.getJSONArray("grid").length()==9&&!e.guide.getJSONArray("grid").getBoolean(1));
+  String colored=layout.replaceFirst("재료","목재");
+  check(e.craftingGrid(Jsoup.parse(colored),"결과물"));
+  check("[1,0,2,0,2,0,2,0,2]".equals(e.guide.getJSONArray("slotIds").toString()));
+  check(e.craftingGrid(Jsoup.parse(colored.replace("mcui-input","'mcui-input shapeless'")),"결과물"));
+  check(!e.guide.has("slotIds"));
   String box="<table id=infoboxtable><tr><th id=infoboxheader>결과물<tr><td id=infoboxsection>제작"+
    "<tr><td id=infoboxsection>제작법 입수처<td id=infoboxdetail>상점"+
    "<tr><td id=infoboxsection>재료<td id=infoboxdetail><span class=nametemplate><a title='돌'>돌</a> (4)</span></table>";

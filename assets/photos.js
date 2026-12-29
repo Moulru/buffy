@@ -88,7 +88,7 @@ function gallery(pics,i){
  $('lightPic').src=url
 }
 function toggleImages(){
- localStorage.images5=localStorage.images5==='off'?'on':'off';syncArtwork();presentArt(current);if(current?.facts?.guide)showFacts(current);settings()
+ localStorage.images5=localStorage.images5==='off'?'on':'off';syncArtwork();presentArt(current);if(current?.facts?.guide)showFacts(current);checked('imageOption',localStorage.images5!=='off')
 }
 
 function showVisual(c){
