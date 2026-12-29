@@ -39,7 +39,7 @@ with sync_playwright() as p:
         assert btn.get_attribute('aria-checked')=='false'
         assert btn.locator('span').bounding_box()==before
     assert E("localStorage.images5==='off' && localStorage.dim==='no'")
-    for i in [0,1,3,4,6,7,8]:
+    for i in [0,1,3,5,6,7]:
         t.locator('#options button').nth(i).click()
         assert t.is_visible('[aria-label="이전 설정"]')
         if i==0:
@@ -53,7 +53,7 @@ with sync_playwright() as p:
         elif i==1:
             t.locator('#tabs button').last.click()
             assert E('tab===2')
-        elif i==8:
+        elif i==7:
             t.get_by_text('취소',exact=True).click()
             assert E("localStorage.speechWords==='은빛바다'")
             continue
@@ -66,6 +66,25 @@ with sync_playwright() as p:
     t.locator('#options button').last.click()
     click('.danger')
     assert E("!localStorage.speechWords && !cache.length")
+    E("window.started=0;Device.install=Device.installSpeech=Device.installSense=()=>started++;Device.speechReady=Device.senseReady=()=>false")
+    click("#agent")
+    t.fill("#terms","마른나무")
+    click("#qwenInstall")
+    assert t.is_disabled("#speechInstall")
+    E("downloadState(-1)")
+    click("#qwenInstall")
+    E("downloadState(101)")
+    click("#qwenOption")
+    assert E("!ready()")
+    click("#qwenOption")
+    assert E("ready()")
+    assert t.is_disabled("#senseInstall")
+    click("#speechInstall")
+    E("Device.speechReady=()=>true;speechProgress(101)")
+    click("#senseInstall")
+    E("Device.senseReady=()=>true;senseProgress(101)")
+    assert E("started===4 && $('terms').value==='마른나무' && !localStorage.speechWords")
+    assert E("$('modal').scrollWidth===$('modal').clientWidth")
     assert not errors,errors
     browser.close()
     print('PASS cold keyboard, send, resume, settings, back, switches and deletion')

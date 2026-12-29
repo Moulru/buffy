@@ -376,3 +376,15 @@ button:focus-visible,#state:focus-visible,#modal input:focus-visible{outline:2px
 .filterTags{display:flex;gap:.4em;flex-wrap:wrap;margin-top:.6em}
 .filterTags span{background:#213344;color:#cde7fa;border-radius:.5em;padding:.35em .7em;font-size:.85em}
 #modal button:disabled{opacity:.54}
+#modal:has(#modelHub){width:min(52em,94vw)}
+#modelHub{display:grid;grid-template-columns:1.2fr 1fr;gap:1.5em;padding-bottom:.5em}
+#modelHub h3{font-size:1em;margin:.55em 0 .8em;color:var(--mint)}
+#modelHub small,#modelHub label{font-size:.8em;color:#afbfce;line-height:1.5}
+#models>div{padding:.25em .7em;background:#1d2835;border-radius:.85em;margin-bottom:.6em}
+#models>div small{padding:.1em 0 .55em}
+#models button{font-size:.96em;padding:.45em 0;border:none;min-height:46px}
+#models .modelDownload{width:100%;display:flex;justify-content:space-between;text-align:left;white-space:normal}
+#models .modelDownload b{background:#234840;color:var(--mint);padding:.55em .75em;border-radius:.7em;font-size:.84em;white-space:nowrap}
+#vocabulary{padding-left:1.3em;border-left:1px solid var(--line)}
+#vocabulary .primary{margin:.7em 0}
+@media(max-width:760px){#modelHub{grid-template-columns:1fr;gap:.5em}#vocabulary{padding:0;border:0}}

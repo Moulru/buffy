@@ -74,7 +74,7 @@ function voice(s){
  active=s==='on'
  $('mic').setAttribute('aria-label',active?'마이크 끄기':'마이크 켜기')
  $('mic').setAttribute('aria-pressed',String(active))
- $('state').setAttribute('aria-label',active?'음성 인식 설정':'마이크 시작')
+ $('state').setAttribute('aria-label',active?'로컬 AI 설정':'마이크 시작')
  if(s==='off'&&wasActive&&!typedRequest){warm=null;cancelRoute();discard();pendingSubject='';subjectAt=0;if(current?.busy||current?.retry){seq++;clearTimeout(deadline);render(stored(current.q)||{q:current.q},'검색을 중지했어요.')}}idle();$('mic').className=active?'live':'';$('mic').innerHTML=I(active?'audio-lines':'mic')
  $('state').innerHTML='<b>'+({on:'듣는 중',loading:'음성 준비 중',off:'마이크 켜기'}[s]||'마이크 켜기')+'</b><small>'+(active?(usingWhisper?'Whisper':'기본 음성'):s==='loading'?'첫 실행은 잠시 대기':'오프라인 인식')+'</small>'
  if(s==='denied')toast('음성 질문에는 마이크 권한이 필요해요')
@@ -288,16 +288,15 @@ function receive(n,page){
 }
 function settings(){
  modal('설정','<div id="options">'+
-  choice('mic','음성 인식 · '+(precise()?'Whisper':'기본'),'speechSettings()')+
+  choice('sparkles','로컬 AI','setup()')+
   choice('history','최근 검색과 저장 자료','library()')+
   option('imageOption','globe','웹 이미지 표시','toggleImages()',localStorage.images5!=='off')+
-  choice('sparkles',installed?'로컬 AI 사용법':'AI 모델 설치','setup()')+
   choice('layers','장르 · '+genres[profile(game)][0],'chooseGenre()')+
   option('dimOption','moon','3분 뒤 화면 어둡게','toggleDim()',dim)+
   choice('book-open','사용법과 개인정보','help()')+
   choice('scroll-text','오픈소스 라이선스','license()')+
   choice('history','검색 기록과 저장 자료 삭제','confirmErase()')+
-  '</div><small>Buffy 0.167.0</small>')
+  '</div><small>Buffy 0.168.0</small>')
 }
 function confirmErase(){
  modal('모든 게임의 기록 삭제','<p>저장한 웹 자료와 검색 기록, 음성 인식 이름을 삭제합니다. 되돌릴 수 없습니다.</p><div class="actions"><button onclick="panelBack()">취소</button><button class="danger" onclick="erase()">모두 삭제</button></div>')

@@ -89,22 +89,26 @@ function catchQuestion(q){
  return result
 }
 let taskId=0,callback=null,installing=false,installed=false,percent=0,held=false,lastAuto='',lastAt=0,previous='',pendingSubject='',subjectAt=0,autoRefresh=0,subjectTimer=0
-const ready=()=>installed&&window.Device&&Device.heat()<3
+const languageOn=()=>localStorage.languageOff!=='yes'
+const ready=()=>installed&&languageOn()&&window.Device&&Device.heat()<3
 function agentLabel(t){$('agent').textContent=t;$('agent').className=active?'on':''}
-function idle(){agentLabel(installing?'AI 설치 '+percent+'%':held?'화면 고정':installed?(ready()?'로컬 AI':'발열 조절 중'):'AI 준비')}
+function idle(){agentLabel(installing?'AI 설치 '+percent+'%':held?'화면 고정':installed?(!languageOn()?'AI 꺼짐':ready()?'로컬 AI':'발열 조절 중'):'AI 준비')}
 function downloadState(p){
  percent=p;installing=p>=0&&p<=100;installed=p===101
  if(p<0)toast(p===-2?'여유 공간이 1.5GB 이상 필요해요':'연결을 확인하고 AI 준비를 눌러 이어받으세요')
  if(installed)toast('로컬 AI 준비 완료')
+ refreshModels()
  idle()
 }
-function installAI(){if(installing||installed)return;downloadState(0);Device.install()}
+function installAI(){if(installing||installed||speechPct!==null||sensePct!==null)return;downloadState(0);Device.install()}
 function packed(){return window.Device&&Device.bundled&&Device.bundled()}
-function setup(){
- if(installing)return toast('모델 다운로드 중 · 앱을 열어 두세요')
- if(installed)return help()
- if(packed())return installAI()
- modal('로컬 AI 준비','<p>Qwen3 1.7B 모델을 Hugging Face에서 한 번 내려받아요. 약 1.11GB이며 Wi-Fi를 권장해요. 내려받는 동안 기본 음성 검색을 쓸 수 있어요.</p><button class="primary" onclick="closeModal();installAI()">AI 다운로드</button>')
+function setup(){speechSettings()}
+function toggleLanguage(){
+ if(!installed)return
+ localStorage.languageOff=languageOn()?'yes':'no'
+ if(!languageOn()&&callback)inferred(taskId,'')
+ refreshModels()
+ idle()
 }
 function micStart(){
  if(!active&&Device.speechReady&&!Device.speechReady()&&!localStorage.speechOffer){

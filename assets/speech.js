@@ -280,19 +280,46 @@ function speechBusy(label){
  }
 }
 function speechSettings(offer=false){
- const present=!!(window.Device&&Device.speechReady&&Device.speechReady())
- const installing=speechPct!==null
- modal('한국어 음성 인식','<p>Whisper large-v3 turbo · 기기에서 발화가 끝난 뒤 받아써요. 긴 대화는 지연되거나 일부 빠질 수 있어요.</p>'+
- '<label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
- '<input id="terms" maxlength="130" style="width:100%;margin:.6em 0;padding:.7em;background:#202d39;color:white;border:1px solid #526577;border-radius:.6em" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
- '<small>자동으로 들은 이름과 검색 기록만으로는 음성 힌트를 만들지 않아요. 짧은 장비 질문을 직접 입력하면 이름을 기기에 기억해요. 검색 기록 삭제 시 함께 지워져요.</small>'+
- '<button class="primary" onclick="saveSpeechWords()">이름 저장</button>'+
- (present?option('whisperOption','mic','Whisper 사용','toggleSpeech()',precise()):
- '<p>Wi-Fi 권장 · 여유 공간 900MB 이상 · 설치 후 마이크를 다시 켜세요.</p><button id="speechInstall" class="primary" onclick="installSpeech()" '+(installing?'disabled':'')+'>'+(installing?'설치 중 '+speechPct+'%':'Whisper 설치 · 574 MB')+'</button>')+
- (present&&window.Device&&Device.senseReady?(Device.senseReady()?option('senseOption','mic','SenseVoiceSmall 교차검증','toggleSense()',Device.senseActive()):
- '<button id="senseInstall" class="primary" onclick="senseProgress(0);Device.installSense()" '+(sensePct===null?'':'disabled')+'>'+(sensePct===null?'교차검증 설치 · 240 MB':'교차검증 설치 중 '+sensePct+'%')+'</button>'):'')+
- (offer?choice('mic','기본 음성 인식으로 시작','closeModal();micStart()'):''))
- syncSwitches()
+ modal('로컬 AI','<section id="modelHub">'+
+  '<div id="models"><h3>모델 관리</h3><div id="languageRow"></div><div id="voiceRow"></div><div id="checkRow"></div>'+
+  '<small>Buffy 전용 언어 모델 · PC 실험 중<br>이 버전에는 포함되지 않았어요.</small></div>'+
+  '<div id="vocabulary"><h3>음성 인식 이름</h3><label for="terms">게임명과 캐릭터명 · 쉼표로 최대 5개</label>'+
+  '<input id="terms" class="field" maxlength="130" placeholder="자주 쓰는 이름" value="'+esc(localStorage.speechWords||'')+'">'+
+  '<button class="primary" id="saveNames" onclick="saveSpeechWords()">이름 저장</button>'+
+  '<small>기기에 저장하며 검색 기록과 함께 지울 수 있어요. 직접 입력한 짧은 장비 질문도 이름을 기억할 수 있어요.</small>'+
+  '<small>Wi-Fi 권장 · 설치 중에는 앱을 열어 두세요. 음성 모델을 바꾸면 마이크를 다시 켜 주세요.</small>'+
+  (offer?'<button class="primary" onclick="closeModal();micStart()">기본 음성 인식으로 시작</button>':'')+
+  '</div></section>')
+ refreshModels()
+}
+function refreshModels(){
+ if(!$('modelHub'))return
+ const voiceReady=!!window.Device?.speechReady?.()
+ const checking=!!window.Device?.senseReady?.()
+ const busy=installing||speechPct!==null||sensePct!==null
+ const row=(id,html)=>{
+  const el=$(id)
+  if(el._html!==html){el.innerHTML=html;el._html=html}
+ }
+ function download(id,label,fn,pct,lock=false){
+  return '<button class="modelDownload" id="'+id+'" onclick="'+fn+'" '+(lock||busy?'disabled':'')+'><span>'+label+'</span><b>'+
+   (pct!==null?'설치 '+pct+'%':lock?'Whisper 필요':'설치')+'</b></button>'
+ }
+ row('languageRow',(installed?option('qwenOption','sparkles','Qwen3 1.7B','toggleLanguage()',languageOn()):
+  download('qwenInstall','Qwen3 1.7B · 1.11 GB','installAI()',installing?percent:null))+
+  '<small>질문 해석 · 한국어 요약'+(installed?' · 설치됨':' · 여유 공간 1.5 GB')+'</small>')
+ row('voiceRow',(voiceReady?option('whisperOption','mic','Whisper','toggleSpeech()',precise()):
+  download('speechInstall','Whisper · 574 MB','installSpeech()',speechPct))+
+  '<small>한국어 받아쓰기 · '+(voiceReady?'끄면 기본 음성 인식 사용':'여유 공간 900 MB')+'</small>')
+ row('checkRow',(checking?option('senseOption','layers','SenseVoiceSmall','toggleSense()',precise()&&Device.senseActive()):
+  download('senseInstall','SenseVoiceSmall · 240 MB','installWitness()',sensePct,!voiceReady))+
+  '<small>음성 교차검증 · '+(precise()?'빈 힌트 및 저발열 상태에서 사용':'Whisper 사용 시 적용')+'</small>')
+ if($('senseOption'))$('senseOption').disabled=!precise()
+}
+function installWitness(){
+ if(installing||speechPct!==null||sensePct!==null||!Device.speechReady())return
+ senseProgress(0)
+ Device.installSense()
 }
 function saveSpeechWords(){
  localStorage.speechWords=speechWords($('terms').value).join(', ')
@@ -301,40 +328,21 @@ function saveSpeechWords(){
 }
 function toggleSpeech(){
  localStorage.speechLight=precise()?'1':'0'
- syncSpeech();syncSwitches();if(active)toast('마이크를 다시 켜면 적용돼요')
+ syncSpeech();refreshModels();if(active)toast('마이크를 다시 켜면 적용돼요')
 }
 function toggleSense(){
  Device.setSense(!Device.senseActive())
- syncSwitches()
-}
-function syncSwitches(){
- checked('whisperOption',precise())
- if($('senseOption')){
-  checked('senseOption',Device.senseActive())
-  $('senseOption').disabled=!precise()
-  $('senseOption').querySelector('span').textContent=precise()?'SenseVoiceSmall 교차검증':'교차검증 · Whisper 필요'
- }
-}
-function refreshSpeechPanel(){
- if(!$('terms'))return
- const draft=$('terms').value,y=$('modal').scrollTop
- speechSettings()
- $('terms').value=draft
- $('modal').scrollTop=y
+ refreshModels()
 }
 function installSpeech(){
- saveSpeechWords()
- speechProgress(0);Device.installSpeech()
+ if(installing||speechPct!==null||sensePct!==null)return
+ speechProgress(0)
+ Device.installSpeech()
 }
 function speechProgress(n){
  speechPct=n>=0&&n<=100?n:null
  if(n===101){localStorage.speechLight='0';syncSpeech()}
- const button=$('speechInstall')
- if(button){
-  button.disabled=speechPct!==null
-  button.textContent=speechPct!==null?'설치 중 '+n+'%':'다시 설치'
-  if(n===101)refreshSpeechPanel()
- }
+ refreshModels()
  if(n===101)toast('Whisper 설치 완료 · 마이크를 다시 켜세요')
  if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'음성 모델 설치 실패 · 다시 시도해 주세요')
 }
@@ -364,11 +372,7 @@ function reviseTranscript(){
 
 function senseProgress(n){
  sensePct=n>=0&&n<=100?n:null
- const b=$('senseInstall')
- if(b){
-  b.disabled=n>=0
-  b.textContent=n<0?'교차검증 설치 재시도':n===101?'교차검증 설치됨':'교차검증 설치 중 '+n+'%'
- }
- if(n===101){if(b)refreshSpeechPanel();toast('SenseVoiceSmall 설치 완료')}
+ refreshModels()
+ if(n===101)toast('SenseVoiceSmall 설치 완료')
  if(n<0)toast(n===-2?'여유 공간을 확인해 주세요':'교차검증 설치 실패')
 }

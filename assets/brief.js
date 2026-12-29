@@ -99,7 +99,7 @@ function summaryCard(c){
  const title=({map:'어디에서 찾나요?',build:'장비 세팅',craft:'제작 방법',loot:'획득 보상',boss:'전투 요령',compare:'차이점'})[c.view]||'핵심 공략'
  const fallback=/[가-힣]/.test(b.first.part)&&b.first.part.length<=145?b.first.part:''
  const pending=!c.failed&&!c.brief&&ready()
- const message=c.brief||fallback||(pending?'질문에 필요한 내용을 한국어로 정리하고 있어요…':!installed?'한국어 요약에는 로컬 AI 설치가 필요해요.':!ready()?'기기가 식으면 한국어 요약을 재개해요.':'한국어 요약을 확인하지 못했어요.')
+ const message=c.brief||fallback||(pending?'질문에 필요한 내용을 한국어로 정리하고 있어요…':!installed?'한국어 요약에는 로컬 AI 설치가 필요해요.':!languageOn()?'로컬 AI 설정에서 한국어 요약을 켤 수 있어요.':!ready()?'기기가 식으면 한국어 요약을 재개해요.':'한국어 요약을 확인하지 못했어요.')
  let card=document.createElement('section');card.className='brief'
  card.innerHTML='<div class="eyebrow">'+I('sparkles')+title+'</div><p>'+esc(message)+'</p><div class="chips">'+fields.map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>').join('')+'</div>'
  if(c.view==='build'&&c.table?.length>2){
