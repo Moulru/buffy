@@ -275,6 +275,8 @@ function catchBatch(q){
  return count>=1&&count<=999?{subject:m[1],count}:null
 }
 function pullBalance(q){
+ // Keep an explicit action and balance together before parsing the amount.
+ q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기) *몇 *(?:번|회) *가능(?:해|한가요|할까|해요)[?!. ]*$/, '$1 몇 번 뽑아?')
  const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
@@ -1421,6 +1423,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const focused=use||timerQuery
  if(title&&spoken&&!follow&&focused&&safe(focused[1])&&!digest(focused[1]).includes(digest(title))){
   const subject=focused[1]
+  if(use&&/^[가-힣]{2,8}(?: +[가-힣]{2,8})? +(?:쓰려면|사용하려면|착용하려면) +(?:능력치|스탯|스텟)(?:가|이)? +얼마나 +필요해[?!. ]*$/.test(q.trim())){
+   return submit(subject+' 필요 능력치','guide',subject)
+  }
   return think(promptFor('Copy just the Korean name of the equipment or the character and skill from the question. Omit verbs and stats. If unrelated to a game return 0.',q),20,raw=>{
    if(!raw||raw==='0'||!digest(q).includes(digest(raw))||!(digest(raw).startsWith(digest(subject))||subject.split(/ +/).some(word=>digest(word)===digest(raw))||digest(subject).endsWith(digest(raw))))return classify()
    submit(subject+(use?' 필요 능력치':' 쿨타임'),'guide',subject,elapsed?{at:saidAt,seconds:+elapsed[2]}:null)
