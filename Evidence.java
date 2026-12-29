@@ -2005,6 +2005,9 @@ final class Evidence {
   int qualifier=pageName.lastIndexOf('(');
   boolean qualified=qualifier>0&&pageName.endsWith(")")&&norm(pageName.substring(0,qualifier)).equals(key)
     &&norm(pageName.substring(qualifier+1,pageName.length()-1)).equals(base);
+  int slash=pageName.indexOf('/');
+  qualified|=slash>0&&pageName.lastIndexOf('/')==slash&&norm(pageName.substring(0,slash)).equals(key)
+    &&norm(pageName.substring(slash+1)).equals(base);
   String roster=qualified?base:"",image="";
   // Bind the current page to a unit list and an edition, even on pages with a longer title.
   for(Element self:d.select("a.wiki-self-link[title]")){
@@ -2058,7 +2061,7 @@ final class Evidence {
    }
    if(!active||!(el.text().startsWith("기본 정보")||!roster.isEmpty()&&el.text().startsWith("비용 ")||(named||!roster.isEmpty())&&el.text().contains("생산 정보 생산 비용 "))||el.text().length()>1600)continue;
    Map<String,String> cost=new LinkedHashMap<>();
-   String building="",requires="",hotkey="",timing="";
+   String building="",producer="생산 건물",requires="",hotkey="",timing="";
    for(Element tr:el.select("tr")){
     for(int i=0;i+1<tr.childrenSize();i+=2){
      String k=tr.child(i).text();Element cell=tr.child(i+1);
@@ -2079,7 +2082,11 @@ final class Evidence {
        if(cost.containsKey(kind)&&!cost.get(kind).equals(v))return;
        cost.put(kind,v);
       }
-     }else if(k.matches("(생산|소환|훈련) 건물"))building=cell.text();
+     }else if(k.matches("(생산|소환|훈련) 건물|생산 유닛")){
+      if(!building.isEmpty()&&!building.equals(cell.text()))return;
+      building=cell.text();
+      producer=k;
+     }
      else if(k.matches("필요 건물|요구 ?사항|요구 조건"))requires=cell.text();
      else if(k.endsWith("단축키"))hotkey=cell.text();
     }
@@ -2095,7 +2102,7 @@ final class Evidence {
    if(!cost.containsKey("광물")||!cost.containsKey("가스")||building.isEmpty()||building.length()>28)continue;
    JSONArray rows=new JSONArray().put(pair("광물",cost.get("광물"))).put(pair("가스",cost.get("가스")));
    if(cost.containsKey("인구수"))rows.put(pair("인구수",cost.get("인구수")));
-   rows.put(pair("생산 건물",building+(hotkey.matches("[A-Z]")?"　·　"+hotkey:"")));
+   rows.put(pair(producer,building+(hotkey.matches("[A-Z]")?"　·　"+hotkey:"")));
    if(!requires.isEmpty()&&requires.length()<30)rows.put(pair("선행 조건",requires));
    if(!timing.isEmpty())rows.put(pair("생산 시간 · 초",timing));
    if(image.isEmpty()&&el.text().contains("생산 정보 생산 비용 ")){

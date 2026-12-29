@@ -276,7 +276,7 @@ function catchBatch(q){
 }
 function pullBalance(q){
  // Keep an explicit action and balance together before parsing the amount.
- q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기) *몇 *(?:번|회) *가능(?:해|한가요|할까|해요)[?!. ]*$/, '$1 몇 번 뽑아?')
+ q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅) *몇 *(?:번|회) *가능(?:해|한가요|할까|해요)[?!. ]*$/, '$1 몇 번 뽑아?')
  const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
@@ -1319,10 +1319,12 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(name+(evolveItem?' 진화 조합':' 해금 조건'),'guide',name)
   })
  }
- // A single spoken counter is not part of the unit name.
- const singleUnit=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +(?:한|1) *(?:기|대|마리|명)(?:를|을)? *(?:뽑는 *데|생산할 *때|만드는 *데) +(?:미네랄|광물) *(?:이랑|하고|과|랑) *가스(?:가|는)? *(?:각각 *)?얼마(?:나)? *(?:들어|필요해|들지|들어가)[?!.]*$/.exec(q)
- if(title&&!follow&&singleUnit&&safe(singleUnit[1])&&!/(?:[0-9]|한|두|세|네) *(기|대|마리|명)$/.test(singleUnit[1]))
-  return submit(singleUnit[1]+' 생산 비용','guide',singleUnit[1])
+ // Resolve one explicit unit count without including the counter in the name.
+ const order=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}?) +([1-9]\d{0,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *(?:기|대|마리|명)(?:를|을)? *(?:뽑으려면|생산하려면|뽑는 *데|생산할 *때|만드는 *데) +(?:미네랄|광물) *(?:이랑|하고|과|랑) *가스(?:가|는)? *(?:각각 *)?얼마(?:나)? *(?:들어|필요해|들지|들어가)[?!.]*$/.exec(q)
+ if(title&&!follow&&order&&safe(order[1])&&!/(?:[0-9]|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열) *(기|대|마리|명)/.test(order[1])){
+  const count=spokenCount(order[2])
+  if(count>=1&&count<=999)return submit(order[1]+(count>1?' '+count+'기':'')+' 생산 비용','guide',order[1])
+ }
  const squad=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +([1-9]\d{0,2}) *(?:대|기|마리|명)(?:를|을)? *(?:뽑으려면|뽑는 *데|생산하려면|생산할 *때|생산 *비용)/)
  const unit=squad||q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) *(?:을|를)? *(?:뽑는 *데|만드는 *데|생산하려면|생산할 *때|생산 *비용)/)
  if(title&&spoken&&!follow&&unit&&safe(unit[1])&&/(광물|미네랄).*가스|생산비용/.test(z)){
