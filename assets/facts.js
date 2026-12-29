@@ -530,10 +530,14 @@ function showFacts(c){
    const count=funds?Math.floor(funds.balance/g.unit):0
    const left=funds?funds.balance%g.unit:0
    const rows=[['1회 비용',fmt(g.unit)+'개']]
-   if(funds)rows.push(['사용량',fmt(count*g.unit)+'개'],['남는 재화',fmt(left)+'개'],['한 번 더 뽑으려면',fmt(g.unit-left)+'개 필요'])
+   if(funds){
+    const goal=count+10-count%10
+    rows.push(['사용량',fmt(count*g.unit)+'개'],['남는 재화',fmt(left)+'개'],
+     ['총 '+fmt(goal)+'회까지',fmt(goal*g.unit-funds.balance)+'개 필요'])
+   }
    $('title').textContent=(g.edition?g.edition+' 기준 · ':'')+g.currency+(funds?' '+fmt(funds.balance)+'개로 '+fmt(count)+'회 가능':' · 1회 비용')
    $('desc').textContent=g.scope+' · 무료·할인·티켓 제외'
-   const progress=funds?'<div class="pullProgress ticketPlan"><strong>다음 1회까지 '+fmt(g.unit-left)+'개 부족</strong><div><i style="width:'+left*100/g.unit+'%"></i></div><b>'+fmt(left)+' / '+fmt(g.unit)+'개</b></div>':''
+   const progress=funds?'<div class="pullProgress ticketPlan"><strong>다음 1회까지 '+fmt(g.unit-left)+'개 필요</strong><div><i style="width:'+left*100/g.unit+'%"></i></div><b>'+fmt(left)+' / '+fmt(g.unit)+'개</b></div>':''
    el.innerHTML='<section class="fieldGuide ticketBudget">'+progress+'<div class="fieldList">'+rows.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<small>출처　'+esc(c.label)+' · 최신 공지 미확인</small></div></section>'
    return true
   }

@@ -899,6 +899,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
   return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
  // Short, explicit recipe requests need no separate intent or genre inference.
+ // A requested output count belongs to the local recipe calculation.
+ const batchNeed=q.match(/^([가-힣A-Za-z'-]{2,16}(?: +[가-힣A-Za-z'-]{2,12})?) +([1-9]\d{0,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) *개(?:를)? *(?:만들려면|만들려며|제작하려면|조합하려면) *재료(?:가|는)? *몇 *개(?:씩)?(?:이|가)? *필요해(?:요)?[?!.]*$/)
+ if(title&&batchNeed&&!follow&&safe(batchNeed[1])&&!/빼고|제외|랑 |하고 |말고/.test(batchNeed[1])&&digest(title)!==digest(batchNeed[1]))
+  return submit(batchNeed[1]+' 묶음 제작법 재료','guide',batchNeed[1],null,null,{goal:spokenCount(batchNeed[2])})
  const single=q.match(/^([가-힣A-Za-z0-9'-]{2,22}?) *(?:을|를)? +(?:만들려면|제작하려면|조합하려면) *(?:뭐가|무엇이|재료가) *몇 *개(?:씩)? *필요해(?:요)?[?!.]*$/)
  const compound=/^([가-힣A-Za-z]{1,12}의 +[가-힣A-Za-z]{2,14}) +(?:제작|조합) *재료(?:가|는)? *(?:뭐야|뭐지|알려 *줘)[?!.]*$/.exec(q)
  const recipe=single||compound||q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:제작 *|조합 *)?(?:재료|조합법|레시피)(?:가|는)? *(?:뭐야|뭐지|뭐 *필요해|알려 *줘|보여 *줘)?[?!.]*$/)
