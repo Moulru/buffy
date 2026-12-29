@@ -3339,6 +3339,11 @@ final class Evidence {
    String[] path=a.text().split("/");
    if(path.length==2&&norm(path[0]).equals(norm(game))&&norm(path[1]).matches("보스|보스목록|몬스터")){match=true;break;}
   }
+  // Some translated roster labels link to a list under the original title.
+  if(!match&&norm(full).equals(norm(topic)))for(Element a:d.select("a[href][title]")){
+   if(norm(a.text()).equals(norm(game+" 보스 목록"))&&a.attr("title").matches("[^/]+/보스")
+      &&!sequel(a.attr("title"),game)){match=true;break;}
+  }
   if(!match)return;
   boolean health=q.endsWith("체력");
   String[] words=q.split(" ");
@@ -3361,18 +3366,24 @@ final class Evidence {
    String header=norm(rows.get(0).text());
    if(header.startsWith(norm(full))){
     for(Element r:rows){
-     if(r.childrenSize()!=2)continue;
-     String k=norm(r.child(0).text()),v=r.child(1).text();
-     if(v.length()>48)continue;
-     if(k.matches("출현지역|등장지역|위치"))area=v;
-     if(k.matches("아이템|드롭아이템"))item=v;
-     if(!health&&k.matches("보상|처치보상")){
-      Matcher m=Pattern.compile("^([0-9,]+) *"+Pattern.quote(requested)+"(?: +(.{1,24}))?$").matcher(v);
+     if(r.childrenSize()!=2&&(health||r.childrenSize()!=4))continue;
+     for(int col=0;col<r.childrenSize();col+=2){
+      String k=norm(r.child(col).text()),v=r.child(col+1).text();
+      if(v.length()>48)continue;
+      if(k.matches("출현지역|등장지역|위치"))area=v;
+      if(k.matches("아이템|드롭아이템"))item=v;
+      if(health||!k.matches("보상|처치보상"))continue;
+      // Accept an item on either side of a single unambiguous amount.
+      Matcher m=Pattern.compile("^(?:([가-힣A-Za-z ]{2,24}) +)?([0-9,]+) *"+Pattern.quote(requested)+"(?: +(.{1,24}))?$").matcher(v);
       if(!m.matches())continue;
-      String amount=numberCell(m.group(1));
-      if(amount.isEmpty()||!reward.isEmpty())return;
+      String amount=numberCell(m.group(2));
+      String loot=m.group(1)!=null?m.group(1):m.group(3);
+      if(amount.isEmpty()||!reward.isEmpty()||m.group(1)!=null&&m.group(3)!=null)return;
+      if(loot!=null){
+       if(loot.contains(requested)||loot.matches(".*[0-9~%].*"))return;
+       item=loot.trim();
+      }
       reward=amount+" "+requested;
-      if(m.group(2)!=null)item=m.group(2);
      }
     }
    }

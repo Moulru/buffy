@@ -1143,6 +1143,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const bounty=q.trim().match(/^([가-힣A-Za-z0-9, '-]{2,28}?) +(?:잡으면|처치하면) +([가-힣]{1,8}?) *(?:얼마나|얼마|몇)/)
  if(title&&!follow&&(bossHP||bounty)){
   const phrase=(bossHP||bounty)[1].replace(/, */g,' ').trim()
+  // Explicit count requests already separate the target from the currency.
+  if(bounty&&safe(phrase)&&!/[을를은는]$/.test(phrase)&&/몇 *개 *(?:받아|줘|얻어)(?:요)?[?!. ]*$/.test(q))
+   return submit(phrase+' '+bounty[2].replace(/(.+)[을를은는]$/,'$1')+' 처치 보상','guide',phrase)
   return think(promptFor('Copy the full boss name including titles, exactly as spoken. Keep Korean spelling.',phrase),24,raw=>{
    const name=raw.trim()
    const subject=safe(name)&&name.length>=2&&['','을','를','은','는'].some(p=>name+p===phrase)?name:phrase
