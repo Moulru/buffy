@@ -1035,7 +1035,11 @@ function showFacts(c){
     const estimate=base>0&&scale>100&&g.gripSource&&!/쌍|한 쌍/.test(g.weaponType)
     $('title').textContent=c.subject+'　·　'+(estimate?'양손 근력 '+Math.ceil(base*100/scale)+' 예상':'양손 보정 미확인')
     $('desc').textContent=estimate?'기본 근력 '+base+' ÷ '+g.gripFactor+' 올림　·　일반 무기 기준, 예외 미확인':'아래는 기본 요구치예요'
-    if(estimate)required=required.map(([k,v])=>k==='근력'?['근력 예상',Math.ceil(base*100/scale)]:[k,v])
+    if(estimate){
+     const minimum=Math.ceil(base*100/scale)
+     required=required.map(([k,v])=>k==='근력'?['근력 예상',minimum]:[k,v])
+     if(minimum<base)$('desc').textContent='기본 '+base+' ÷ '+g.gripFactor+' 올림　·　근력 '+(base-minimum)+' 절약 예상　·　예외 미확인'
+    }
    }
    const statCard=([k,v])=>{
     const current=stats?.[k],delta=Number(v)-current

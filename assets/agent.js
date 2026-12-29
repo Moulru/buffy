@@ -275,7 +275,7 @@ function catchBatch(q){
  return count>=1&&count<=999?{subject:m[1],count}:null
 }
 function pullBalance(q){
- const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *몇 *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
+ const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
   const currency=direct[1].replace(/ +/g,' ').replace(/[은는]$/,'')
@@ -494,7 +494,7 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
   wallet=pullBalance(q)
   if(wallet?.capacity)q=wallet.currency+' 단차 비용'
   else if(wallet)q='픽업 천장까지 '+wallet.currency+' 몇 개'
-  else if(/(?:[0-9]|천|백|십|만).*(?:개|이면|에면).*(?:몇|[0-9]+) *(?:번|회).*(?:(?:뽑을|모집할|소환할) *수|뽑아)/.test(q)){
+  else if(/(?:[0-9]|천|백|십|만).*(?:개|이면|에면).*(?:몇|여러|[0-9]+) *(?:번|회).*(?:(?:뽑을|모집할|소환할) *수|뽑아)/.test(q)){
    if(spoken&&!held)speechBusy('재화·수량 확인 필요')
    return toast('재화 이름과 수량을 구분하지 못했어요')
   }

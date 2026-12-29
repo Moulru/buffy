@@ -1807,16 +1807,22 @@ class Research {
   return null;
  }
  static String[] gripRule(String game)throws Exception{
-  int count=0;
-  for(Element link:weaponLinks(game+" 양손잡기 근력")){
-   String url=destination(link);
-   if(!Web.safe(url)||!Evidence.gripTitle(link.text(),game))continue;
-   if(++count>2||Thread.currentThread().isInterrupted())break;
+  Set<String> checked=new HashSet<>();
+  for(String suffix:new String[]{" 장비 무기"," 양손잡기 근력"}){
+   if(Thread.currentThread().isInterrupted())return null;
    try{
-    Document doc=Web.doc(url);
-    String factor=Evidence.gripFactor(doc,game);
-    if(!factor.isEmpty())return new String[]{factor,doc.location()};
-   }catch(java.io.IOException ignored){}
+    for(Element link:weaponLinks(game+suffix)){
+     String url=destination(link);
+     if(!Web.safe(url)||!Evidence.gripTitle(link.text(),game)||!checked.add(url))continue;
+     if(checked.size()>2||Thread.currentThread().isInterrupted())return null;
+     try{
+      Document doc=Web.doc(url);
+      if(!Web.host(url).equals(Web.host(doc.location())))continue;
+      String factor=Evidence.gripFactor(doc,game);
+      if(!factor.isEmpty())return new String[]{factor,doc.location()};
+     }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
+    }
+   }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
   }
   return null;
  }
@@ -1838,21 +1844,27 @@ class Research {
    return null;
  }
  static Page drawCost(String game,String q,String topic)throws Exception{
+  // Keep the balance local. A planner must identify both game and currency.
+  Set<String> planners=new HashSet<>();
+  for(String suffix:new String[]{" 수급 계산기"," 뽑기"}){
+   if(Thread.currentThread().isInterrupted())return null;
+   try{
+    for(Element link:weaponLinks(game+" "+topic+suffix)){
+     if(!Evidence.plannerTitle(link.text().split(" - ",2)[0],game,topic))continue;
+     String url=destination(link);
+     if(!Web.safe(url)||!planners.add(url))continue;
+     if(planners.size()>2)break;
+     Document doc=Web.doc(url);
+     if(!Web.host(url).equals(Web.host(doc.location())))continue;
+     Page page=new Page(doc.location());
+     page.facts.plannerPrice(doc,game,topic);
+     if(page.facts.guide!=null){page.add(topic,q,page.url);page.score=300;return page;}
+     break;
+    }
+   }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
+  }
   Page calculator=drawCalculator(game,q,topic);
   if(calculator!=null)return calculator;
-  // Keep the private balance out of discovery queries.
-  try{
-   for(Element link:weaponLinks(game+" "+topic+" 뽑기")){
-    if(!Evidence.plannerTitle(link.text().split(" - ",2)[0],game,topic))continue;
-    String url=destination(link);
-    if(!Web.safe(url))continue;
-    Document doc=Web.doc(url);
-    Page page=new Page(doc.location());
-    page.facts.plannerPrice(doc,game,topic);
-    if(page.facts.guide!=null){page.add(topic,q,page.url);page.score=300;return page;}
-    break;
-   }
-  }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
   if(!Thread.currentThread().isInterrupted())try{
    for(Element a:koreanResults(game+" "+topic+" 모집").select("a[href^=https]")){
     if(!Evidence.recruitmentTitle(a.text(),game))continue;
