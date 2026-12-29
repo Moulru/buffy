@@ -56,6 +56,7 @@ if __name__=='__main__':
                           ('달빛갑옷 만들 때 룬 네 개 무슨 순서로 넣어?', '달빛갑옷 룬 순서'),
                           ('나무창 진화 때 패시브 뭐 필요해?', '나무창 진화 조합'),
                           ('정찰선 두 마리 뽑으려면 광물이랑 가스 얼마나 들어?', '정찰선 2기 생산 비용'),
+                          ('빛의 조각 3200개로 튜닝 몇 번 할 수 있어?', '빛의 조각 단차 비용'),
                           ('보석 3200개면 기원 몇 번 돌려?', '보석 단차 비용'),
                           ('보석 2400개로 헤드헌팅 몇 번 가능해?', '보석 단차 비용'),
                           ('정찰선 한 기 뽑는 데 광물이랑 가스 얼마 들어?', '정찰선 생산 비용'),
@@ -398,6 +399,9 @@ if __name__=='__main__':
   E("""receive(args[0],{url:'https://example.org/',label:'example.org',photos:[],
       rows:[['강물고기','판매']],facts:{guide:{catchName:'강물고기',tentative:true,saleValue:123,unitName:'코인',place:'강',hours:'종일'}}})""")
   assert E("$('title').textContent.includes('강물고기 기준')&&$('title').textContent.includes('246코인')&&$('desc').textContent.includes('흰강물고기')")
+  assert E("pullBalance('보석 이천 개면 소환을 몇 회 할 수 있나요?').balance===2000")
+  assert E("!pullBalance('보석 3,20개로 튜닝 몇 번 할 수 있어?')")
+  assert E("!pullBalance('보석 200개로 튜닝 몇 번 할 수 있어? 티켓도 있어')")
   assert E("!pullBalance('보석 2,31개면 몇 번 뽑을 수 있어?')&&pullBalance('보석 2천 개면 몇 번 뽑을 수 있어?').balance===2000")
   E("identify('연습장');transcribed('보석 삼천 개로 몇 번 뽑을 수 있어?')")
   assert E("args[2]==='보석 단차 비용'&&pullFunds.capacity&&pullFunds.balance===3000")
