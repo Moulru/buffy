@@ -1255,7 +1255,15 @@ class Research {
      Document page=Web.doc(link);
      if(!host.equals(Web.host(page.location()))||Evidence.sequel(page.title(),game)||
         !norm(page.title().split(" [-|–] ")[0]).equals(norm(topic)))return null;
-     if(!belongs(page,game)&&!wikiHost(koreanResults(game+" 위키"),host))return null;
+     // A translated wiki can omit the localized game title. Require the
+     // publisher domain to match the masthead and independent search hits.
+     if(!belongs(page,game)){
+      String[] titleParts=page.title().split(" [-|–] ");
+      boolean canonical=Evidence.habitat(q)&&titleParts.length==2&&titleParts[1].endsWith(" Wiki")
+        &&norm(page.select("h1").text()).equals(norm(topic))
+        &&Arrays.asList(host.split("[.]")).contains(norm(titleParts[1]))&&wikiMatch(game,host);
+      if(!canonical&&!wikiHost(koreanResults(game+" 위키"),host))return null;
+     }
      return article(page,game,topic,q,true);
     });
    }else reads.add(()->{Document page=Web.doc(link);return article(page,game,topic,q,verified.contains(Web.host(page.location())));});
@@ -1439,7 +1447,8 @@ class Research {
       }catch(java.io.IOException ignored){}
      }
      boolean prefixed=!weapon&&title.startsWith(norm(game)+key+"조합법");
-     if((!prefixed&&!title.startsWith(key))||!Web.safe(url)||!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
+     boolean gameFirst=weapon&&link.text().startsWith(game+" "+topic+":")&&title.contains("가격");
+     if((!gameFirst&&!prefixed&&!title.startsWith(key))||!Web.safe(url)||!gameFirst&&!title.matches(weapon?".*(무기|스탯|통계|stats).*":".*(제작법|조합법|레시피|recipe|database).*"))continue;
      if(!seen.add(url))continue;
      if(seen.size()>4)return null;
      try{

@@ -1369,6 +1369,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return think(promptFor('Copy only the Korean target name at the start of this game question. Remove grammatical particles. No explanation.',q),18,resolveName)
  }
  const payout=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(관문별|관문마다|각 관문) *(?:보상 )?골드/)
+ const catchNeeds=q.trim().match(/^([가-힣 ]{2,24}?) +(?:낚는|잡는) +조건(?:을)?(?: +알려 *줘)?[?!.]*$/)
+ if(title&&!follow&&catchNeeds&&safe(catchNeeds[1])&&(/물고기$/.test(catchNeeds[1])||q.includes('낚는')))
+  return submit(catchNeeds[1]+' 출현 시간 장소','guide',catchNeeds[1])
  const seasonTime=q.trim().match(/^([가-힣]{2,12}?)(?:은|는)? +(?:어느|무슨|어떤) *계절에? +몇 *시(?:부터|까지|에)? *(?:잡혀|낚여|나와|잡을 *수 *있어|낚을 *수 *있어)[?!.]*$/)
  if(title&&seasonTime&&!follow&&safe(seasonTime[1]))
   return submit(seasonTime[1]+' 출현 시간 장소','guide',seasonTime[1])

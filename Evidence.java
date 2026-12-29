@@ -150,10 +150,11 @@ final class Evidence {
    for(Element row:table.select("tr")){
     if(row.childrenSize()!=2||!row.select("table").isEmpty())continue;
     String k=norm(row.child(0).text());
-    if(!k.matches("위치|장소|서식지|출현장소|시간대?|계절|날씨|출현시간|시즌|조건|선행조건|그림자|전제조건|필요조건|크기"))continue;
+    if(!k.matches("위치|장소|서식지|출현장소|시간대?|계절|날씨|출현시간|시즌|조건|선행조건|그림자|전제조건|필요조건|필요낚시레벨|크기"))continue;
     Element cell=row.child(1).clone();cell.select("p").before(" │ ");cell.select("br").before(" ");
     String v=cell.text().replaceFirst("^│ *","");
     if(v.isEmpty()||v.length()>95)continue;
+    if(k.equals("필요낚시레벨"))k="낚시 레벨";
     if(k.contains("시간"))v=clockRange(v);
     where|=k.matches("위치|장소|서식지|출현장소");when|=k.contains("시간")||k.equals("계절");
     fields.put(new JSONArray(Arrays.asList(k,v)));
@@ -1329,6 +1330,34 @@ final class Evidence {
   JSONArray rows=new JSONArray();
   String photo="",note="";int yieldCount=0;
   if(weapon){
+   // Bind the localized definition list to a single game and weapon.
+   if(d.title().startsWith(game+" "+topic+":")&&d.select("h1").size()==1
+      &&d.select("h1").text().startsWith(topic+" ("+game+" ")&&!sequel(d.title(),game)){
+    String cost="",capacity="";
+    for(Element field:d.select("dt")){
+     String label=field.text();
+     if(!label.equals("가격")&&!label.equals("탄창"))continue;
+     Element value=field.nextElementSibling();
+     if(value==null||!value.tagName().equals("dd"))return;
+     if(label.equals("가격")){
+      if(!cost.isEmpty()||!value.text().matches("[1-9][0-9]{0,2}(,[0-9]{3})?"))return;
+      cost=value.text();
+     }else{
+      if(!capacity.isEmpty()||!value.text().matches("[1-9][0-9]{0,2}"))return;
+      capacity=value.text();
+     }
+    }
+    String priceText=game+"의 "+cost+" 크레딧";
+    if(!cost.isEmpty()&&!capacity.isEmpty()&&d.select("p").text().contains(priceText)){
+     rows.put(pair("구매 가격",cost+" 크레딧")).put(pair("탄창",capacity+"발"));
+     Matcher patch=Pattern.compile("[(]패치 ([0-9]{1,3}[.][0-9]{1,3})[)]$").matcher(d.title());
+     String version=patch.find()?"자료 기준 패치 "+patch.group(1):"게임 내 구매";
+     photo=d.select("meta[property=og:image]").attr("content");
+     guide=new JSONObject().put("catalog",rows).put("weapon",true).put("note",version)
+       .put("image",Web.safe(photo)?photo:"");
+     return;
+    }
+   }
    for(Element tag:d.select("script[type=application/ld+json]")){
     if(tag.data().length()>48000)continue;
     JSONObject product;
@@ -4033,6 +4062,17 @@ final class Evidence {
   if(habitat(q)){
    if(conditions.length()==0)return;
    guide=new JSONObject().put("habitat",conditions).put("locationMap",locationMap(d,topic));
+   if(norm(d.select("h1").text()).equals(norm(topic))&&conditions.toString().contains("낚시 레벨")){
+    Set<String> distances=new HashSet<>();
+    Pattern gap=Pattern.compile("육지(\\(다리 포함\\))?로부터 ([1-9][0-9]?)칸 이상 떨어져 있어야 합니다");
+    for(Element li:d.select("li")){
+     String text=li.text();
+     if(!text.startsWith("낚시 찌")||text.length()>480)continue;
+     Matcher hit=gap.matcher(text);
+     while(hit.find())distances.add("일반 수면 · 육지"+(hit.group(1)==null?"":"(다리 포함)")+"에서 "+hit.group(2)+"칸 이상");
+    }
+    if(distances.size()==1)guide.put("castRange",distances.iterator().next());
+   }
    List<Element> maps=d.select(".mapcontainer");
    if(maps.size()==2&&norm(d.title().split(" [-|–] ")[0]).equals(norm(topic))&&maps.get(0).parent()==maps.get(1).parent()){
     JSONObject first=readMap(maps.get(0)),second=readMap(maps.get(1));

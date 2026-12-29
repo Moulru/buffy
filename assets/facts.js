@@ -969,7 +969,7 @@ function showFacts(c){
    $('title').textContent=c.subject
    const hours=g.habitat.find(([k])=>/^(시간|시간대)$/.test(k))?.[1]
    const place=g.habitat.find(([k])=>/^(장소|위치)$/.test(k))?.[1]
-   $('desc').textContent=(hours&&place&&hours.length+place.length<=42?hours+'　·　'+place:'장소와 시간 · 포획 조건')+'　·　최신 패치 미확인'
+   $('desc').textContent=(g.castRange?g.castRange:hours&&place&&hours.length+place.length<=42?hours+'　·　'+place:'장소와 시간 · 포획 조건')+'　·　최신 패치 미확인'
    if(g.suggestedCatch)$('title').textContent=g.suggestedCatch+' 기준　·　'+c.subject+'와 동일 여부 미확인'
    const check=!g.suggestedCatch&&catchWindow(g.habitat,typeof queryContext!=='undefined'&&queryContext?.request===seq?queryContext:null)
    if(check){
