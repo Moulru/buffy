@@ -1345,6 +1345,9 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return think(promptFor('Copy only the Korean target name at the start of this game question. Remove grammatical particles. No explanation.',q),18,resolveName)
  }
  const payout=q.trim().match(/^([가-힣A-Za-z0-9'-]+(?: +[가-힣A-Za-z0-9'-]+){0,2}?) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(관문별|관문마다|각 관문) *(?:보상 )?골드/)
+ const seasonTime=q.trim().match(/^([가-힣]{2,12}?)(?:은|는)? +(?:어느|무슨|어떤) *계절에? +몇 *시(?:부터|까지|에)? *(?:잡혀|낚여|나와|잡을 *수 *있어|낚을 *수 *있어)[?!.]*$/)
+ if(title&&seasonTime&&!follow&&safe(seasonTime[1]))
+  return submit(seasonTime[1]+' 출현 시간 장소','guide',seasonTime[1])
  const windowQuery=catchQuestion(q.trim())
  const fishing=windowQuery?[q,windowQuery.subject,windowQuery.month?'월':'시']:q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,24}?) *(?:을|를)? *(?:낚|잡)(?:으려면|으려는데|고 싶은데|을 때) *(?:몇 *(시|월)|언제|어디)/)
  if(title&&fishing&&!follow&&safe(fishing[1])){
@@ -1424,12 +1427,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  // Keep numeric endpoints and the requested body region out of the subject.
  const stage=q.match(/^(.{2,26}?) +(\d{1,3})(성|강|레벨|단계)\s*(?:에서|부터|→|->)\s*(\d{1,3})\3(?:으로|로|까지)?\s*(?:강화\s*)?성공\s*(?:확률|률)/)
- const impact=q.match(/^(.{2,26}?) +(머리|헤드샷|헤드|몸통|몸샷|다리)\s*((?:한|1) *발(?:당|의)? *)?(?:데미지|대미지|피해량)/)
+ const impactText=q.replace(/^(.{2,26}?) +((?:한|1) *발)(?:에|당|의)? +(머리|헤드샷|헤드|몸통|몸샷|다리) *(피해량|데미지|대미지)/,'$1 $3 $2 $4')
+ const impact=impactText.match(/^(.{2,26}?) +(머리|헤드샷|헤드|몸통|몸샷|다리)\s*((?:한|1) *발(?:당|의)? *)?(?:데미지|대미지|피해량)/)
  const stat=stage||impact
  if(title&&spoken&&!follow&&stat&&safe(stat[1])&&stat[1].split(/ +/).length<=3&&digest(stat[1])!==digest(title)){
   const part=impact&&(/헤드/.test(impact[2])?'머리':impact[2]==='몸샷'?'몸통':impact[2])
   const detail=stage?stage[2]+stage[3]+' '+stage[4]+stage[3]+' 성공 확률':part+' 피해량'
-  if(impact?.[3]&&/^[가-힣A-Za-z0-9 -]+$/.test(stat[1])&&!/비교|이랑|하고|대신/.test(stat[1])&&/^ *(?:얼마야|몇이야|알려 *줘)?[?!.]*$/.test(q.slice(impact[0].length)))
+  if(impact?.[3]&&/^[가-힣A-Za-z0-9 -]+$/.test(stat[1])&&!/비교|이랑|하고|대신/.test(stat[1])&&/^(?:이|가)? *(?:얼마야|몇이야|알려 *줘)?[?!.]*$/.test(impactText.slice(impact[0].length)))
    return submit(stat[1]+' '+detail,'guide',stat[1])
   return think(promptFor('Extract only the name of the weapon or upgrade system in this Korean game question. Copy its name exactly, without levels or stats. Return 0 if unrelated.',q),16,raw=>{
    if(!digest(raw).startsWith(digest(stat[1]))||!digest(q).includes(digest(raw)))return classify()

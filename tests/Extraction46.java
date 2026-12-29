@@ -15,6 +15,7 @@ class Extraction46 {
    +"<img width=200 height=120 src='https://example.org/"+path+".png'></div>";
  }
  public static void main(String[] args)throws Exception{
+  if(Research.namedCatch("용암물고기 잡는 법","물고기")||!Research.namedCatch("물고기 - 도감","물고기"))throw new AssertionError();
   check(Evidence.dailyRanges("8am / 6pm","1pm / 2am").equals("08:00 - 13:00 / 18:00 - 02:00"));
   check(Evidence.dailyRanges("8am / 6pm","1pm").isEmpty());
   check(Evidence.dailyRanges("8am / 6pm","1pm / 13pm").isEmpty());

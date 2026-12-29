@@ -1,4 +1,5 @@
 package app.sidekick.guide;
+import java.util.regex.Pattern;
 
 import org.jsoup.nodes.*;
 import org.jsoup.select.Elements;
@@ -131,6 +132,7 @@ class Research {
  }
  static Page article(Document d,String game,String topic,String q,boolean linked){
   Page p=new Page(d.location());String key=norm(topic);
+  if(Evidence.habitat(q)&&d.title().contains(topic)&&!namedCatch(d.title(),topic))return p;
   if((sequence(q)||Evidence.metric(q))&&!linked){
    String desc=norm(d.select("meta[name=description]").attr("content"));
    linked=desc.startsWith(norm(game)+key);
@@ -888,6 +890,37 @@ class Research {
   source.score=300;
   return true;
  }
+ static boolean namedCatch(String title,String topic){
+  return Pattern.compile("(?<![가-힣])"+Pattern.quote(topic)+"(?![가-힣])").matcher(title).find();
+ }
+ // A shorter entry is a suggestion only. Require a matching wiki and a
+ // different publisher that lists the same standalone name for this game.
+ static Page shorterCatch(Document results,String game,String q,String topic){
+  if(!topic.matches("[가-힣]{3,10}")||Evidence.months(q))return null;
+  String label=topic.substring(1),link="",host="";
+  Set<String> sources=new HashSet<>();
+  try{
+   for(Element a:results.select(".result:not(.result--ad) a.result__a")){
+    String title=a.text(),url=destination(a);
+    if(!Web.safe(url)||Evidence.sequel(title,game))continue;
+    if(namedCatch(title,topic))return null;
+    if(!namedCatch(title,label))continue;
+    String domain=Web.host(url);
+    if(domain.contains("wiki")&&title.split(" [-|–] ")[0].equals(label)){
+     link=url;host=domain;
+    }else if(norm(title).contains(norm(game)))sources.add(domain);
+   }
+   sources.remove(host);
+   if(link.isEmpty()||sources.isEmpty())return null;
+   Document page=Web.doc(link);
+   if(!host.equals(Web.host(page.location()))||!page.title().split(" [-|–] ")[0].equals(label)||
+      Evidence.sequel(page.title(),game)||(!belongs(page,game)&&!wikiHost(koreanResults(game+" 위키"),host)))return null;
+   Page result=article(page,game,label,label+" 출현 시간 장소",true);
+   if(result.facts.guide==null||!result.facts.guide.has("habitat"))return null;
+   result.facts.guide.put("suggestedCatch",label);
+   return result;
+  }catch(Exception ignored){return null;}
+ }
  static Page webResults(String game,String q,String topic,String terms)throws Exception{
   // A catalog search can surface item pages hidden by general game guides.
   // shopInfo still requires the game on the primary page and a second source.
@@ -1319,6 +1352,10 @@ class Research {
   if(growthPage!=null)return growthPage;
   if(rulePage!=null)return rulePage;
   if(habitatPage!=null)return habitatPage;
+  if(Evidence.habitat(q)&&terms.equals(topic)&&!Thread.currentThread().isInterrupted()){
+   Page alternative=shorterCatch(d,game,q,topic);
+   if(alternative!=null)return alternative;
+  }
   if(metricPage!=null)return metricPage;
   Page best=p;
   for(Page page:docs)if(!page.rows.isEmpty()&&page.score>best.score)best=page;
