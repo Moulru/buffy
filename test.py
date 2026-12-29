@@ -56,6 +56,7 @@ if __name__=='__main__':
                           ('달빛갑옷 만들 때 룬 네 개 무슨 순서로 넣어?', '달빛갑옷 룬 순서'),
                           ('나무창 진화 때 패시브 뭐 필요해?', '나무창 진화 조합'),
                           ('정찰선 두 마리 뽑으려면 광물이랑 가스 얼마나 들어?', '정찰선 2기 생산 비용'),
+                          ('보석 3200개면 기원 몇 번 돌려?', '보석 단차 비용'),
                           ('보석 2400개로 헤드헌팅 몇 번 가능해?', '보석 단차 비용'),
                           ('정찰선 한 기 뽑는 데 광물이랑 가스 얼마 들어?', '정찰선 생산 비용'),
                           ('수정 삼천 개면 몇 번 모집할 수 있어?', '수정 단차 비용'),
@@ -544,6 +545,9 @@ if __name__=='__main__':
   assert E("$('title').textContent.includes('55 골드 부족')&&!JSON.stringify(cache).includes('1,145골드')")
   E("window.prevAI=ai;transcribed('연습검 사려는데 1천 골드면 얼마나 부족해? 공격력도 알려줘')")
   assert E("prevAI===ai&&queryContext.gold===1000&&$('title').textContent.includes('200 골드 부족')&&document.querySelector('.shopPlan.earning').textContent.includes('83%')&&!JSON.stringify(cache).includes('1천')")
+  assert E("priceWithAttack('연습 대검 사려면 몇 골드야? 공격력도 알려줘')==='연습 대검'")
+  assert E("!priceWithAttack('연습검 두 개 사려면 몇 골드야? 공격력도 알려줘')")
+  assert E("!priceWithAttack('연습검 사려면 몇 골드야? 공격력도 알려줘 방어력도')")
   assert E("purchaseGap('연습 대검을 사려면 3천 골드로 충분해?').query==='연습 대검 가격 구매 가능'")
   assert E("purchaseGap('연습 대검 구매하려면 이천 골드면 될까요?').gold===2000")
   assert E("!purchaseGap('연습 대검 사려면 2 3골드로 충분해?')")

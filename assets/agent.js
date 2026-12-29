@@ -138,6 +138,11 @@ function resetAgent(){
 }
 // In speech the difficulty can follow the name and a phase can be a
 // spoken numeral. Accept the page homophone only inside an HP question.
+function priceWithAttack(q){
+ const ask=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +(?:사려면|구매하려면) +몇 *골드(?:야|지|예요|인가요)?[?.,! ]+공격력(?:도|은)? *(?:알려줘|알려주세요|몇이야|얼마야)?[?!. ]*$/.exec(q)
+ if(!ask||!safe(ask[1])||/(?:랑|하고|와|과|개|합쳐서|만|씩)(?: |$)/.test(ask[1]))return null
+ return ask[1]
+}
 function priceOnly(q){
  const ask=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +(?:사려면|구매하려면) +골드 *(?:얼마|얼마나) *필요해(?:요)?[?!.]*$/.exec(q)
  if(!ask||!safe(ask[1])||/(?:랑|하고|와|과|개|합쳐서|만|씩)(?: |$)/.test(ask[1]))return null
@@ -276,7 +281,7 @@ function catchBatch(q){
 }
 function pullBalance(q){
  // Keep an explicit action and balance together before parsing the amount.
- q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅) *몇 *(?:번|회) *가능(?:해|한가요|할까|해요)[?!. ]*$/, '$1 몇 번 뽑아?')
+ q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅|기원) *몇 *(?:번|회) *(?:가능(?:해|한가요|할까|해요)|돌려(?:요)?|돌릴 *수 *있어(?:요)?)[?!. ]*$/, '$1 몇 번 뽑아?')
  const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
@@ -727,7 +732,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    return
   }
  }
- if(gameHint&&(!hint||hint.rest)&&(namedWeapon||durationRequest(hint?.rest||q)||priceOnly(hint?.rest||q)||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
+ if(gameHint&&(!hint||hint.rest)&&(namedWeapon||durationRequest(hint?.rest||q)||priceWithAttack(hint?.rest||q)||priceOnly(hint?.rest||q)||wallet?.showGap||wallet?.shopGap||patterns.some(([r])=>r.test(z))||fullRecharge(hint?.rest||q)||recoveryForecast(hint?.rest||q)||recentCast(hint?.rest||q)||twoHandRequest(hint?.rest||q)||oneHandRequest(hint?.rest||q)||siteRequest(hint?.rest||q)||spokenAdmission(hint?.rest||q)||reloadQuestion(hint?.rest||q)||materialQuestion(hint?.rest||q)||attackQuestion(hint?.rest||q)||spokenDuel(hint?.rest||q))){
   const h=gameHint;gameHint=null
   if(digest(title)!==digest(h.name))identify(h.name)
   if(hint||digest(title)!==digest(h.name))return turn(hint?h.rest:q,spoken,wallet,saidAt)
@@ -1089,6 +1094,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
    submit(target+' 전체 '+growth[2]+' 재료','guide',target,null,null,inventory)
   })
  }
+ const pricedItem=priceWithAttack(q)
+ if(title&&pricedItem&&!follow)return submit(pricedItem+' 상점 가격 공격력','guide',pricedItem)
  const price=priceOnly(q)
  if(title&&price&&!follow)return submit(price+' 상점 가격 구매','guide',price)
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)
