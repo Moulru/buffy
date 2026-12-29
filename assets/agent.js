@@ -875,12 +875,17 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  const counted=/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *때 +)?룬(?:을)? *(두|세|네|다섯|여섯|[2-6]) *개 *(?:(?:넣는|박는|끼우는) *순서(?: *알려 *줘| *뭐야)?|(?:무슨|어떤) *순서로 *(?:넣어|박아|끼워))[?!.]*$/.exec(q)
  if(counted&&title&&!follow&&safe(counted[1]))
   return submit(counted[1]+' 룬 순서','guide',counted[1],null,null,{slots:spokenCount(counted[2])})
- const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:에|시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개(?:나)? *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
+ const fromSpecies=/^([가-힣A-Za-z]{2,16}) +진화(?:에|시키려면|하려면|할 *때) *사탕(?:이|은)? *몇 *개(?:나|가)? *(?:필요해|필요하지|들어|들어가)[?!.]*$/.exec(q)
  if(fromSpecies&&title&&!follow&&safe(fromSpecies[1]))
   return submit(fromSpecies[1]+' 진화에 필요한 사탕','guide',fromSpecies[1])
  const unlockAsk=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,22}(?: +[가-힣A-Za-z0-9'-]{1,16}){0,2}) +어떻게 *해금(?:해요?|하죠|하나요|하는 *거야)[?!.]*$/)
- if(title&&!follow&&unlockAsk&&safe(unlockAsk[1]))
-  return submit(unlockAsk[1]+' 해금 조건','guide',unlockAsk[1])
+ if(title&&!follow&&unlockAsk&&safe(unlockAsk[1])){
+  const name=unlockAsk[1].replace(/([가-힣]{2,})([은는])$/, (all,word,particle)=>{
+   const closed=(word.charCodeAt(word.length-1)-0xac00)%28!==0
+   return closed===(particle==='은')?word:all
+  })
+  return submit(name+' 해금 조건','guide',name)
+ }
  const runeOrder=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +(?:(?:만들|제작할) *건데|만드는데|제작하는데)[, .]+룬(?:을)? *(?:넣는|박는|끼우는) *순서(?:가|는)? *(?:뭐야|뭐예요|알려 *줘|어떻게 *돼)?[?!.]*$/)
  if(title&&!follow&&runeOrder&&safe(runeOrder[1]))
   return submit(runeOrder[1]+' 룬 순서','guide',runeOrder[1])

@@ -2213,13 +2213,52 @@ final class Evidence {
     return;
    }
   }else{
-   if(!extractUnlock(d,topic)&&topic.contains(" ")){
+   if(!extractUnlock(d,topic)&&!catalogCost(d,topic)&&topic.contains(" ")){
     // Strip a trailing classification only when the article title independently lists it.
     int split=topic.lastIndexOf(' ');
     String category=topic.substring(split+1);
     if(category.length()>=2&&title.contains(norm(category)))extractUnlock(d,topic.substring(0,split));
    }
   }
+ }
+ // Join an explicit catalog entry to its cost within the same article.
+ // A possessive prefix alone never establishes an alias.
+ boolean catalogCost(Document d,String topic)throws JSONException{
+  if(!topic.matches("[가-힣]{2,12}의 [가-힣 ]{2,20}"))return false;
+  String key=topic.substring(0,topic.indexOf("의 ")),label="",unit="",amount="";
+  Pattern entry=Pattern.compile("^[가-힣 ]{1,12} [-–] "+Pattern.quote(key)+", ([가-힣 ]{2,22})$");
+  Pattern currency=Pattern.compile("^(?:각각 )?필요한 ([가-힣 ]{2,18}) (?:개수는|수량은) 아래.*");
+  String previous="";
+  int remaining=0;
+  for(Element e:d.select("p,li,h2,h3,h4")){
+   String line=e.text().trim();
+   if(line.isEmpty())continue;
+   Matcher name=entry.matcher(line);
+   if(name.matches()){
+    if(!label.isEmpty())return false;
+    label=name.group(1);
+   }
+   Matcher cost=currency.matcher(line);
+   if(!label.isEmpty()&&cost.matches()&&previous.contains("해금")&&previous.contains(cost.group(1))
+       &&!previous.matches(".*(아니|않|과거|예전|변경).*")){
+    if(!unit.isEmpty())return false;
+    unit=cost.group(1);
+    remaining=15;
+   }else if(remaining>0){
+    if(e.tagName().startsWith("h"))remaining=0;
+    else if(line.startsWith(label+" ")){
+     String value=line.substring(label.length()).trim();
+     if(!amount.isEmpty()||!value.matches("[-–] [1-9][0-9]{0,3}개"))return false;
+     amount=value.substring(2);
+    }
+    remaining--;
+   }
+   previous=line;
+  }
+  if(amount.isEmpty())return false;
+  guide=new JSONObject().put("unlockText",unit+" "+amount).put("matchedName",key+" · "+label)
+    .put("catalogCost",true).put("warning","질문과 명칭이 다름 · 추가 조건 미확인");
+  return true;
  }
  boolean extractUnlock(Document d,String topic)throws JSONException{
    Pattern requirement=Pattern.compile("^"+Pattern.quote(topic)+" *(?:은|는|을|를) (.{2,55}?) (?:해금|잠금 해제)(?:합니다|됩니다|된다|한다)");

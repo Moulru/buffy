@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sidekick.guide" android:versionCode="156" android:versionName="0.156.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sidekick.guide" android:versionCode="157" android:versionName="0.157.0">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 <uses-permission android:name="android.permission.INTERNET"/>
