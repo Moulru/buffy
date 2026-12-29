@@ -957,6 +957,7 @@ function showFacts(c){
    $('title').textContent=c.subject+'　'+g.mode
    const total=g.totals.find(([k])=>k.startsWith('1-'+g.gates.length+'관')||k.startsWith('1~'+g.gates.length+'관')||k.startsWith('1–'+g.gates.length+'관'))
    $('desc').textContent=total?total[0]+'　·　'+g.currency+' '+Number(total[1]).toLocaleString('ko-KR')+'　·　더보기 후 '+(total[1]-total[2]).toLocaleString('ko-KR'):g.currency+' 기준 · 더보기 비용 별도'
+   if(g.asOf)$('desc').textContent=g.asOf+' 자료 · 귀속 50% 포함 · 최신 패치 미확인'
    const fmt=x=>Number(x).toLocaleString('ko-KR')
    const peak=Math.max(1,...g.gates.map(([,v,fee])=>v-fee))
    const bar=net=>' class="ingredientAmount" style="--share:'+Math.max(0,net/peak*100)+'%"'

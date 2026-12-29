@@ -281,7 +281,7 @@ function catchBatch(q){
 }
 function pullBalance(q){
  // Keep an explicit action and balance together before parsing the amount.
- q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅|기원|튜닝)(?:을|를)? *몇 *(?:번|회) *(?:가능(?:해|한가요|할까|해요)|돌려(?:요)?|(?:돌릴|할) *수 *있(?:어|어요|을까|나요))[?!. ]*$/, '$1 몇 번 뽑아?')
+ q=q.replace(/(개 *(?:면|로|있으면)) *(모집|소환|뽑기|헤드헌팅|기원|튜닝|신호 *검색)(?:을|를)? *몇 *(?:번|회) *(?:가능(?:해|한가요|할까|해요)|돌려(?:요)?|(?:돌릴|할) *수 *있(?:어|어요|을까|나요))[?!. ]*$/, '$1 몇 번 뽑아?')
  const direct=/^(?:지금 +)?([가-힣]{1,7}의 +[가-힣]{2,6}|[가-힣A-Za-z]{2,12}) +([\d,]{1,9}|[일이삼사오육칠팔구십백천만 ]{1,16}|[1-9] *[천만]) *개 *(?:로|면|있으면) *(?:몇|여러) *(?:번|회)을? *(?:(?:뽑을|모집할|소환할) *수 *있(?:어|나|을까|어요)|뽑아(?:요)?)[?!. ]*$/.exec(q)
  if(direct){
   const balance=spokenAmount(direct[2].replace(/^([1-9]) *([천만])$/,(_,n,k)=>String(n*(k==='천'?1000:10000))))
@@ -870,7 +870,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return toast('캐릭터와 기술 이름을 구분하지 못했어요')
  }
  const gateText=q.replace(/^([가-힣A-Za-z0-9'-]{2,22}) +(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +(?=관문별|관문마다|각 *관문)/,'$2 $1 ')
- const gateReward=gateText.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
+ const gateReward=gateText.match(/^(노말|노멀|하드|싱글|일반|어려움|헬|익스트림) +([가-힣A-Za-z0-9'-]{2,22}) +(관문별|관문마다|각 *관문) *(?:보상 *)?골드 *(?:얼마(?:나)?|몇 *) *(?:씩 *)?(?:줘|주나요|받아|나와|야)?[?!.]*$/)
  if(title&&!follow&&gateReward&&safe(gateReward[2]))
   return submit(gateReward[2]+' '+gateReward[1]+' 관문별 골드','guide',gateReward[2])
  // A count is a constraint, never an ingredient of the item name.

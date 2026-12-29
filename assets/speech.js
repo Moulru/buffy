@@ -224,7 +224,7 @@ function transcribed(text,ageMs=0){
   return
  }
  // Never split a malformed thousands group into unrelated names and amounts.
- if(text.length<=120&&/(뽑|연차|모집|천장)/.test(text)&&
+ if(text.length<=120&&/(뽑|연차|모집|천장|신호 *검색)/.test(text)&&
     (text.match(/\d+(?:[,，]\d+)+/g)||[]).some(n=>!/^\d{1,3}(?:[,，]\d{3}){1,2}$/.test(n))){
   if(!held&&!$('query').value&&document.activeElement!==$('query')){
    showTranscript(text,true)

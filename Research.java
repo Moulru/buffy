@@ -841,6 +841,21 @@ class Research {
    }
    if(alt.equals(terms))throw failure;
   }
+  if(Evidence.gates(q)&&(first==null||first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
+   String prefix=game+" "+topic+" ";
+   for(Element a:weaponLinks(game+" "+q.replace("관문별 골드","골드 보상 귀속"))){
+    String url=destination(a);
+    if(!a.text().startsWith(prefix)||!a.text().contains("클리어")||!a.text().contains("더보기")||!Web.safe(url))continue;
+    try{
+     Document doc=Web.doc(url);
+     if(!Web.host(url).equals(Web.host(doc.location())))break;
+     Page page=new Page(doc.location());
+     page.facts.splitRewards(doc,game,topic,q);
+     if(page.facts.guide!=null){page.add(topic,q,page.url);page.score=300;return page;}
+    }catch(java.io.IOException|JSONException ignored){}
+    break;
+   }
+  }
   if(!alt.equals(terms)&&(first==null||first.rows.isEmpty()||first.score<=25||(Evidence.metric(q)||Evidence.structuredRequest(q))&&first.facts.guide==null)&&!Thread.currentThread().isInterrupted()){
    try{
     if(first!=null&&!first.facts.magazineModel.isEmpty()){

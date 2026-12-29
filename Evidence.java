@@ -1023,6 +1023,54 @@ final class Evidence {
    return;
   }
  }
+ // Historical reward tables may list equal bound and tradable shares separately.
+ // Require the explicit rate, exact difficulty and reconciled subtotals.
+ void splitRewards(Document d,String game,String topic,String q)throws JSONException{
+  Matcher mode=gateIntent.matcher(q);
+  String date=d.select("meta[property=article:published_time]").attr("content");
+  if(!mode.find()||!date.matches("20[0-9]{2}-[01][0-9]-[0-3][0-9]T.*")||
+     !d.title().startsWith(game+" "+topic+" ")||!d.title().contains("더보기")||
+     !d.select("p").text().contains("귀속 골드 50%"))return;
+  Pattern amount=Pattern.compile("([1-9][0-9]{0,5}) 귀속 골드 \\1 골드");
+  Pattern fee=Pattern.compile("([0-9]{1,6}) 골드");
+  Pattern range=Pattern.compile("(?:합계 )?1~([2-5])관(\\([1-9]주\\))?");
+  JSONObject match=null;
+  for(Element t:d.select("table")){
+   Element heading=t.previousElementSibling();
+   if(heading==null||!heading.tagName().matches("h[2-4]")||!heading.text().equals(mode.group(1)+" 난이도 보상"))continue;
+   Elements lines=t.select("tr");
+   if(lines.isEmpty()||!lines.first().text().equals("관문 클리어 보상 더보기 보상 클리어 골드 더보기 소모 골드"))continue;
+   JSONArray rows=new JSONArray(),totals=new JSONArray();
+   Set<Integer> seen=new HashSet<>();
+   for(int i=1;i<lines.size();i++){
+    Element r=lines.get(i);
+    if(r.childrenSize()==2&&r.child(1).text().startsWith("더보기 후 골드"))continue;
+    if(r.childrenSize()!=5)return;
+    String label=r.child(0).text();
+    Matcher m=amount.matcher(r.child(3).text()),f=fee.matcher(r.child(4).text()),sub=range.matcher(label);
+    if(!m.matches()||!f.matches())return;
+    int gross=2*Integer.parseInt(m.group(1)),cost=Integer.parseInt(f.group(1));
+    if(cost>gross)return;
+    if(sub.matches()){
+     int count=Integer.parseInt(sub.group(1)),gold=0,spend=0;
+     if(count>rows.length()||!seen.add(count))return;
+     for(int j=0;j<count;j++){
+      gold+=rows.getJSONArray(j).getInt(1);
+      spend+=rows.getJSONArray(j).getInt(2);
+     }
+     if(gross!=gold||cost!=spend)return;
+     totals.put(new JSONArray().put(label.replace("합계 ","")).put(gross).put(cost));
+    }else{
+     if(!seen.isEmpty()||!label.matches((rows.length()+1)+"관문( \\(2주마다 1번\\))?"))return;
+     rows.put(new JSONArray().put(label.replace(" (2주마다 1번)","(격주)")).put(gross).put(cost));
+    }
+   }
+   if(match!=null||!seen.contains(rows.length()))return;
+   match=new JSONObject().put("gates",rows).put("totals",totals).put("mode",mode.group(1))
+     .put("currency","총 골드").put("asOf",date.substring(0,10));
+  }
+  if(match!=null)guide=match;
+ }
  void gates(Document d,String q)throws Exception{
   Matcher mode=gateIntent.matcher(q);if(!mode.find())return;
   String difficulty=mode.group(1);
