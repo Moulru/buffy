@@ -237,6 +237,32 @@ final class Evidence {
   }
  }
  static final Pattern materialType=Pattern.compile("(승급|돌파|각성|진화|한계돌파|강화|승격|초월)\\s*(?:재료|소재)$");
+ // Require a named subject in both the article introduction and the weakness line.
+ static JSONObject articleWeakness(Document d,String game,String topic)throws JSONException{
+  if(norm(game).length()<2||!d.title().contains(topic)||!d.title().contains("공략")||
+     d.title().matches(".*(비교|모음|목록).*"))return null;
+  String name=Pattern.quote(topic);
+  Pattern intro=Pattern.compile("^(?:이번에는 |오늘은 )?"+Pattern.quote(game)+
+    " *의 (?:간판 |대표 )?(?:몬스터|보스) *[“\"]? *"+name+" *[”\"]? *(?:을|를) *공략.*");
+  Pattern line=Pattern.compile("^[▲•]? *"+name+" *(?:은|는) ([가-힣, ]{1,40})(?:이|가) 약점이며 "+
+    "([가-힣]{1,5}) *(?:와|과) *([가-힣]{1,5}) 속성에 약(?:하며|합니다|하다)(?: [가-힣 ]{1,50})?[.]?$");
+  boolean identified=false;
+  String elements=null,parts=null;
+  for(Element e:d.select("div,p,li")){
+   if(e.childrenSize()>0&&e.select("div,p,li").size()>1)continue;
+   String text=e.text();
+   if(text.length()>150)continue;
+   if(intro.matcher(text).matches()){identified=true;continue;}
+   if(!identified||!text.contains(topic)||!text.contains("속성"))continue;
+   Matcher m=line.matcher(text);
+   if(!m.matches()||elements!=null||text.matches(".*(아니|않|과거|이전|변경|제외).*"))return null;
+   parts=m.group(1);
+   elements=m.group(2)+" · "+m.group(3);
+  }
+  if(elements==null)return null;
+  return new JSONObject().put("weakness",elements).put("unranked",true)
+    .put("defenses",new JSONObject().put("약점 속성",elements).put("약점 부위",parts));
+ }
  // Keep a boss profile separate from a roster. Roster rows must carry their own name.
  static JSONObject vulnerability(Document d,String game,String topic)throws JSONException{
   if(norm(topic).length()<2||sequel(d.title(),game))return null;
@@ -246,6 +272,8 @@ final class Evidence {
    if(sequel(s,game))return null;
    if(norm(s).equals(norm(game)))listed=true;
   }
+  JSONObject article=articleWeakness(d,game,topic);
+  if(article!=null)return article;
   if(!direct&&!listed)return null;
   Pattern row=Pattern.compile(Pattern.quote(topic)+" *(?:[(][가-힣 ]{1,12}[)] *)?[-:：] *([가-힣]{1,5}속성) +(취약|조금 *취약) *[(]([1-9][0-9]?%)[)]");
   Set<String> values=new HashSet<>();

@@ -591,16 +591,29 @@ class Research {
   }
   return null;
  }
+ static boolean sameArticleHost(String source,String target){
+  if(!Web.safe(source)||!Web.safe(target))return false;
+  if(Web.host(source).equals(Web.host(target)))return true;
+  // Mobile redirects may change only the presentation subdomain.
+  return source.startsWith("https://www.")&&target.equals("https://m."+source.substring("https://www.".length()));
+ }
  static Page vulnerabilityGuide(String game,String q,String topic)throws Exception{
   Document hits=koreanResults(game+" "+topic+" 약점");
   Set<String> seen=new HashSet<>();
+  List<String> links=new ArrayList<>();
+  Pattern named=Pattern.compile(".*공략.*[“\"] *"+Pattern.quote(topic)+" *[”\"].*");
   for(Element a:hits.select("a[href^=https]")){
    String text=a.text(),url=a.absUrl("href");
-   if(!text.contains(topic)||!text.matches(".*(약점|취약).*")||!Web.safe(url)||!seen.add(url))continue;
+   if(!text.contains(topic)||!Web.safe(url))continue;
+   if(named.matcher(text).matches())links.add(0,url);
+   else if(text.matches(".*(약점|취약).*"))links.add(url);
+  }
+  for(String url:links){
+   if(!seen.add(url))continue;
    if(seen.size()>3)break;
    try{
     Document d=Web.doc(url);
-    if(!Web.host(d.location()).equals(Web.host(url)))continue;
+    if(!sameArticleHost(url,d.location()))continue;
     JSONObject data=Evidence.vulnerability(d,game,topic);
     if(data==null)continue;
     Page page=new Page(d.location());

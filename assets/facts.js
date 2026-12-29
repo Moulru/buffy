@@ -299,7 +299,7 @@ function showFacts(c){
   if(g.weakness){
    $('tag').innerHTML=I('swords')+'공략에 기록된 약점'
    $('title').textContent=c.subject+'　·　'+g.weakness
-   $('desc').textContent=g.roster?'대상별 취약 수치 · 원문 표기':'속성과 상태 이상 포함 · 순위 미표기'
+   $('desc').textContent=g.unranked?'두 속성 중 우선순위 미확인':g.roster?'대상별 취약 수치 · 원문 표기':'속성과 상태 이상 포함 · 순위 미표기'
    const rows=g.roster?{'취약':g.weakness}:g.defenses
    el.innerHTML='<section class="gameStats weakness"><div class="needed">'+Object.entries(rows).map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div><small>'+esc(c.label)+' 커뮤니티 공략 · 현재 패치 적용 여부 미확인</small></section>'
    return true

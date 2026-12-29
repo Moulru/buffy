@@ -902,7 +902,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   })
  }
  // Explicit weakness questions already identify a target. Keep the CPU free for the next utterance.
- const weakAsk=q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
+ const effective=q.match(/^([가-힣A-Za-z0-9'-]{2,22}?)(?:한테|에게) +(?:(?:가장|제일) +)?잘 *먹히는 +(?:속성|원소)(?:은|는|이|가)? *(?:뭐야|뭐지|뭔가요|뭐예요|알려 *줘)[?!. ]*$/)
+ const weakAsk=effective||q.match(/^([가-힣A-Za-z0-9'-]{2,22}) +약점 *(?:(?:이?랑|과|하고) *(?:어떤|무슨) *(?:속성|원소)(?:이|가)? *(?:잘 *먹|잘 *들어|좋|유리)|(?:속성|원소)(?:이|가|은|는)? *(?:뭐|알려|어떤|[?]|$))/)
  if(title&&weakAsk&&!follow&&safe(weakAsk[1])&&!weakAsk[1].endsWith('의')&&digest(title)!==digest(weakAsk[1]))
   return submit(weakAsk[1]+' 약점 속성','boss',weakAsk[1])
  // Short, explicit recipe requests need no separate intent or genre inference.
