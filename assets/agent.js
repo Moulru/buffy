@@ -838,7 +838,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  if(title&&!follow&&weaponBundle&&safe(weaponBundle[1]))
   return submit(weaponBundle[1]+' 구매 가격 탄창','guide',weaponBundle[1])
  // A bare, explicit capacity question already contains the search subject.
- const baseMagazine=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +기본 *탄창(?:에|은|는|이|가)? *몇 *발(?:이야|인가요|이지|이냐)?[.?!]*$/)
+ const baseMagazine=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +기본 *탄창(?:에|은|는|이|가)? *몇 *발 *(?:이야|인가요|이지|이냐|들어가(?:요)?|들어가나요|들어가지)?[.?!]*$/)
  if(title&&!follow&&baseMagazine&&safe(baseMagazine[1])&&!/(?:대탄|확장|대용량|보라|파랑|예비탄|탄창)/.test(baseMagazine[1]))
   return submit(baseMagazine[1]+' 기본 탄창 장탄수','guide',baseMagazine[1])
  const capacity=q.trim().match(/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,12}){0,2}) +(?:탄창|장탄수)(?:에|은|는|이|가)? *몇 *발(?:이야|인가요|이지|이냐)?[.?!]*$/)

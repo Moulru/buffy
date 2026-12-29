@@ -85,6 +85,7 @@ runhost Extraction85
 runhost Extraction86
 runhost Extraction87
 runhost Extraction88
+runhost Extraction89
 for suite in test.py test_images.py test_brief.py
 do
  python "$suite"

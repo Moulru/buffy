@@ -614,6 +614,34 @@ final class Evidence {
  void attachmentGuide(Document d,String game,String topic,String q)throws JSONException{
   String title=d.title(),key=norm(topic);
   if(key.length()<2||!magazineHeading(title,topic)||sequel(title,game))return;
+  if(q.endsWith(" 기본 탄창 장탄수")&&exactTitle(title,topic)&&exactTitle(d.select("h1").text(),topic)
+    &&inventoryPage(d,game,topic)){
+   // Mixed edition tables alone cannot identify the base capacity.
+   // Require an explicit prose value and never infer an extended tier.
+   String count="",ammo="";
+   Pattern plain=Pattern.compile("기본 *장탄수[가는:]? *([1-9][0-9]{0,2}) *발");
+   Elements rows=d.select("tr:not(:has(table))");
+   for(Element row:rows){
+    Matcher base=plain.matcher(row.text());
+    while(base.find()){
+     if(!count.isEmpty()&&!count.equals(base.group(1)))return;
+     count=base.group(1);
+    }
+   }
+   if(!count.isEmpty()){
+    for(Element row:rows){
+     if(row.childrenSize()!=2||!norm(row.child(0).text()).equals("장탄수사용탄약"))continue;
+     Matcher spec=Pattern.compile("([1-9][0-9]{0,2})(?:[/ (].{0,60})? +([0-9]{1,2}(?:[.][0-9]+)?mm)").matcher(row.child(1).text());
+     if(!ammo.isEmpty()||!spec.matches()||!count.equals(spec.group(1)))return;
+     ammo=spec.group(2);
+    }
+    if(!ammo.isEmpty()){
+     guide=new JSONObject().put("capacity",new JSONArray().put(Integer.parseInt(count)))
+       .put("tiers",new JSONArray().put("기본")).put("selected",0).put("ammo",ammo);
+     return;
+    }
+   }
+  }
   if(q.endsWith(" 대용량 탄창 장탄수")){
    String label=title.split(" [-|–] ")[0];
    // Bind a localized name to a catalog model only on its own game-specific page.
