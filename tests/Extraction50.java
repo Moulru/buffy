@@ -27,6 +27,11 @@ class Extraction50 {
   String grades=title+"데이터 기준 · 시즌 4 패치 탄창 기본 · 파츠 없음7 발 1 · 일반9 발 2 · 희귀11 발 3 · 에픽13 발";
   check(read(colors.replace("연습총","AB-12 연습총"),"a",query).facts.magazineData!=null);
   check(read(colors.replace("<h1>연습총","<h1>AB-12 연습총"),"a",query).facts.magazineData==null);
+  String qualified=grades.replace("연습총","연습총 (단일)")
+    .replace("content=시험작","content='연습총 (단일)의 시험작 정보'");
+  check(Research.confirmCapacity(read(colors,"a",query),read(qualified,"b",query),"연습총",query));
+  check(read(qualified.replace("단일","쌍수"),"b",query).facts.magazineData==null);
+  check(read(qualified.replace("단일)의","단일)과"),"b",query).facts.magazineData==null);
   Research.Page one=read(colors,"a",query);
   check(one.facts.guide==null);
   check(!Research.confirmCapacity(one,read(grades,"a",query),"연습총",query));

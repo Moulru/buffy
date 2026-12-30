@@ -37,14 +37,22 @@ final class Second implements AutoCloseable {
  // quantities or use a language model to supply any digits.
  String amount(String raw,String witness,short[] pcm,java.util.function.BooleanSupplier ready){
   if(pcm.length>64000||!Cross.mixedCount(raw)||!ready.getAsBoolean())return raw;
-  int start=0,end=pcm.length;
-  while(start<end&&Math.abs(pcm[start])<100)start++;
-  while(end>start&&Math.abs(pcm[end-1])<100)end--;
-  if(end-start<16000)return raw;
-  short[] trimmed=java.util.Arrays.copyOfRange(pcm,Math.max(0,start/320*320-960),Math.min(end+1280,pcm.length));
+  short[] trimmed=trim(pcm);
+  if(trimmed==pcm)return raw;
   String first=hear(shift(trimmed,105,100));
   if(!ready.getAsBoolean())return raw;
   String second=hear(shift(trimmed,110,100));
   return Cross.confirmCount(raw,witness,first,second);
+ }
+ private static short[] trim(short[] pcm){
+  int start=0,end=pcm.length;
+  while(start<end&&Math.abs(pcm[start])<100)start++;
+  while(end>start&&Math.abs(pcm[end-1])<100)end--;
+  if(end-start<16000)return pcm;
+  return java.util.Arrays.copyOfRange(pcm,Math.max(0,start/320*320-960),Math.min(end+1280,pcm.length));
+ }
+ String titleView(short[] pcm,int rate){
+  short[] trimmed=trim(pcm);
+  return trimmed==pcm?"":hear(shift(trimmed,rate,100));
  }
 }

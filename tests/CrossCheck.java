@@ -5,6 +5,14 @@ public class CrossCheck {
   if(!first.equals(Cross.select(first,second,()->second)))throw new AssertionError(first);
  }
  public static void main(String[] args){
+  String question="금화 320개로 소환 몇 번 가능해.";
+  String loop=question+" "+question+" "+question+" "+question;
+  String witnessText="금화 320개로 소환 몇 번 가능해";
+  if(!Cross.supportedCycle(loop,witnessText).equals(question)||
+     !Cross.supportedCycle(loop,witnessText.replace("320","230")).equals(loop)||
+     !Cross.supportedCycle(loop,"").equals(loop)||
+     !Cross.supportedCycle(loop+" 아냐",witnessText).equals(loop+" 아냐"))
+   throw new AssertionError("repeated question guard");
   keep("붉은색 가면","붉은새 가면");
   keep("마법석 강화","마법서 강화");
   keep("별바람 2층","별바람 3층");

@@ -43,6 +43,9 @@ with sync_playwright() as p:
     t.reload()
     E("voice('on');transcribed('오늘 달빛 왕국 하고 있어');transcribed('돌진 기본제 사용 대기시간 면초야')")
     assert E('jobs[0].slice(1,4)') == ['달빛 왕국','돌진 기본 재사용 시간','돌진']
+    t.reload()
+    E("voice('on');transcribed('오늘 달빛 왕국 하고 있어');transcribed('은색총 기본 탄창에 몇 발 들어봐.')")
+    assert E('jobs[0].slice(1,4)') == ['달빛 왕국','은색총 기본 탄창 장탄수','은색총']
     E('localStorage.clear()')
     t.reload()
     t.fill('#query', '망치 제작법')

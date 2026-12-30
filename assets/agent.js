@@ -446,6 +446,11 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
  // Only classify the timing intent. Preserve the subject and all quantities.
  if(spoken&&!wallet&&(gameHint||names[game]!==AUTO)){
+  // Resolve only a short, phonetically close verb after an explicit unit.
+  q=q.replace(/(개 *(?:로|면) *(?:소환|모집|뽑기|기원|워프) *몇 *[번회] +)(가[가-힣]{3})[.?!]*$/, (all,prefix,verb)=>
+   soundCost(verb.slice(0,2),'가능')<=1&&soundCost(verb,'가능해요')<=5?prefix+'가능해요':all)
+  q=q.replace(/(기본 *탄창에 *몇 *발 +)(들어[가-힣])[.?!]*$/, (all,prefix,verb)=>
+   soundCost(verb,'들어가')<=2?prefix+'들어가':all)
   const timer=/^([가-힣]{2,12}) +([가-힣 ]{9,30})[?.!]*$/.exec(q)
   if(timer){
    const tail=timer[2].replaceAll(' ','')

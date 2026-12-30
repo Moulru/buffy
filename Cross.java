@@ -159,4 +159,19 @@ final class Cross {
      (u-'가')/28%21!=4||(v-'가')/28%21!=14)return raw;
   return v+z.substring(1)+" "+count+raw.substring(raw.indexOf("개로 "));
  }
+ // Require the other recognizer to agree on the question, including
+ // every digit. Repetition alone never establishes a transcription.
+ static String supportedCycle(String text,String heard){
+  if(text.length()<24||text.length()>512||heard.length()>96||heard.isEmpty()||
+     !Utterance.broken(text)||Utterance.broken(heard))return text;
+  int n=text.indexOf(". ")+2;
+  if(n<10||n>72||!text.regionMatches(0,text,n,n-1))return text;
+  String part=text.substring(0,n-1),a=key(part),b=key(heard);
+  if(!a.contains("몇")||!b.contains("몇")||Math.abs(a.length()-b.length())>2||
+     !part.replaceAll("[^0-9]","").equals(heard.replaceAll("[^0-9]",""))||
+     Utterance.broken(part)||!near(a,b))return text;
+  int end=text.endsWith("\ufffd")?text.length()-1:text.length();
+  for(int j=n;j<end;j++)if(text.charAt(j)!=text.charAt(j%n))return text;
+  return part;
+ }
 }

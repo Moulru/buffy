@@ -6,6 +6,9 @@ public class BuffyCheck {
   if(!got.equals(want))throw new AssertionError(got);
  }
  public static void main(String[] args){
+  check("하늘 로라 바린 달빛.","하늘 로라 마린 달빛",0,"하늘 로라 바린 달빛.");
+  check("하늘 로라 바린 달빛.","하늘 로라 마린 달빛",3,"하늘 로라 마린 달빛.");
+  check("하늘 로라 바린 달빛.","하늘 로라 파린 달빛",3,"하늘 로라 바린 달빛.");
   String raw="오늘 구름가든 하고 있어.",other="오늘 구름 가든 하고 있 어";
   check(raw,other,3,"오늘 구름카든 하고 있어.");
   check(raw,other,2,raw);

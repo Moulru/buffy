@@ -1291,7 +1291,8 @@ class Research {
   Page magPrimary=null,magOther=null;
   Page growthPage=null,metricPage=null,habitatPage=null,shopSource=null,shopCheck=null;
   List<Future<Page>> pending=new ArrayList<>();
-  long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
+  // Matching magazine tiers need two independent pages. Return on agreement.
+  long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(Evidence.attachment(q)?10:7);
   try{
    // A verified reward table or unlock guide need not wait for a slower, unrelated hit.
    CompletionService<Page> ready=(Evidence.affinity(q)||Evidence.focusedArticle(q)||Evidence.equipment(q)||Evidence.discovery(q)||Evidence.production(q)||Evidence.pity(q)||Evidence.gates(q)||Evidence.unlock(q))?new ExecutorCompletionService<>(readers):null;

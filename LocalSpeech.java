@@ -93,7 +93,7 @@ final class LocalSpeech extends ModelFile {
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
      repeated[0]|=Utterance.broken(result);
-     return result;
+     return hints.isEmpty()?Cross.supportedCycle(result,heard):result;
     },()->{
      if(clip.age(android.os.SystemClock.elapsedRealtime())>8000||!live(id)||!queue.idle()||activity.brain.heat()>=2||
         android.os.SystemClock.elapsedRealtime()<retryAfter)return false;
@@ -128,6 +128,13 @@ final class LocalSpeech extends ModelFile {
        String checked=verifier.amount(text,heard,clip.pcm,
           ()->live(id)&&queue.idle()&&activity.brain.heat()==0&&hints.isEmpty());
        if(!checked.equals(text))text=activity.brain.verifyUnit(text,checked,heard);
+      }catch(RuntimeException|LinkageError e){unavailable=true;}
+     }
+     if(!unavailable&&verifier!=null&&heat==0&&clip.pcm.length<=64000){
+      final Second engine=verifier;
+      try{
+       text=activity.brain.titleCheck(text,heard,rate->
+         live(id)&&queue.idle()&&hints.isEmpty()?engine.titleView(clip.pcm,rate):"");
       }catch(RuntimeException|LinkageError e){unavailable=true;}
      }
      text=activity.brain.restore(text,heard);

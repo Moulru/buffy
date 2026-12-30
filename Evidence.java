@@ -681,8 +681,12 @@ final class Evidence {
   }
   String body=d.body().text(),name=d.select("h1").text();
   if(!magazineHeading(name,topic)||!body.contains("탄창"))return;
-  if(!norm(name).equals(key)&&!(name.matches(modelNumber+" "+Pattern.quote(topic))&&norm(title).startsWith(norm(name))))return;
   Element list=d.selectFirst("h3:contains(탄창) + ul");
+  // A single-wield label may qualify the secondary data table. Keep
+  // the exact name, season and independent tier checks on the primary.
+  if(list==null&&name.equals(topic+" (단일)")&&title.startsWith(name+" ")&&
+     d.select("meta[name=description]").attr("content").startsWith(name+"의 "))name=topic;
+  if(!norm(name).equals(key)&&!(name.matches(modelNumber+" "+Pattern.quote(topic))&&norm(title).startsWith(norm(name))))return;
   String prefix=game.split(" ")[0];
   if(prefix.length()<2||!norm(title).contains(norm(prefix))||sequel(title,prefix))return;
   Matcher season=Pattern.compile("시즌 *([1-9][0-9]{0,2})(?![0-9])").matcher(list!=null?title:body);
