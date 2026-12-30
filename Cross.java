@@ -3,6 +3,7 @@ final class Cross {
  // A weak aspirate on a short introduction can make Whisper attach
  // a stop to the title. Avoid both domain priming and intro padding.
  static String prompt(String prompt,String heard){
+  if(Utterance.generic(prompt)&&phrase(heard))return "";
   return heard.matches("(?:오늘|요즘|지금) +[가-힣]{3,16} *[가-힣]혔어[.?!]?")?"":prompt;
  }
  static String key(String s){return s.replaceAll("[^가-힣A-Za-z0-9]","");}
@@ -21,7 +22,18 @@ final class Cross {
   }
   return d[b.length()]*2<=Math.max(a.length(),b.length());
  }
+ static boolean phrase(String heard){
+  return !heard.isEmpty()&&!heard.matches("^(지금|오늘|요즘).*");
+ }
+ // A generic prompt can echo on a list. Slow only this unhinted path,
+ // leaving hinted audio, fallback retries and warm devices untouched.
+ static short[] input(Utterance.Clip audio,String original,String terms,int heat,String heard){
+  if(heat==0&&terms.isEmpty()&&Utterance.generic(original)&&phrase(heard)&&audio.pcm.length<=64000)
+   return audio.slower();
+  return audio.input(terms,heat);
+ }
  static int context(Utterance.Clip audio,String prompt,int heat,String heard){
+  if(heat==0&&phrase(heard)&&prompt.isEmpty()&&audio.pcm.length<=64000)return 288;
   int original=audio.minContext(prompt,heat);
   if(original==640&&key(heard).matches("[가-힣]{2,12}[0-9]{2,7}개면몇번.*"))return 384;
   // Keep the full lead-in and window for brief introductions.
@@ -120,5 +132,31 @@ final class Cross {
   if(!key(check).contains(anchor))return text;
   w[fix]=replacement;
   return String.join(" ",w);
+ }
+ static boolean mixedCount(String text){
+  return text.matches("[가-힣]{2,8} +[1-9][0-9]?,000일(?:을|이|에)? +개로 +[가-힣]{2,8} +몇 *[번회].*");
+ }
+ static String confirmCount(String raw,String witness,String first,String second){
+  if(!mixedCount(raw))return raw;
+  java.util.regex.Pattern p=java.util.regex.Pattern.compile("([가-힣]{2,8}) +([1-9][0-9]{3,4}) *개로 +([가-힣]{2,8}) +몇 *[번회].*");
+  java.util.regex.Matcher a=p.matcher(first),b=p.matcher(second);
+  if(!a.matches()||!b.matches()||!a.group(2).equals(b.group(2)))return raw;
+  String count=a.group(2),scale=raw.split(",")[0].split(" +")[1];
+  if(!count.substring(0,count.length()-3).equals(scale))return raw;
+  java.util.regex.Matcher w=java.util.regex.Pattern.compile("([가-힣]{2,8}) +([1-9][0-9]+)[가-힣 ]+").matcher(witness);
+  if(!w.matches()||!count.startsWith(w.group(2))||w.group(2).length()<=scale.length())return raw;
+  String action=raw.substring(raw.indexOf("개로 ")+3).trim().split(" ")[0];
+  if(!action.equals(a.group(3))&&!action.equals(b.group(3)))return raw;
+  String x=a.group(1).replaceFirst("[을를]$",""),y=b.group(1).replaceFirst("[을를]$","");
+  String z=w.group(1);
+  if(x.length()!=z.length()||y.length()!=z.length()||!near(x,z)||!near(y,z)||!near(z,raw.split(" ")[0]))return raw;
+  // Keep the stop heard on the primary stream. Require its open form
+  // on both retries, and an independently observed initial glide.
+  String open=z.substring(0,z.length()-1)+(char)(z.charAt(z.length()-1)-(z.charAt(z.length()-1)-'가')%28);
+  if(open.equals(z)||!x.substring(1).equals(open.substring(1))||!y.substring(1).equals(open.substring(1)))return raw;
+  char u=z.charAt(0),v=x.charAt(0)==u?y.charAt(0):x.charAt(0);
+  if(x.charAt(0)!=u&&y.charAt(0)!=u||u%28!=v%28||(u-'가')/588!=(v-'가')/588||
+     (u-'가')/28%21!=4||(v-'가')/28%21!=14)return raw;
+  return v+z.substring(1)+" "+count+raw.substring(raw.indexOf("개로 "));
  }
 }

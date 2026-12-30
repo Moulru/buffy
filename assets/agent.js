@@ -444,6 +444,23 @@ function recentCast(s){
 }
 function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
+ // Only classify the timing intent. Preserve the subject and all quantities.
+ if(spoken&&!wallet&&(gameHint||names[game]!==AUTO)){
+  const timer=/^([가-힣]{2,12}) +([가-힣 ]{9,30})[?.!]*$/.exec(q)
+  if(timer){
+   const tail=timer[2].replaceAll(' ','')
+   if(tail.includes('사용')&&tail.includes('시간')&&tail.includes('초')&&
+      !/(감소|증가|단축|가속|남은|[일이삼사오육칠팔구십백천]초)/.test(tail)){
+    for(const prefix of ['기본','']){
+     const clock=prefix+'재사용대기시간몇초야'
+     if(tail.length===clock.length&&tail[tail.length-2]==='초'&&soundCost(tail.slice(0,-1),clock.slice(0,-1))<=4){
+      q=timer[1]+' '+(prefix?'기본 ':'')+'재사용 대기시간 몇 초야'
+      break
+     }
+    }
+   }
+  }
+ }
  // A numbered wave is ambiguous without a stage. Do not send it as a crafting recipe.
  if(spoken&&!held&&!wallet&&!intro(q)&&/^[가-힣 ]{2,20} +[0-9]+ *파 +재료 *(?:알려 *줘|뭐야)?[?!.]*$/.test(q)){
   speechBusy('재료 이름 확인 필요')
@@ -824,6 +841,10 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명·스킬명 확인 필요')
  }
+ // A baseline qualifier belongs to the timer, not the skill name.
+ const baseTimer=title&&!follow&&/^([가-힣A-Za-z]{2,16}) +기본 *(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ if(baseTimer&&safe(baseTimer[1])&&digest(baseTimer[1])!==digest(title))
+  return submit(baseTimer[1]+' 기본 재사용 시간','guide',baseTimer[1])
  const namedSkill=title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,12})?) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
  if(namedSkill&&!/^(?:이거|그거|지금|남은|현재|기본|방금|상대|내가|그냥)$/.test(namedSkill[1])&&digest(namedSkill[1])!==digest(title)){
   const skill=namedSkill[1]+' '+namedSkill[2]

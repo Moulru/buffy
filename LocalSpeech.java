@@ -89,7 +89,7 @@ final class LocalSpeech extends ModelFile {
     }
     final String heard=other;
     String text=Utterance.recognize(Cross.prompt(prompt,heard),terms->{
-     byte[] bytes=decode(handle,clip.input(terms,heat),terms,heat>=2?1:3,Cross.context(clip,terms,heat,heard));
+     byte[] bytes=decode(handle,Cross.input(clip,prompt,terms,heat,heard),terms,heat>=2?1:3,Cross.context(clip,terms,heat,heard));
      if(bytes==null)throw new IllegalStateException();
      String result=new String(bytes,StandardCharsets.UTF_8).trim();
      repeated[0]|=Utterance.broken(result);
@@ -123,6 +123,13 @@ final class LocalSpeech extends ModelFile {
      catch(RuntimeException|LinkageError e){unavailable=true;}
     }
     if(live(id)&&queue.idle()&&!unavailable&&hints.isEmpty()&&witness.active()&&!heard.isEmpty()){
+     if(verifier!=null&&Cross.mixedCount(text)){
+      try{
+       String checked=verifier.amount(text,heard,clip.pcm,
+          ()->live(id)&&queue.idle()&&activity.brain.heat()==0&&hints.isEmpty());
+       if(!checked.equals(text))text=activity.brain.verifyUnit(text,checked,heard);
+      }catch(RuntimeException|LinkageError e){unavailable=true;}
+     }
      text=activity.brain.restore(text,heard);
     }
     long age=clip.age(android.os.SystemClock.elapsedRealtime());

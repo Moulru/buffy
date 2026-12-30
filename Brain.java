@@ -35,6 +35,10 @@ class Brain extends ModelFile{
    return BuffyModel.score(file.getAbsolutePath(),head,name,closedLabel);
   }catch(IOException|LinkageError|RuntimeException e){return Double.NaN;}
  }
+ String verifyUnit(String raw,String checked,String heard){
+  if(!useHead||closed||heat()!=0)return raw;
+  return BuffyModel.verifyUnit(raw,checked,heard,this::score);
+ }
  String restore(String text,String witness){
   if(!useHead||witness.isEmpty())return text;
   String result=BuffyModel.repair(text,witness,this::score);

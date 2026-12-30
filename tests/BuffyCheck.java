@@ -26,6 +26,13 @@ public class BuffyCheck {
   check("요즘 은하리 하고 있어","요즘 은하리 2 하고 어",9,"요즘 은하리 하고 있어");
   check("구름즈라 채운랑 소나기","구름즈라 채운랑 소나기",4,"구름지랑 채운랑 소나기");
   check("마마 섬광 재사용 대기시간 몇 초야","마마 얼음 재사용 대기시간 몇 초야",9,"마마 섬광 재사용 대기시간 몇 초야");
+  String list="게으름, 다람쥐, 겨울 숲.";
+  String partialList="에으르 다람지 겨울 숲";
+  check(list,partialList,4,"케으름, 다람쥐, 겨울 숲.");
+  check(list,partialList,0,list);
+  check(list+" 50",partialList,4,list+" 50");
+  check(list," ",4,list);
+  check("여름 가을 겨울 봄날"," ",4,"여름 가을 겨울 봄날");
   System.out.println("Buffy acoustic constraints PASS");
  }
 }

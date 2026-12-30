@@ -25,6 +25,7 @@ with sync_playwright() as p:
         assert E('!active && jobs.length===1')
         assert E('jobs[0].slice(1,4)') == expected
     for title,question,expected in [
+        ('바다 왕국', '돌진 기본 재사용 대기시간 몇 초야', ['바다 왕국', '돌진 기본 재사용 시간', '돌진']),
         ('별나라', '얼음 검 사려면 금화 몇 개 필요해', ['별나라', '얼음 검 금화 구매가', '얼음 검']),
         ('안개 왕국 투', '전사 도약 재사용 대기시간 몇 초야', ['안개 왕국 2', '전사 도약 쿨타임', '전사 도약'])
     ]:
@@ -35,6 +36,13 @@ with sync_playwright() as p:
         t.fill('#query', question)
         click('[aria-label="질문 보내기"]')
         assert E('jobs[0].slice(1,4)') == expected
+    E('localStorage.clear()')
+    t.reload()
+    E("voice('on');transcribed('보석 2,000일을 개로 소환 몇 번 가능해')")
+    assert E("!jobs.length && $('title').textContent.includes('숫자 확인')")
+    t.reload()
+    E("voice('on');transcribed('오늘 달빛 왕국 하고 있어');transcribed('돌진 기본제 사용 대기시간 면초야')")
+    assert E('jobs[0].slice(1,4)') == ['달빛 왕국','돌진 기본 재사용 시간','돌진']
     E('localStorage.clear()')
     t.reload()
     t.fill('#query', '망치 제작법')

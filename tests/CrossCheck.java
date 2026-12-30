@@ -26,6 +26,24 @@ public class CrossCheck {
   keep("지금도 구별하고 있어","지금 도구벌하고 있어");
   Utterance.Clip clip=new Utterance.Clip(new short[61000],0);
   String domain=clip.prompt("");
+  String ambiguous="언달의 4,000일을 개로 모집 몇 번 돼";
+  String seen="언닭 45개로 모집 몇 번 돼";
+  String slow="언다를 4500개로 모집 몇 번 돼";
+  String fast="원다를 4500개로 모집 몇 번 돼";
+  if(!Cross.confirmCount(ambiguous,seen,slow,fast).equals("원닭 4500개로 모집 몇 번 돼"))
+   throw new AssertionError("cross-stream reconstruction");
+  for(String bad:new String[]{fast.replace("4500","4400"),fast.replace("원다","언다"),"",fast.replace("원다","원가")})
+   if(!Cross.confirmCount(ambiguous,seen,slow,bad).equals(ambiguous))throw new AssertionError("uncertain count");
+  String valid="언달 4000개로 모집 몇 번 돼";
+  if(!Cross.confirmCount(valid,seen,slow,fast).equals(valid))throw new AssertionError("preserve count");
+  String list="푸른 숲 하늘 정원";
+  if(!Cross.prompt(domain,list).isEmpty()||
+     !Cross.prompt(domain,"지금 하늘 정원").equals(domain)||
+     Cross.input(clip,domain,"",0,list).length!=clip.pcm.length*10/9||
+     Cross.input(clip,domain,"",1,list)!=clip.pcm||
+     Cross.input(clip,"힌트","",0,list)!=clip.pcm||
+     Cross.input(clip,domain,"",0,"")!=clip.pcm)
+   throw new AssertionError("unhinted speech rate");
   if(Cross.context(clip,domain,0,"구슬 700개면 몇 번 가능해")!=384||
      Cross.context(clip,domain,0,"")!=640||Cross.context(clip,domain,2,"구슬 700개면 몇 번 가능해")!=320)
    throw new AssertionError("numeric context");

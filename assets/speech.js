@@ -224,8 +224,10 @@ function transcribed(text,ageMs=0){
   return
  }
  // Never split a malformed thousands group into unrelated names and amounts.
- if(text.length<=120&&/(뽑|연차|모집|천장|워프|신호 *검색)/.test(text)&&
-    (text.match(/\d+(?:[,，]\d+)+/g)||[]).some(n=>!/^\d{1,3}(?:[,，]\d{3}){1,2}$/.test(n))){
+ // Mixed day and item counters are ambiguous even with valid digit grouping.
+ const mixedUnits=/\d+ *일(?:을|이|에)? +개(?:로|면|가|를)/.test(text)&&/몇 *(?:번|회)/.test(text)
+ if(text.length<=120&&(mixedUnits||/(뽑|연차|모집|천장|워프|신호 *검색|기원|소환)/.test(text)&&
+    (text.match(/\d+(?:[,，]\d+)+/g)||[]).some(n=>!/^\d{1,3}(?:[,，]\d{3}){1,2}$/.test(n)))){
   if(!held&&!$('query').value&&document.activeElement!==$('query')){
    showTranscript(text,true)
    speechBusy('재화·숫자 확인 필요')
