@@ -46,6 +46,10 @@ with sync_playwright() as p:
     t.reload()
     E("voice('on');transcribed('오늘 달빛 왕국 하고 있어');transcribed('은색총 기본 탄창에 몇 발 들어봐.')")
     assert E('jobs[0].slice(1,4)') == ['달빛 왕국','은색총 기본 탄창 장탄수','은색총']
+    t.reload()
+    E("voice('on');transcribed('오늘은 달빛왕국하고 있어.');transcribed('은빛별 2,400개로, 헤덴팅 몇 번, 간에.')")
+    assert E('jobs[0].slice(1,4)') == ['달빛 왕국','은빛별 단차 비용','은빛별']
+    assert '2400' not in E('JSON.stringify(jobs)')
     E('localStorage.clear()')
     t.reload()
     t.fill('#query', '망치 제작법')

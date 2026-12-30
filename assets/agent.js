@@ -446,6 +446,13 @@ function resolve(s,spoken,wallet=null,saidAt=Date.now()){
  let q=s.normalize('NFC').trim()
  // Only classify the timing intent. Preserve the subject and all quantities.
  if(spoken&&!wallet&&(gameHint||names[game]!==AUTO)){
+  // A four-syllable draw action can lose its weak middle vowel.
+  // Require both boundary syllables, a count and a short question suffix.
+  q=q.replace(/^(\S{2,12} +[1-9]\d{2,6} *개로 +)([가-힣]{3}) +몇 +[번회] +(가[가-힣]|간[가-힣])$/, (all,prefix,verb,end)=>{
+   const actions=['헤드헌팅','신호검색'].filter(a=>a[0]===verb[0]&&a[3]===verb[2]&&
+    soundCost(verb[1],a[1])<=2&&soundCost(verb[1],a[2])<=2)
+   return actions.length===1&&(soundCost(end,'가능')<=3||end.startsWith('간')&&soundCost(end,'가능')<=4)?prefix+actions[0]+' 몇 번 가능해':all
+  })
   // Resolve only a short, phonetically close verb after an explicit unit.
   q=q.replace(/(개 *(?:로|면) *(?:소환|모집|뽑기|기원|워프) *몇 *[번회] +)(가[가-힣]{3})[.?!]*$/, (all,prefix,verb)=>
    soundCost(verb.slice(0,2),'가능')<=1&&soundCost(verb,'가능해요')<=5?prefix+'가능해요':all)

@@ -4,19 +4,19 @@ SDK=${SDK:-/tmp/sdk}
 echo "eea36124087fed26c59996a4761519458e3bd185e8ea9d9865ad8760c4a1d989  assets/ko.zip" | sha256sum -c -
 export PATH=$SDK/android-15:$PATH
 J=$SDK/android-35/android.jar
-mkdir -p out/v172classes out/lib/arm64-v8a
+mkdir -p out/v173classes out/lib/arm64-v8a
 cp $SDK/libsherpa-onnx-jni.so out/lib/arm64-v8a/
 cp $SDK/{jna,vosk}/jni/arm64-v8a/*.so out/lib/arm64-v8a/
 cp ${AI:-/tmp/ai}/arm/libbrain.so out/lib/arm64-v8a/
 cp ${AI:-/tmp/ai}/voice-arm/libvoice.so out/lib/arm64-v8a/
-java -jar $SDK/ecj-3.38.0.jar -nowarn -1.8 -proc:none -bootclasspath "$J:$SDK/android-15/core-lambda-stubs.jar" -cp "$SDK/vosk/classes.jar:$SDK/jna/classes.jar:$SDK/jsoup.jar:$SDK/okhttp.jar:$SDK/okio.jar:$SDK/sherpa.jar" -d out/v172classes Second.java Witness.java Cross.java Main.java Research.java Followup.java Evidence.java Brain.java BuffyModel.java ModelFile.java LocalSpeech.java Utterance.java Visuals.java Web.java
-d8 --min-api 28 --lib "$J" --output out out/v172classes/app/sidekick/guide/*.class $SDK/{jna,vosk}/classes.jar $SDK/jsoup.jar $SDK/okhttp.jar $SDK/okio.jar $SDK/sherpa.jar
+java -jar $SDK/ecj-3.38.0.jar -nowarn -1.8 -proc:none -bootclasspath "$J:$SDK/android-15/core-lambda-stubs.jar" -cp "$SDK/vosk/classes.jar:$SDK/jna/classes.jar:$SDK/jsoup.jar:$SDK/okhttp.jar:$SDK/okio.jar:$SDK/sherpa.jar" -d out/v173classes Second.java Witness.java Cross.java Main.java Research.java Followup.java Evidence.java Brain.java BuffyModel.java ModelFile.java LocalSpeech.java Utterance.java Visuals.java Web.java
+d8 --min-api 28 --lib "$J" --output out out/v173classes/app/sidekick/guide/*.class $SDK/{jna,vosk}/classes.jar $SDK/jsoup.jar $SDK/okhttp.jar $SDK/okio.jar $SDK/sherpa.jar
 aapt package -f -M AndroidManifest.xml -S res -A assets -I "$J" -F out/raw.apk
 cd out
 zip -q raw.apk classes.dex lib/arm64-v8a/*.so
 head_file=${BUFFY_ADAPTER:-/tmp/buffy-lm/buffy-head.bin}
 if [[ -f "$head_file" ]]; then
- test "$(sha256sum "$head_file" | cut -d' ' -f1)" = f779fc6567f8554693c36812fbc84f7fd8cdf3cbb3598db9a1d3b01ec50c3133
+ test "$(sha256sum "$head_file" | cut -d' ' -f1)" = 393aaa685207ef223a7e657e7577d2a60596fd94339dec6f7282da7617562770
  mkdir -p assets
  cp "$head_file" assets/buffy-head.bin
  zip -q -0 raw.apk assets/buffy-head.bin

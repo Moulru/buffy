@@ -927,6 +927,38 @@ final class Evidence {
    return;
   }
  }
+ // An item card can declare a price without naming the currency.
+ // Do not infer its unit from a game or a nearby unrelated price.
+ static boolean catalogTitle(String title,String game,String topic){
+  String[] parts=title.split(" [|] ");
+  return parts.length==3&&norm(parts[0]).equals(norm(topic))&&parts[1].endsWith("아이템 검색")&&
+    norm(parts[2]).equals(norm(game))&&!sequel(title,game);
+ }
+ void catalogSale(Document d,String game,String topic)throws JSONException{
+  if(!catalogTitle(d.title(),game,topic)||!d.select("meta[property=og:title]").attr("content").equals(topic)||
+     !d.select(".t-main").text().equals(topic)||!d.select("a[href]").text().contains("물고기"))return;
+  Elements prices=d.select(".price-pill--sell");
+  if(prices.size()!=1||!prices.first().ownText().equals("판매가"))return;
+  String price=salePrice(prices.select("b").text());
+  if(price.isEmpty())return;
+  Map<String,String> values=new HashMap<>();
+  for(Element key:d.select(".cute-key")){
+   if(!key.text().matches("입수|시작 시간|종료 시간|북반구|남반구"))continue;
+   Element val=key.nextElementSibling();
+   if(val!=null&&val.hasClass("cute-val")&&values.put(key.text(),val.text())!=null)return;
+  }
+  String place=values.getOrDefault("입수",""),start=values.getOrDefault("시작 시간",""),end=values.getOrDefault("종료 시간","");
+  String clock="(?:1[0-2]|[1-9])(?:am|pm)";
+  if(!place.matches("[가-힣 ]{1,15}")||!start.matches(clock)||!end.matches(clock))return;
+  JSONObject card=new JSONObject().put("catchName",topic).put("saleValue",amount(price)).put("unitName","")
+    .put("place",place).put("hours",start+" ~ "+end);
+  for(String region:Arrays.asList("북반구","남반구")){
+   String dates=values.getOrDefault(region,"");
+   if(!dates.matches("(?:1[0-2]|[1-9])월 - (?:1[0-2]|[1-9])월"))return;
+   card.put(region,dates);
+  }
+  guide=card;
+ }
  void catchPrice(Document d,String game,String topic)throws JSONException{
   String key=norm(topic);
   if(key.length()<2||!d.title().contains("물고기")||sequel(d.title(),game))return;

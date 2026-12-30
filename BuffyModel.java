@@ -108,6 +108,13 @@ final class BuffyModel {
   raw=listCoda(raw,witness,lm);
   raw=repeatedLiquid(raw,witness,lm);
   raw=doubledVowel(raw,witness,lm);
+  raw=genitiveTitle(raw,witness,lm);
+  raw=droppedLiquid(raw,witness,lm);
+  raw=nasalLiaison(raw,witness,lm);
+  raw=roundedCoda(raw,witness,lm);
+  raw=fricativeEnding(raw,witness,lm);
+  raw=liquidBoundary(raw,witness,lm);
+  raw=palatalEnding(raw,witness,lm);
   raw=openVowelBoundary(raw,witness,lm);
   raw=reducedConjunction(raw,witness,lm);
   raw=resyllabifiedStop(raw,witness,lm);
@@ -592,6 +599,9 @@ final class BuffyModel {
  // An unhinted game introduction may have a dropped vowel or a clipped
  // last syllable. Require a third acoustic view and a language-model veto.
  static String titleCheck(String raw,String heard,java.util.function.IntFunction<String> hear,Judge lm){
+  raw=missingNasal(raw,heard,hear,lm);
+  raw=currencyBoundary(raw,heard,hear,lm);
+  raw=saleBoundary(raw,heard,hear,lm);
   Matcher a=match(TIME+"(?:은|는)? +([가-힣 ]{4,22}?) *하고 *있어[.?!]?",raw);
   if(!a.matches()||!heard.matches("[가-힣 ]{6,28}하고 *있 *어"))return raw;
   String x=a.group(2).replace(" ","");
@@ -624,6 +634,166 @@ final class BuffyModel {
   }
   if(candidate!=null&&lm.compare(candidate,a.group(2))>2)
    return raw.substring(0,a.start(2))+candidate+" "+raw.substring(a.end(2)).trim();
+  return raw;
+ }
+ // In a title the genitive particle can be spoken as /e/ or /i/.
+ // Require agreement everywhere except that vowel and the final release.
+ private static String genitiveTitle(String raw,String other,Judge lm){
+  Matcher a=match(TIME+" +([가-힣 ]{3,16})이 +([가-힣]{1,5}) *하고 *있어[.?!]?",raw);
+  if(!a.matches())return raw;
+  String prefix=a.group(2),x=a.group(3),h=other.replace(" ","");
+  String start=a.group(1)+prefix.replace(" ","")+"에"+stem(x);
+  if(!h.startsWith(start)||!h.endsWith("하고있어")||h.length()!=start.length()+5)return raw;
+  char u=last(x),v=h.charAt(start.length());
+  if(onset(u)!=onset(v)||vowel(u)!=vowel(v)||tail(v)==0)return raw;
+  String name=prefix+"의 "+stem(x)+v;
+  if(lm.compare(name,prefix+"이 "+x)>2)return a.group(1)+" "+name+" 하고 있어";
+  return raw;
+ }
+ // Test a missing final liquid when only the onset of the last
+ // syllable differs inside an otherwise aligned list.
+ private static String droppedLiquid(String raw,String other,Judge lm){
+  Matcher m=match("[가-힣]{2,6} +([가-힣]{2,6}) +([가-힣]{2,5}) +([가-힣]{2,6})[.]?",raw);
+  if(!m.matches())return raw;
+  String x=m.group(2),ctx=m.group(1),z=m.group(3);
+  char v=last(x);
+  if(onset(v)!=14||tail(v)!=0||!other.replace(" ","").endsWith(ctx+stem(x)+syllable(11,vowel(v),0)+z))return raw;
+  String y=stem(x)+syllable(onset(v),vowel(v),8);
+  if(lm.score("@"+y+", ",true)-lm.score("@"+x+", ",true)>.5)
+   return raw.substring(0,m.start(2))+y+raw.substring(m.end(2));
+  return raw;
+ }
+ // A closed nasal before a glide can be a resyllabified consonant.
+ private static String nasalLiaison(String raw,String other,Judge lm){
+  Matcher m=match("([가-힣]{2}) +([가-힣]{2,5}) +[가-힣]{2,5} +([가-힣]{2,5})[.]?",raw);
+  if(!m.matches()||!other.endsWith(" "+m.group(3)))return raw;
+  String x=m.group(1);
+  char c=x.charAt(0),v=last(x);
+  if(tail(c)!=4||onset(c)!=12||onset(v)!=18||vowel(v)!=19||tail(v)!=0||
+     !other.startsWith(""+c+syllable(11,16,0)+" "+m.group(2)))return raw;
+  String y=""+syllable(onset(c)+1,vowel(c),0)+syllable(2,20,0);
+  String context=", "+m.group(2);
+  if(lm.score("~"+y+context+" 공략",true)-lm.score("~"+x+context+" 공략",true)>.5)return y+raw.substring(2);
+  return raw;
+ }
+ // When a liquid and labial nasal follow the same vowel on both
+ // streams, test the simpler back vowel plus a velar nasal.
+ private static String roundedCoda(String raw,String other,Judge lm){
+  Matcher m=match("[가-힣]{2,6} +[가-힣]{2,6} +([가-힣]{2}) +([가-힣]{2,5})[.]?",raw);
+  if(!m.matches())return raw;
+  String x=m.group(1);
+  char c=last(x),next=m.group(2).charAt(0);
+  if(vowel(x.charAt(0))!=13||onset(c)!=11||vowel(c)!=14||tail(c)!=4||
+     tail(next)!=21||!other.contains(" "+x+syllable(onset(next),vowel(next),16)))return raw;
+  String y=stem(x)+syllable(onset(c),4,21);
+  if(specificity(lm,"",y," 캐릭터")-specificity(lm,"",x," 캐릭터")>1)
+   return raw.substring(0,m.start(1))+y+raw.substring(m.end(1));
+  return raw;
+ }
+ // Reconcile the unrounded vowel in a loanword ending before a
+ // palatalized fricative. Both streams must preserve the liquid coda.
+ private static String fricativeEnding(String raw,String other,Judge lm){
+  Matcher m=match("[가-힣]{3,6} +[가-힣] ?[가-힣]{3,6} +([가-힣]{4,7})[.]?",raw);
+  if(!m.matches()||!other.contains(" "))return raw;
+  String x=m.group(1),v=other.substring(other.lastIndexOf(' ')+1);
+  int i=v.length()-2;
+  if(x.length()!=v.length()||tail(x.charAt(0))!=8||tail(v.charAt(0))!=8||
+     onset(last(x))!=9||onset(last(v))!=9||vowel(last(x))!=20||vowel(last(v))!=16||
+     onset(v.charAt(i))!=11||vowel(v.charAt(i))!=7||vowel(x.charAt(i))!=20)return raw;
+  for(int j=0;j<x.length();j++)if(onset(x.charAt(j))!=onset(v.charAt(j))||tail(x.charAt(j))!=tail(v.charAt(j)))return raw;
+  String y=v.substring(0,i)+syllable(11,1,0)+last(v);
+  if(lm.score("@"+y+", ",true)-lm.score("@"+x+", ",true)>.5)
+   return raw.substring(0,m.start(1))+y+raw.substring(m.end(1));
+  return raw;
+ }
+ // Korean liquid assimilation can hide a nasal after a liquid coda.
+ private static String liquidBoundary(String raw,String other,Judge lm){
+  Matcher m=match("([가-힣]{2,5}) +([가-힣]{2,5})이 +[가-힣]{2,6} +[가-힣]{2,6}[.]?",raw);
+  if(!m.matches()||tail(last(m.group(1)))!=8||!other.startsWith(m.group(1)+m.group(2)+" "))return raw;
+  String x=m.group(2);
+  char c=x.charAt(0);
+  if(onset(c)!=5)return raw;
+  String y=syllable(2,vowel(c),tail(c))+x.substring(1);
+  String ctx="~"+m.group(1)+", ";
+  if(lm.score(ctx+y+" 공략",true)-lm.score(ctx+x+" 공략",true)>.5)
+   return raw.substring(0,m.start(2))+y+raw.substring(m.end(2));
+  return raw;
+ }
+ // A counter absorbed into the preceding loanword can look like a
+ // final nasal. Anchor the sale verb and confirm the missing boundary.
+ private static String saleBoundary(String raw,String heard,java.util.function.IntFunction<String> hear,Judge lm){
+  Matcher a=match("([가-힣]{3,6}) +([가-힣])난 +마리 +팔면 +얼마야[?.]?",raw);
+  Matcher b=match("([가-힣]{3,6}) +([가-힣]) +한 +말이 +팔면 +[가-힣]{2,5}",heard);
+  if(!a.matches()||!b.matches()||!a.group(2).equals(b.group(2)))return raw;
+  String x=a.group(1),y=b.group(1);
+  if(x.length()!=y.length()||!x.endsWith("를")||!y.endsWith("를")||tail(x.charAt(0))!=0)return raw;
+  Matcher c=match("([가-힣]{4,7}) +한 +말이 +팔면 +[가-힣]{2,5}",hear.apply(105));
+  if(!c.matches())return raw;
+  String z=c.group(1);
+  char u=last(z),v=a.group(2).charAt(0);
+  if(z.length()!=x.length()+1||!z.startsWith(y.substring(0,1))||!stem(z).endsWith("를")||
+     tail(y.charAt(0))!=8||stem(y).length()!=2||onset(u)!=onset(v)||tail(u)!=8||
+     vowel(u)!=13||vowel(v)!=8||onset(z.charAt(1))!=5||onset(x.charAt(0))!=onset(y.charAt(0))||
+     vowel(x.charAt(0))!=vowel(y.charAt(0)))return raw;
+  String name=x.substring(0,1)+z.charAt(1)+syllable(5,vowel(u),0)+syllable(onset(u),vowel(u),0);
+  if(lm.score("~"+name+" 판매가",true)-lm.score("~"+z+" 판매가",true)>1)
+   return name+" 한 "+raw.substring(raw.indexOf("마리"));
+  return raw;
+ }
+ // Cross-check the spoken amount on three views. The middle syllable
+ // can carry the next velar release when a weak /h/ hides a hiatus.
+ private static String currencyBoundary(String raw,String heard,java.util.function.IntFunction<String> hear,Judge lm){
+  Matcher a=match("([가-힣]{3}) +([1-9][0-9]{0,2},[0-9]{3})개로,? +([가-힣]{3}) +몇 번,? +[가-힣]{2,5}[.?!]?",raw);
+  Matcher b=match("([가-힣]{4}) +([0-9]+)개로 +[가-힣]{3,6} +몇 번 +[가-힣]{2,5}",heard);
+  if(!a.matches()||!b.matches()||!a.group(2).replace(",","").equals(b.group(2)))return raw;
+  String x=a.group(1),y=b.group(1);
+  if(tail(x.charAt(0))!=17||tail(y.charAt(0))!=17||vowel(x.charAt(0))!=vowel(y.charAt(0))||
+     onset(y.charAt(2))!=18||onset(y.charAt(3))!=18||vowel(y.charAt(2))!=8||
+     tail(x.charAt(1))!=21||tail(y.charAt(1))!=4||!x.substring(2).equals(""+syllable(6,vowel(y.charAt(3)),0)))return raw;
+  Matcher c=match("([가-힣]{3}) +([0-9]+)개로 +([가-힣]{4}) +몇 번 +[가-힣]{2,5}",hear.apply(85));
+  if(!c.matches()||!b.group(2).equals(c.group(2)))return raw;
+  char pivot=c.group(1).charAt(1);
+  for(char v:new char[]{y.charAt(1),pivot})
+   if(onset(v)!=onset(x.charAt(1))||vowel(v)!=vowel(x.charAt(1)))return raw;
+  if(tail(pivot)!=1)return raw;
+  String name=y.substring(0,1)+x.charAt(1)+syllable(11,vowel(y.charAt(2)),tail(pivot));
+  if(lm.score("~"+name+" 모집 비용",true)-lm.score("~"+x+" 모집 비용",true)>.5)
+   return name+raw.substring(3);
+  return raw;
+ }
+ // A palatal glide after a high front vowel may only be audible in
+ // the second stream. Keep the primary consonants at aligned positions.
+ private static String palatalEnding(String raw,String other,Judge lm){
+  Matcher a=match("([가-힣]{3,6}) +([가-힣] ?[가-힣]{3,6}) +([가-힣]{4,7})[.]?",raw);
+  if(!a.matches())return raw;
+  String x=a.group(1),h=other.replace(" ","");
+  int i=x.length()-1;
+  if(h.length()<=i+1||!h.startsWith(x.substring(0,i-1))||onset(h.charAt(i+1))!=onset(a.group(2).charAt(0))||vowel(h.charAt(i+1))!=vowel(a.group(2).charAt(0)))return raw;
+  char v=last(x),u=h.charAt(i);
+  if(vowel(x.charAt(i-1))!=20||vowel(h.charAt(i-1))!=20||
+     onset(v)!=11||onset(u)!=11||vowel(v)!=0||vowel(u)!=2||tail(v)!=tail(u))return raw;
+  String y=stem(x)+u;
+  if(lm.score("@"+y+" 스킬",true)-lm.score("@"+x+" 스킬",true)>.5)return y+raw.substring(x.length());
+  return raw;
+ }
+ // A coronal stop/liquid disagreement at an unspaced boundary can
+ // reflect an underlying nasal. Recheck the split on a slower view.
+ private static String missingNasal(String raw,String heard,java.util.function.IntFunction<String> hear,Judge lm){
+  Matcher a=match("([가-힣]{2,5}) +([가-힣]{4,6}) +([가-힣]{3,7})[.]?",raw);
+  if(!a.matches())return raw;
+  String lead=a.group(1),x=a.group(2),h=heard.replace(" ","");
+  int i=lead.length();
+  if(!h.startsWith(lead.substring(0,1))||h.length()!=i+x.length()+a.group(3).length()||
+     h.charAt(i)!=x.charAt(0)||tail(x.charAt(0))!=0||onset(x.charAt(1))!=3||onset(h.charAt(i+1))!=5||
+     vowel(x.charAt(1))!=vowel(h.charAt(i+1)))return raw;
+  String[] slower=hear.apply(95).split(" +");
+  if(slower.length!=3||slower[0].length()!=i+1||!slower[1].equals(h.charAt(i+1)+x.substring(2)))return raw;
+  char v=last(slower[0]),u=x.charAt(0);
+  if(onset(u)!=onset(v)||tail(v)!=0||!close(vowel(u),vowel(v)))return raw;
+  String y=syllable(onset(u),vowel(u),4)+" "+x.substring(1);
+  String ctx="@";
+  if(lm.score(ctx+y.charAt(0)+", ",true)-lm.score(ctx+x.charAt(0)+", ",true)>.5)
+   return raw.substring(0,a.start(2))+y+raw.substring(a.end(2));
   return raw;
  }
 }

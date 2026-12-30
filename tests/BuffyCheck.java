@@ -6,6 +6,14 @@ public class BuffyCheck {
   if(!got.equals(want))throw new AssertionError(got);
  }
  public static void main(String[] args){
+  check("지금 하늘섬이 빛하고 있어.","지금 하늘섬에 빚 하고 있어",3,"지금 하늘섬의 빚 하고 있어");
+  check("지금 하늘섬이 빛하고 있어.","지금 하늘섬에 빚 하고 있어",0,"지금 하늘섬이 빛하고 있어.");
+  check("지금 하늘섬이 빛하고 있어.","지금 다른섬에 빚 하고 있어",3,"지금 하늘섬이 빛하고 있어.");
+  String funds="갑정무 2,400개로 모집 몇 번 할까.";
+  String independent="갑전호후 2400개로 모집준비 몇 번 할까";
+  String kept=BuffyModel.titleCheck(funds,independent,rate->"갑적무 2000개로 모집준비 몇 번 할까",
+    (name,closed)->{throw new AssertionError("conflicting counts");});
+  if(!kept.equals(funds))throw new AssertionError(kept);
   check("하늘 로라 바린 달빛.","하늘 로라 마린 달빛",0,"하늘 로라 바린 달빛.");
   check("하늘 로라 바린 달빛.","하늘 로라 마린 달빛",3,"하늘 로라 마린 달빛.");
   check("하늘 로라 바린 달빛.","하늘 로라 파린 달빛",3,"하늘 로라 바린 달빛.");

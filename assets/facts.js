@@ -511,7 +511,7 @@ function showFacts(c){
    const base=g.saleValue||g.prices[0][0]
    $('tag').innerHTML=I('layers')+(g.tentative?'비슷한 이름 · 확인 필요':'한 마리 판매가')
    $('title').textContent=(g.catchName||c.subject)+'　·　'+fmt(g.saleValue||g.prices[0][0])+unit
-   $('desc').textContent=g.tentative?'질문 속 이름은 ‘'+c.subject+'’　·　도감의 유사 항목입니다':g.prices?'일반 품질 기본가　·　품질과 직업별 판매 가격':'도감 기준　·　마리당 가격'
+   $('desc').textContent=g.tentative?'질문 속 이름은 ‘'+c.subject+'’　·　도감의 유사 항목입니다':g.prices?'일반 품질 기본가　·　품질과 직업별 판매 가격':unit?'도감 기준　·　마리당 가격':'도감 기준　·　판매 단위 미표기'
    if(count>1){
     $('tag').innerHTML=I('layers')+(g.tentative?'비슷한 이름 · 확인 필요':'판매 합계')
     $('title').textContent=(g.catchName||c.subject)+(g.tentative?' 기준':'')+'　'+count+'마리 · '+fmt(count*base)+unit

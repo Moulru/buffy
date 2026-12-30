@@ -164,6 +164,7 @@ class Research {
   if(Evidence.sale(q)){
    try{
     if(linked||belongs(d,game))p.facts.qualityPrices(d,topic);
+    if(p.facts.guide==null)p.facts.catalogSale(d,game,topic);
     if(p.facts.guide==null)p.facts.catchPrice(d,game,topic);
    }catch(JSONException ignored){}
    if(p.facts.guide!=null){p.add(topic,q,p.url);p.score=300;}
@@ -974,7 +975,8 @@ class Research {
    if(url.contains("uddg="))url=URLDecoder.decode(url.split("uddg=")[1].split("&")[0],"UTF-8");
    String preview=item.select(".result__snippet").text(),line=norm(a.text()+" "+preview);
     if(Evidence.sale(q)){
-     if(Web.host(url).contains("wiki")&&(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))||a.text().contains("물고기")))
+     if(!Web.safe(url))continue;
+     if(Evidence.catalogTitle(a.text(),game,topic)||Web.host(url).contains("wiki")&&(norm(a.text().split(" [-|–] ")[0]).equals(norm(topic))||a.text().contains("물고기")))
       checkMeta.add(new String[]{a.text(),preview,url});
      continue;
     }

@@ -16,6 +16,19 @@ class Extraction54 {
   return e.guide;
  }
  public static void main(String[] args)throws Exception{
+  String card="<title>시험어 | 여름 아이템 검색 | 시험작</title><meta property='og:title' content='시험어'>"+
+    "<span class=t-main>시험어</span><a href='/fish'>물고기</a><span class=price-pill--sell>판매가 <b>1200</b></span>";
+  for(String row:new String[]{"입수:강","시작 시간:1pm","종료 시간:9am","북반구:2월 - 4월","남반구:8월 - 10월"})
+   card+="<div class=cute-key>"+row.split(":")[0]+"</div><div class=cute-val>"+row.split(":")[1]+"</div>";
+  Evidence item=new Evidence();
+  item.catalogSale(Jsoup.parse(card),"시험작","시험어");
+  check(item.guide.getInt("saleValue")==1200&&item.guide.getString("unitName").isEmpty());
+  for(String invalid:new String[]{card.replace("시험작","시험작 2"),card.replace("1200","12.5"),card+card,
+                                 card.replace("1pm","18pm"),card.replace("content='시험어'","content='다른어'")}){
+   Evidence rejected=new Evidence();
+   rejected.catalogSale(Jsoup.parse(invalid),"시험작","시험어");
+   check(rejected.guide==null);
+  }
   String col="<td><table><tr><td><td>12화폐<tr><td><span class=foreimage><img src=https://data.example/rank.png></span><td>24화폐</table></td>";
   String matrix="<title>시험어 - Guide</title><table><tr><td>판매가격<tr><td>기본 가격<td>장인<tr>"+col+col+"</tr></table>";
   check(prices(matrix).getJSONArray("prices").getJSONArray(1).getInt(1)==24);
