@@ -90,6 +90,7 @@ runhost Extraction89
 runhost Extraction90
 runhost Extraction91
 runhost Extraction92
+runhost Extraction93
 for suite in test_controls.py test.py test_images.py test_brief.py
 do
  python "$suite"

@@ -19,14 +19,14 @@ class Brain extends ModelFile{
  private byte[] head;
  boolean hasHead(){
   try(android.content.res.AssetFileDescriptor fd=activity.getAssets().openFd("buffy-head.bin")){
-   return fd.getLength()==46068;
+   return fd.getLength()==46208;
   }catch(IOException e){return false;}
  }
  private double score(String name,boolean closedLabel){
   if(!useHead||closed||!activity.visible||heat()!=0||!ready()||job!=null&&!job.isDone())return Double.NaN;
   try{
    if(head==null){
-    byte[] bytes=new byte[46068];
+    byte[] bytes=new byte[46208];
     try(DataInputStream in=new DataInputStream(activity.getAssets().open("buffy-head.bin"))){in.readFully(bytes);}
     head=bytes;
    }

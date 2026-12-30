@@ -454,6 +454,15 @@ function showFacts(c){
    el.querySelectorAll('img').forEach(img=>{img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()})
    return true
   }
+  if(g.coinPrice){
+   $('tag').innerHTML=I('layers')+'상점 구매가'
+   $('title').textContent=c.subject+' · 금화 '+g.coinPrice+'개'
+   $('desc').textContent=g.vendor?g.vendor+'에게 구매':'기본 구매가'
+   const row=(label,value)=>'<div><span>'+label+'</span><b>금화 '+esc(value)+'개</b></div>'
+   el.innerHTML='<section class="fieldGuide"><div class="fieldList">'+row('구매가',g.coinPrice)+
+    (g.coinSale?row('판매가',g.coinSale):'')+'<small>출처　'+esc(c.label)+' · 구매가 표와 본문 일치 · 최신 패치 미확인</small></div></section>'
+   return true
+  }
   if(g.verifiedBy&&g.price&&g.stat){
    $('tag').innerHTML=I('layers')+'상점 아이템'
    const stat=g.power?'주문력 +'+g.stat:g.attack?'공격력 +'+g.stat:'쿨타임 '+g.stat+'초'

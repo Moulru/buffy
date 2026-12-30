@@ -71,8 +71,8 @@ text ::= [가-힣A-Za-z0-9] [가-힣A-Za-z0-9 :'-]{0,43}
 #include <memory>
 #include <algorithm>
 struct Head {
- int32_t tokens[665];
- float a[2048][4], b[665][4];
+ int32_t tokens[672];
+ float a[2048][4], b[672][4];
 };
 static double likelihood(llama_context *ctx,const Head &head,const std::string &line,bool closed){
  auto vocab=llama_model_get_vocab(model);
@@ -95,8 +95,8 @@ static double likelihood(llama_context *ctx,const Head &head,const std::string &
   double sum=0;
   for(int k=0;k<size;k++)sum+=std::exp(z[k]-peak);
   base+=z[id]-peak-std::log(sum);
-  auto pos=std::lower_bound(head.tokens,head.tokens+665,id)-head.tokens;
-  if(pos==665||head.tokens[pos]!=id)continue;
+  auto pos=std::lower_bound(head.tokens,head.tokens+672,id)-head.tokens;
+  if(pos==672||head.tokens[pos]!=id)continue;
   double norm=0,projection[4]={};
   for(int j=0;j<2048;j++){
    norm+=double(h[j])*h[j];

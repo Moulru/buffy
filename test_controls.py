@@ -24,6 +24,18 @@ with sync_playwright() as p:
         click('[aria-label="질문 보내기"]')
         assert E('!active && jobs.length===1')
         assert E('jobs[0].slice(1,4)') == expected
+    for title,question,expected in [
+        ('별나라', '얼음 검 사려면 금화 몇 개 필요해', ['별나라', '얼음 검 금화 구매가', '얼음 검']),
+        ('안개 왕국 투', '전사 도약 재사용 대기시간 몇 초야', ['안개 왕국 2', '전사 도약 쿨타임', '전사 도약'])
+    ]:
+        t.reload()
+        t.fill('#query', '오늘 '+title+' 하고 있어')
+        t.press('#query', 'Enter')
+        assert E('!active && !jobs.length') and not t.is_visible('#modal')
+        t.fill('#query', question)
+        click('[aria-label="질문 보내기"]')
+        assert E('jobs[0].slice(1,4)') == expected
+    E('localStorage.clear()')
     t.reload()
     t.fill('#query', '망치 제작법')
     t.press('#query', 'Enter')

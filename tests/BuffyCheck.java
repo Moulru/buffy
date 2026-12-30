@@ -21,6 +21,11 @@ public class BuffyCheck {
   String dropped="문을 서사마루 하고 있어.";
   String split="오늘 서수 사마루 하고 있 어";
   if(!BuffyModel.repair(dropped,split,(name,closed)->closed&&name.equals("서수사마루")?1:0).equals("오늘 서수사마루 하고 있어"))throw new AssertionError();
+  check("요즘 은하리 하고 있어","요즘 은하리 하고 어",2,"요즘 은하리아 하고 있어");
+  check("요즘 은하리 하고 있어","요즘 은하리 하고 어",Double.NaN,"요즘 은하리 하고 있어");
+  check("요즘 은하리 하고 있어","요즘 은하리 2 하고 어",9,"요즘 은하리 하고 있어");
+  check("구름즈라 채운랑 소나기","구름즈라 채운랑 소나기",4,"구름지랑 채운랑 소나기");
+  check("마마 섬광 재사용 대기시간 몇 초야","마마 얼음 재사용 대기시간 몇 초야",9,"마마 섬광 재사용 대기시간 몇 초야");
   System.out.println("Buffy acoustic constraints PASS");
  }
 }

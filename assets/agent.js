@@ -148,7 +148,7 @@ function priceWithAttack(q){
  return ask[1]
 }
 function priceOnly(q){
- const ask=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +(?:사려면|구매하려면) +골드 *(?:얼마|얼마나) *필요해(?:요)?[?!.]*$/.exec(q)
+ const ask=/^([가-힣A-Za-z0-9'-]{2,16}(?: +[가-힣A-Za-z0-9'-]{1,14}){0,2}) +(?:사려면|구매하려면) +(?:골드 *(?:얼마|얼마나)|금화 *몇 *개) *필요해(?:요)?[?!.]*$/.exec(q)
  if(!ask||!safe(ask[1])||/(?:랑|하고|와|과|개|합쳐서|만|씩)(?: |$)/.test(ask[1]))return null
  return ask[1]
 }
@@ -706,6 +706,13 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   return
  }
  const hint=intro(q)
+ // Explicit keyboard introductions should complete immediately, even without a microphone.
+ if(!spoken&&hint&&!hint.rest&&!follow&&/^(?:지금|오늘은?|요즘은?) +.+ +하고 *있어(?:요)?[.!]*$/.test(q)
+    &&!patterns.some(([r])=>r.test(hint.name))){
+  gameHint=null
+  identify(spokenEdition(hint.name))
+  return
+ }
  // Two short modifiers with repeated vowel sounds can come from a garbled lead-in.
  // Keep the original visible and avoid forwarding a guessed title to search.
  const modifiers=spoken&&!title&&hint&&!hint.rest&&/^([가-힣]{1,2}는) ([가-힣]{2}) .{3,}$/.exec(hint.name)
@@ -801,6 +808,8 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return toast('게임명을 확인하지 못했어요')
  }
+ const price=priceOnly(q)
+ if(title&&price&&!follow)return submit(price+(/금화 *몇/.test(q)?' 금화 구매가':' 상점 가격 구매'),'guide',price)
  const paired=!follow&&twoHandRequest(q)
  if(paired){
   if(title)return submit(paired+' 양손 필요 능력치','guide',paired)
@@ -815,7 +824,7 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
   nextTurn()
   return speechBusy('게임명·스킬명 확인 필요')
  }
- const namedSkill=spoken&&title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,12})?) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
+ const namedSkill=title&&!follow&&/^([가-힣A-Za-z]{2,15}) +([가-힣A-Za-z]{2,16}(?: +[가-힣A-Za-z]{2,12})?) +(?:쿨 *타임|재사용 *대기 *시간)(?:이|은)? *몇 *초(?:야|지|예요|인가요)?[?!.]*$/.exec(q)
  if(namedSkill&&!/^(?:이거|그거|지금|남은|현재|기본|방금|상대|내가|그냥)$/.test(namedSkill[1])&&digest(namedSkill[1])!==digest(title)){
   const skill=namedSkill[1]+' '+namedSkill[2]
   return submit(skill+' 쿨타임','guide',skill)
@@ -1112,8 +1121,6 @@ function turn(q,spoken,wallet=null,saidAt=Date.now()){
  }
  const pricedItem=priceWithAttack(q)
  if(title&&pricedItem&&!follow)return submit(pricedItem+' 상점 가격 공격력','guide',pricedItem)
- const price=priceOnly(q)
- if(title&&price&&!follow)return submit(price+' 상점 가격 구매','guide',price)
  const shop=q.trim().match(/^([가-힣A-Za-z0-9 '-]{2,28}?) +(?:가격|골드|값) *(?:이랑|랑|하고|과|에|,)? *(구매 가능|공격력|쿨타임|쿨|재사용 *대기시간)/)
  if(title&&shop&&!follow&&safe(shop[1])){
   const phrase=shop[1].trim()

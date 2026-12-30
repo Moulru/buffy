@@ -2053,8 +2053,62 @@ class Research {
   }
   return null;
  }
+ // Require the purchase column and an independent statement in the article to agree.
+ static Page coinPrice(Document doc,String game,String topic)throws JSONException{
+  String[] title=doc.title().split(" +[-–—] +",2);
+  if(title.length!=2||!norm(title[0]).equals(norm(topic))||
+     !norm(title[1]).replaceFirst("^공식","").equals(norm(game)+"위키"))return null;
+  Pattern gold=Pattern.compile("금화 +([1-9][0-9]{0,5})닢");
+  String price="",resale="";
+  for(Element row:doc.select("tr")){
+   Elements cells=row.children();
+   if(cells.size()!=2||!norm(cells.first().text()).equals("구매가판매가"))continue;
+   Elements values=cells.last().select("span[title]");
+   if(values.size()!=2)return null;
+   Element first=values.first(),second=values.last();
+   if(!cells.last().text().replaceAll("[\\s\\u00a0]","").equals(
+      (first.text()+"/"+second.text()).replaceAll("[\\s\\u00a0]","")))return null;
+   java.util.regex.Matcher amount=gold.matcher(first.attr("title")),sale=gold.matcher(second.attr("title"));
+   if(!amount.matches()||!first.ownText().trim().equals(amount.group(1))||
+      !sale.matches()||!second.ownText().trim().equals(sale.group(1))||
+      !price.isEmpty()&&(!price.equals(amount.group(1))||!resale.equals(sale.group(1))))return null;
+   resale=sale.group(1);
+   price=amount.group(1);
+  }
+  if(price.isEmpty())return null;
+  for(Element p:doc.select("p")){
+   if(p.closest("table")!=null||!norm(p.text()).startsWith(norm(topic)))continue;
+   for(Element span:p.select("span[title]")){
+    if(!span.attr("title").equals("금화 "+price+"닢"))continue;
+    Node next=span.nextSibling();
+    if(next==null||!next.toString().matches("(?s)^ *(?:으)?로 *구매할 *수 *있.*"))continue;
+    String lead=p.text().split(Pattern.quote(span.text()),2)[0];
+    java.util.regex.Matcher shop=Pattern.compile("([가-힣]{1,10}(?: +[가-힣]{1,10})?)으로부터 *$").matcher(lead);
+    String vendor=shop.find()?shop.group(1):"";
+    Page result=new Page(doc.location());
+    result.facts.guide=new JSONObject().put("coinPrice",price).put("coinSale",resale).put("vendor",vendor);
+    result.add(topic,"구매가 "+price+" 금화",result.url);
+    return result;
+   }
+  }
+  return null;
+ }
  static Page query(String game,String q,String topic,String id)throws Exception{
   if(norm(game).length()<2||(norm(topic).length()<2&&!(topic.matches("[가-힣]")&&Evidence.raidEntry(q)))||topic.length()>80||game.length()>80||q.length()>140)return null;
+  if(q.equals(topic+" 금화 구매가")){
+   int seen=0;
+   for(Element link:indexLinks(game+" "+topic)){
+    if(!norm(link.text().split(" +[-–—] +",2)[0]).equals(norm(topic))||!norm(link.text()).contains(norm(game)))continue;
+    String url=destination(link);
+    if(!Web.safe(url))continue;
+    if(++seen>3)break;
+    try{
+     Page page=coinPrice(Web.doc(url),game,topic);
+     if(page!=null)return page;
+    }catch(java.io.IOException ignored){if(Thread.currentThread().isInterrupted())return null;}
+   }
+   return null;
+  }
   if(q.equals(topic+" 종류")){
    Page index=categorySearch(game,topic);
    if(index!=null)return index;
